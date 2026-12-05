@@ -4,89 +4,95 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-A browser Minesweeper ("WebSweeper" in the UI) with a built-in probability solver that annotates closed tiles with their bomb probability after every move. It is a static site (HTML + CSS + JS only, no server) intended for GitHub Pages.
+A browser Minesweeper ("WebSweeper" in the UI) with a built-in solver that annotates every closed tile with its exact mine probability after each move. It is a static site (HTML + CSS + JS only, no server) deployed to GitHub Pages.
 
-The repo is mid-rewrite:
-
-- `legacy/` holds the original app (`index.html`, `app.js`), unchanged. It is the behavioural reference for the port and is excluded from Prettier and oxlint. Do not edit it.
-- `src/` holds the rewrite: Svelte 5 + TypeScript, built by Vite, styled with Bootstrap 5 CSS (imported from npm in `src/main.ts`; no Bootstrap JS, no jQuery).
+Stack: Svelte 5 (runes, no SvelteKit) + TypeScript, built by Vite, styled with Bootstrap 5 CSS imported from npm in `src/main.ts`. There is no Bootstrap JS and no jQuery; Svelte state drives the collapsing panel and the modal.
 
 ## Commands
 
-Package manager is pnpm. `pnpm-workspace.yaml` sets `minimumReleaseAge: 10080`, so only package versions at least 7 days old install; do not lower or bypass it.
+Package manager is pnpm. `pnpm-workspace.yaml` sets `minimumReleaseAge: 10080`, so only package versions at least 7 days old install; do not lower or bypass it. GitHub Actions in `.github/workflows/` are pinned to commit SHAs for the same reason; when bumping one, pick a release at least 7 days old and look the SHA up, do not guess it.
 
 - `pnpm dev` — dev server
 - `pnpm build` / `pnpm preview` — production build into `dist/` and serve it
-- `pnpm test` — Vitest, one run (`src/**/*.test.ts`); `pnpm vitest run path/to/file.test.ts` or `-t "name"` for a single test
+- `pnpm test` — Vitest, one run (`src/**/*.test.ts`); `pnpm vitest run path/to/file.test.ts` or `-t "name"` for a single test. Add `--silent=false` to see `console.log` from passing tests.
 - `pnpm check` — svelte-check (type checking for `.ts` and `.svelte`)
-- `pnpm lint` — oxlint
+- `pnpm lint` — oxlint (warnings do not fail it, but keep it clean)
 - `pnpm format` / `pnpm format:check` — Prettier
-- `pnpm verify` — all of the above checks plus the build; run before committing
+- `pnpm verify` — all of the above checks plus the build; run before committing. CI runs exactly this.
 
 TypeScript is pinned to 6.x because svelte-check does not yet accept 7.x as a peer.
 
-`vite.config.ts` uses `base: './'` so the build works from any GitHub Pages sub-path; keep asset references relative.
+`vite.config.ts` uses `base: './'` so the build works from any GitHub Pages sub-path; keep asset references relative. The worker is created with `new Worker(new URL('./solver.worker.ts', import.meta.url), { type: 'module' })`, written out in full so Vite bundles it as a separate file.
 
-To run the legacy app, open `legacy/index.html` in a browser (works from `file://`, needs network for its CDN dependencies). `test()` at the bottom of `legacy/app.js` is a browser-console fixture, not an automated test.
+## Layout and the import rule
 
-## Legacy app (`legacy/`)
+```
+src/
+  core/         pure TypeScript: no DOM, no Svelte, no Date, no Math.random
+    types.ts    BoardConfig, BoardView, GameState, cell constants
+    board.ts    index/row/col conversion, neighbours
+    rng.ts      seeded PRNG (mulberry32)
+    game.ts     createGame, reveal, toggleFlag, chord, forfeit, toView
+    solver/     see "Solver" below; solver/testing/ is for tests only
+    testing/    layout helpers for engine tests
+  app/          state between the core and the UI
+    session.svelte.ts   GameSession (runes)
+    solverClient.ts, solver.worker.ts
+    modes.ts, bestTimes.ts, time.ts
+  ui/           Svelte components, icons, formatting helpers
+  App.svelte, main.ts, app.css
+```
 
-Everything below describes `legacy/app.js` and `legacy/index.html`.
+`core/` imports nothing outside `core/`. `app/` imports `core/`. `ui/` imports `app/` and `core/`. Tests sit beside the code they test.
 
-### Architecture
+## Engine (`src/core/game.ts`)
 
-#### State
+`GameState` is immutable. Every operation is a pure function that returns a new state, or **the same object when nothing changed** (callers rely on `next === state` to skip work). Arrays inside a state are never written after creation.
 
-All state lives on a single global `ui` (instance of `UI`), alongside cached DOM references. Tiles are identified everywhere by the string `"row,col"`, 1-indexed, which is also the tile's DOM `id`.
+- Mines are placed on the first reveal from the game's seed and exclude only the clicked tile; its neighbours may hold mines. This is a deliberate product decision, not an oversight.
+- Flood fill does not open flagged tiles. Chording acts only when the adjacent flags equal the number.
+- `toView(state)` produces a `BoardView`: per tile `0`–`8`, `CLOSED`, `FLAGGED`, or `MINE` (unflagged mines, shown only after a loss). Code outside `core/` reads the board through the view, not through `mineMask` / `tiles`.
+- `forfeit` ends a game as lost without opening anything (the 59:59 time limit).
 
-- `ui.uiMap`: id → `'closed' | 'flag' | 'open'` (what the player sees)
-- `ui.hiddenMap`: id → `0`–`8` or `'bomb'` (the truth)
-- `ui.bombSet`: ids of bombs
-- `ui.probMap`: id → `[probability, onFrontier]` (`onFrontier` is `1`/`0`), or `0` for open tiles
+## Solver (`src/core/solver/`)
 
-Bombs are not placed until the first click (`generateBombs(firstClicked)`), which excludes only the clicked tile.
+**The `BoardView` boundary:** the solver receives only a view, so it cannot see mine positions. It also ignores flags (a flagged tile is just a closed tile), so a wrong flag cannot corrupt it and toggling a flag never needs a re-solve.
 
-#### Rendering and the DOM-as-state coupling
+Pipeline, entry point `solve(view, options?)` in `index.ts`:
 
-The grid is never patched in place: `resizeGrid()` wipes `#grid` and rebuilds every tile from `uiMap` via `createTile` → `updateTile`, then `displayProb()` paints the solver output. This runs after every click, flag and window resize.
+1. `frontier.ts` — one constraint per open number ("exactly n of these closed tiles are mines"), then propagation to a fixpoint: all-safe / all-mines, substitution of decided tiles, and the subset rule. Does not use the total mine count and does not find every contradiction.
+2. `components.ts` — union-find split of the remaining constraints into independent components.
+3. `enumerate.ts` — `countComponent` counts a component's solutions per mine total without listing them. Tiles with identical constraint membership form a class decided at once ("j of s", weight `C(s, j)`); classes are processed in an order that walks along the frontier, and partial assignments that leave every still-open constraint needing the same number of mines are merged into one state. A forward pass gives the counts, a backward pass the per-tile marginals. Cost follows the number of constraints open at once, not the number of solutions.
+4. `combine.ts` — ties components together through the total mine count: leftover mines go on the unconstrained tiles in `C(U, leftover)` ways. Produces the grand total, a weight vector per component, and the residual for unconstrained tiles.
+5. `index.ts` — assembles `SolverResult`.
 
-Event handlers decide what a tile is by inspecting the DOM, not `uiMap`:
+Things to preserve:
 
-- `btn-dark border-light` in `className` means closed or flagged; `btn-light border-dark` means open.
-- `innerHTML === ''` or `parseInt(innerHTML) >= 0` means closed (the number is a probability percentage written by `displayProb`); anything else means it holds a flag icon.
+- All counts are `bigint`. Certainty (`safe` / `mines`, probability exactly 0 or 1) is decided on the integers; an uncertain tile is clamped so it never rounds to exactly 0 or 1.
+- Work is bounded by `nodeBudget` (default `DEFAULT_NODE_BUDGET`, roughly half a second). Past it the result is `partial`: only propagation's findings, everything else `NaN`.
+- `inconsistent` means no layout fits the view. The engine cannot produce such a view while a game is in progress; a view taken after a loss can, so do not solve those.
+- Correctness rests on `solver/testing/oracle.ts`, a deliberately naive brute-force enumerator that shares no code with the solver. `solve.test.ts` compares the two on thousands of small positions; `playthrough.test.ts` plays full games and asserts soundness and loose timing bounds. Keep the oracle independent.
 
-Changing tile classes or what is rendered inside a tile therefore changes game logic.
+## Session and worker (`src/app/`)
 
-`updateTile` has a side effect: rendering a `'flag'` tile decrements `ui.bombsLeft` unless called with `event === 'resize'`.
+`GameSession` (`session.svelte.ts`) owns one game: the `GameState`, the latest `SolverResult`, the timer, the hint and the outcome. It is driven entirely by its methods and uses no `$effect`, so tests construct it directly with a fake solver client, clock and storage.
 
-#### Game flow
+- A solve is requested after every move that changes the board and leaves the game in progress, never after a flag toggle. `solverClient.ts` runs it in a web worker; a newer request terminates the worker of an unfinished one, and the superseded promise resolves to `null`.
+- `session.solver` describes the position before the last move until the new answer arrives, and is kept after the game ends. The UI must not paint probabilities onto tiles that are no longer closed.
+- Auto-flagging (on by default) flags closed tiles the solver proves to be mines; it never removes a flag.
+- Best times live under the single `localStorage` key `websweeper:bestTimes:v1`, as `"{smaller}x{larger}x{mines}" → milliseconds`. Never call `localStorage.clear()`: every project on a `github.io` origin shares the same storage.
+- Under Vitest, Svelte compiles in server mode, where `$derived` is recomputed on every read; compare derived objects with `toEqual`, not `toBe`.
 
-Grid click → set `uiMap` to `'open'` → `gameController(id, 'click')`, which flood-fills zeros by mutual recursion with `uncoverTiles` and ends in `checkWin()` / `checkLose()` → `adjustModal()`. If the game continues, `frontline(false)` runs the solver and `resizeGrid()` redraws. Right-click or a touch longer than 500 ms flags; double-click on an open number chords via `uncoverTiles`.
+## UI (`src/ui/`)
 
-A single `#modal` serves both win and loss; `updateModalDisplay` restyles it. Best times are kept in `localStorage` under `timeMap` (JSON of Map entries) keyed `"{smaller}x{larger}x{bombs}"`; the Reset button calls `localStorage.clear()`. The timer forces a loss at `59:59`.
+- Nothing reads game state back from the DOM. `Board.svelte` renders from `session.view` and `session.solver`, and handles all input through one delegated set of listeners, identifying tiles by `data-index`.
+- Board sizing is CSS only (container query units on `.area`, `--rows` / `--cols` on `.board`); there is no resize handler and no hard-coded navbar height.
+- Enter requests a hint from a window-level handler in `App.svelte`, except when focus is in a real control. On a focused tile Enter must not open it; Space does, `F` flags.
+- Touch: a press of 500 ms flags while still held, and the release must not also open the tile.
+- Icons are inline SVG imported with `?raw` in `icons.ts` (Bootstrap Icons, plus `bomb-solid.svg` for the mine).
 
-Mode buttons and the custom sliders both end in `updateGrid()` → `createGrid()`. `setMode` and `updateMaxBombs` replace the `<input type="range">` elements by rewriting their containers' `innerHTML`, so `ui.rowRange` / `ui.columnRange` / `ui.bombRange` are the containers and the inputs must be looked up by id each time. `ui.mouseMove` gates whether merely moving over a slider regenerates the grid (true before the first click, false during a game).
+Component behaviour has no automated tests; check UI changes in a browser against `pnpm dev`, and against the production build for anything touching the worker or asset paths.
 
-Layout constants are hard-coded: navbar height `97px` in `adjustGrid`, and the `145` / `24` margins in `calculateTileWidth`.
+## Legacy (`legacy/`)
 
-#### Solver (everything below the `// Solver` comment)
-
-Entry point is `frontline(preprocessed)`. Pipeline:
-
-1. `hiddenUi` — for each open numbered tile, remaining bombs = number minus adjacent flags. Closed neighbours of a fully satisfied number go into `prohibited` (known safe).
-2. `openFrontline` + `unitConstraints` — build `openSurrounding`: constraint tile → set of adjacent closed, non-prohibited tiles.
-3. `obtainAllMappings` / `solve2` — enumerate every assignment satisfying each single constraint. An assignment is a `Map` of tile id → boolean plus a reserved `'bombs'` key holding its bomb count.
-4. `divideProblem` — partition constraints into independent subsystems (connected by shared closed tiles), as `[constraintTiles, closedTiles]` tuples.
-5. `commonSolution` / `combineMappings` — join the per-constraint assignments within a subsystem on their shared tiles. Aborts with a thrown error after 1,000,000 combinations, which `frontline` reports in `#prob`.
-6. If the summed min/max bomb counts are inconsistent with `ui.bombsLeft`, subsystems with a variable bomb count are cross-multiplied into one and pruned by `postProcess`.
-7. Each solution becomes `[assignments, minBombs, maxBombs, histogram]`, where `histogram` maps bomb count → number of assignments.
-8. `flagCertainTiles` auto-flags tiles that are bombs in every assignment; if any were flagged, `frontline(true)` reruns once with flagging disabled.
-9. `computeTotalComb` / `computeProb` weight each configuration by `C(unknownClosed, bombsLeft − bombsUsed)` to account for closed tiles not adjacent to any number, and write frontier probabilities to `probMap`. Non-frontier tiles all get the same residual probability, which is also shown in the navbar `#prob`.
-
-Pressing Enter highlights in blue a random tile among those with the lowest non-zero probability.
-
-### Gotchas
-
-- `legacy/app.js` depends on sloppy-mode semantics: many loop and temp variables are implicit globals (`bombId`, `tile`, `key`, `mapping1`, `result`, `d`, …), and `this.controlNum` inside `frontline` / `combineMappings` resolves to `window`, not `ui.controlNum`. Adding `'use strict'` or loading it as an ES module will break it.
-- After `updateGrid()`, `ui.rows`, `ui.columns` and `ui.bombs` are strings read from the range inputs. Existing arithmetic works through coercion (`*`, `-`, `--`); `+` and `===` against numbers will not.
-- `#playAgain` has two click listeners (the second targets a nonexistent `#loseModal`), so `createGrid()` runs twice per click.
+The original university version (`index.html`, `app.js`): sloppy-mode JavaScript with jQuery and Bootstrap 4, using the DOM as game state. It is kept as a historical reference, is excluded from Prettier and oxlint, is not part of the build, and should not be edited. Open `legacy/index.html` in a browser to run it (it needs network access for its CDN dependencies).

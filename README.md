@@ -1,0 +1,63 @@
+# WebSweeper
+
+Minesweeper in the browser with a solver looking over your shoulder: after every move, each closed tile shows the exact probability that it hides a mine.
+
+![A game in progress: closed tiles are shaded and labelled with their mine probability](docs/screenshot.jpg)
+
+It is a static page (HTML, CSS and JavaScript only), so it can be hosted anywhere, GitHub Pages included.
+
+## Playing
+
+| Action                            | Mouse / keyboard         | Touch      |
+| --------------------------------- | ------------------------ | ---------- |
+| Open a tile                       | Click, or Space on focus | Tap        |
+| Flag or unflag a tile             | Right click, or `F`      | Long press |
+| Open the neighbours of a number   | Double click the number  | Double tap |
+| Ask for a hint (highlighted blue) | Enter                    |            |
+
+- The first tile you open is never a mine. Its neighbours can be.
+- Double clicking a number only does something when the flags around it match the number.
+- Closed tiles are shaded from black (safe) to red (mine). Tiles next to a number also show the percentage. The figure in the navbar is the chance for any tile that touches no number.
+- Tiles the solver proves to be mines are flagged for you.
+- A hint points at a tile that is provably safe if one exists, otherwise at one of the least likely mines.
+- Easy is 9×9 with 10 mines, Normal 16×16 with 40, Difficult 16×30 with 99 (turned to 30×16 on a tall screen). Custom goes from 2×2 to 30×30.
+- Best times are kept per board in your browser's local storage. A game is lost at 59:59.
+
+## How the solver works
+
+The solver sees only what the player sees: the open numbers and the total mine count. It never looks at where the mines are, and it ignores flags, so a wrong flag cannot mislead it.
+
+1. **Constraints.** Every open number says "exactly _n_ of my closed neighbours are mines".
+2. **Propagation.** Simple deductions run until nothing changes: a number whose remaining neighbours must all be mines or all be safe; and, when one number's neighbours are a subset of another's, the difference between the two.
+3. **Components.** What remains is split into groups of tiles that share no constraint with each other, so each can be counted on its own.
+4. **Counting.** For each group, the solver counts how many mine layouts satisfy its constraints, separately for every possible number of mines in the group, and in how many of those each tile is a mine. It never lists the layouts. Tiles that appear in exactly the same constraints are handled as one choice ("2 of these 5"), and partial layouts that leave the remaining constraints in the same state are merged, which keeps long frontiers cheap.
+5. **The mine count.** The groups are tied together by the total: if the groups hold _k_ mines between them, the rest must fit on the tiles that touch no number, in `C(unconstrained, remaining − k)` ways. Weighting every combination by that factor gives the exact probability for each tile, and the shared probability for the tiles away from the numbers.
+
+All counts are exact integers (`bigint`); a tile is reported as certain only when the integers say so. The work is bounded, so a pathological position gives up instead of freezing the page.
+
+The solver is checked against a brute-force enumerator on thousands of small positions and plays a few hundred full games in the test suite. On expert boards a solve takes well under a millisecond. Playing its own advice (open what is proven safe, otherwise the least likely tile) it wins about 38% of expert games, 76% of intermediate and 89% of beginner ones.
+
+## Development
+
+Requires Node 26 and [pnpm](https://pnpm.io).
+
+```sh
+pnpm install
+pnpm dev        # dev server
+pnpm test       # unit tests
+pnpm verify     # format check, lint, type check, tests and build
+pnpm build      # production build into dist/
+pnpm preview    # serve the production build
+```
+
+Built with Svelte 5, TypeScript and Vite, styled with Bootstrap 5. `pnpm-workspace.yaml` only allows package versions that have been public for at least seven days.
+
+- `src/core/` — the game engine and the solver. Pure TypeScript with no DOM access.
+- `src/app/` — the game session, the solver's web worker, best times.
+- `src/ui/` — Svelte components.
+
+Pushing to `main` runs the checks and deploys `dist/` to GitHub Pages (`.github/workflows/`). The repository's Pages source must be set to "GitHub Actions".
+
+## History
+
+This started as a university project: the game was written in the summer after first year, and the solver was added during second year. `legacy/` holds that version as it was, in plain JavaScript with jQuery and Bootstrap 4. The current code is a later rewrite that keeps the game and the idea of the solver, and replaces the implementation.

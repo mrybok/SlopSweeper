@@ -108,6 +108,12 @@
     -webkit-touch-callout: none;
   }
 
+  /* Lift the focused tile so its focus ring is not hidden by its neighbours. */
+  .tile:focus-visible {
+    position: relative;
+    z-index: 1;
+  }
+
   /* Smaller than the numbers, as in the original, but never unreadable on
      a crowded board. */
   .chance {
