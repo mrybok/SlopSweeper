@@ -37,7 +37,8 @@ src/
     game.ts     createGame, reveal, toggleFlag, chord, forfeit, toView
     solver/     see "Solver" below; solver/testing/ is for tests only
     policy/     what to open when nothing is proven safe; safest.ts ranks the tiles,
-                lookahead.ts scores a tile by what opening it could show (the hint's rule)
+                lookahead.ts scores a tile by what opening it could show (the hint's rule),
+                endgame.ts searches every line of play once few layouts are left
     testing/    layout helpers for engine tests
   app/          state between the core and the UI
     session.svelte.ts   GameSession (runes)
@@ -73,6 +74,8 @@ Pipeline, entry point `solve(view, options?)` in `index.ts`:
 4. `combine.ts` — ties components together through the total mine count: leftover mines go on the unconstrained tiles in `C(U, leftover)` ways. Produces the grand total, a weight vector per component, and the residual for unconstrained tiles.
 5. `index.ts` — assembles `SolverResult`. `solveCounted` returns the number of layouts that fit the view beside it (`null` when `partial`).
 
+`layouts.ts` (`listLayouts`) is apart from the pipeline: it lists the layouts one by one, by backtracking over the constraints `frontier.ts` leaves, and gives up above a limit. It exists for the endgame search; counting stays the job of the pipeline, which never lists anything. `layouts.test.ts` checks it against the oracle.
+
 Things to preserve:
 
 - All counts are `bigint`. Certainty (`safe` / `mines`, probability exactly 0 or 1) is decided on the integers; an uncertain tile is clamped so it never rounds to exactly 0 or 1.
@@ -96,9 +99,16 @@ Things to preserve:
 
 ## Policies and the simulator (`src/core/policy/`, `sim/`)
 
-A `GuessPolicy` chooses the tile to open when the solver proves none safe, the first click included. Policies are registered by name in `POLICIES` (`core/policy/index.ts`); A policy takes its randomness only from `position.random`. `opening(at, then)` there fixes the first click of another policy; the `random-*` entries are `random` after four different first clicks. `progress-corner` plays as the hint button does and is the one to measure a new heuristic against; name it first in `--policies`, since the comparison is made against the first policy named.
+A `GuessPolicy` chooses the tile to open when the solver proves none safe, the first click included. Policies are registered by name in `POLICIES` (`core/policy/index.ts`); A policy takes its randomness only from `position.random`. `opening(at, then)` there fixes the first click of another policy; the `random-*` entries are `random` after four different first clicks. `progress-corner` plays as the hint button does. `endgame-corner` is the strongest and the one to measure a new heuristic against; name it first in `--policies`, since the comparison is made against the first policy named.
 
 `lookahead(score)` chooses among the equally likely tiles (`lookaheadTiles`) by a `Score` from `lookahead.ts`: a count of the layouts in which the tile is safe and opening it has some outcome (`zeroLayouts`, `progressLayouts`). Scores are `bigint` layout counts on the same view, so they compare exactly; keep them that way instead of dividing into probabilities. Each number a tile could show costs one solve, which makes these policies several times slower to simulate than the others.
+
+`endgame(otherwise)` plays as another policy until at most `ENDGAME_MAX_LAYOUTS` layouts fit the view, then asks `endgameChoice` (`endgame.ts`) for the tile that wins the most of them with the best play after it. That tile is often not one of `safestTiles`. Things to preserve there:
+
+- A position in the search is a set of layouts, and its value (layouts won) depends on nothing else, which is what the memo relies on. Values stored are exact; the bounds only decide what is skipped.
+- A tile safe in the whole set is opened before anything is risked. A zero's flood fill needs no handling of its own for that reason.
+- The policy passes the tile `otherwise` would take as `prefer`, and the search returns it unless another tile wins strictly more. Without that, the two policies would take different tiles of a coin flip and differ in one game in eight by chance alone, which drowns the paired comparison. It also means `otherwise` is called at every guess, so it draws from `position.random` exactly as it does on its own.
+- Correctness rests on `endgame.test.ts`, which plays every tile in every layout with the engine itself and shares nothing with the solver. Keep it that way.
 
 `pnpm sim` builds `sim/cli.ts` with Vite into `node_modules/.sim/` and runs it with Node. The same file is the entry of the worker threads (`isMainThread` tells them apart); do not write `new Worker(new URL(...))` there, which Vite would treat as a web worker.
 

@@ -2,6 +2,7 @@ import { indexOf } from '../board';
 import type { SolverResult } from '../solver';
 import { CLOSED } from '../types';
 import type { BoardView, GridSize, TileIndex } from '../types';
+import { endgameChoice } from './endgame';
 import { lookaheadTiles, progressLayouts, zeroLayouts } from './lookahead';
 import type { Score } from './lookahead';
 import { borderTiles, safestTiles } from './safest';
@@ -52,6 +53,19 @@ const border: GuessPolicy = ({ view, solver, random: next }) =>
 function lookahead(score: Score): GuessPolicy {
   return ({ view, solver, random: next }) =>
     randomOf(lookaheadTiles(view, solver, score), next);
+}
+
+/**
+ * As `otherwise`, but once few layouts are left (`ENDGAME_MAX_LAYOUTS`), the
+ * tile that wins the most of them when every move after it is the best one
+ * too. The tile `otherwise` takes is kept when no tile wins more, so the two
+ * policies part only where the search finds something better.
+ */
+function endgame(otherwise: GuessPolicy): GuessPolicy {
+  return (position) => {
+    const prefer = otherwise(position);
+    return endgameChoice(position.view, { prefer })?.tile ?? prefer;
+  };
 }
 
 /**
@@ -175,6 +189,15 @@ export const POLICIES: ReadonlyMap<string, NamedPolicy> = new Map([
       summary:
         'as random-corner, but among equals the one most likely to prove another tile safe; how the hint button plays',
       guess: opening(corner, lookahead(progressLayouts)),
+    },
+  ],
+  // Trying everything once few layouts are left.
+  [
+    'endgame-corner',
+    {
+      summary:
+        'as progress-corner, but once few layouts are left, the tile that wins the most of them with the best play after it',
+      guess: opening(corner, endgame(lookahead(progressLayouts))),
     },
   ],
   // What the probabilities are worth: the same play without them.

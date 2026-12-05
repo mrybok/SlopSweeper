@@ -9,6 +9,9 @@ import { countComponent } from './enumerate';
 import type { ComponentCounts } from './enumerate';
 import { buildFrontier } from './frontier';
 
+export { listLayouts } from './layouts';
+export type { ListOptions } from './layouts';
+
 export interface SolverResult {
   /**
    * - `ok`: every closed tile has an exact probability.

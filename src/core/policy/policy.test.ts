@@ -179,6 +179,7 @@ describe('policies', () => {
       'border-corner',
       'zero-corner',
       'progress-corner',
+      'endgame-corner',
       'certain-corner',
     ]);
   });
