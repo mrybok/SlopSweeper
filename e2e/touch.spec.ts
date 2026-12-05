@@ -126,15 +126,38 @@ test.describe('touch', () => {
     );
   });
 
-  test('the navbar stays on one line on a phone', async ({ page }) => {
+  test('the navbar stays on one line on a phone, whatever the font', async ({
+    page,
+  }) => {
     await start(page);
     await tile(page, FIRST).tap();
-    const brand = (await page.locator('.navbar-brand').boundingBox())!;
-    const toggle = (await page
-      .getByRole('button', { name: 'Game modes' })
-      .boundingBox())!;
-    expect(
-      Math.abs(brand.y + brand.height / 2 - (toggle.y + toggle.height / 2)),
-    ).toBeLessThan(4);
+
+    const oneLine = async () => {
+      const width = page.viewportSize()!.width;
+      const centres: number[] = [];
+      for (const part of [
+        page.locator('.navbar-brand'),
+        page.getByTitle('Chance of a mine on a tile away from every number'),
+        page.getByTitle('Time', { exact: true }),
+        page.getByTitle('Bombs left'),
+        page.getByRole('button', { name: 'Game modes' }),
+      ]) {
+        const box = (await part.boundingBox())!;
+        centres.push(box.y + box.height / 2);
+        expect(box.x).toBeGreaterThanOrEqual(0);
+        expect(box.x + box.width).toBeLessThanOrEqual(width);
+      }
+      expect(Math.max(...centres) - Math.min(...centres)).toBeLessThan(4);
+    };
+    await oneLine();
+
+    // Fonts differ between systems. Much wider text must cost the name its
+    // room, not push the figures onto a second line or off the screen.
+    await page.addStyleTag({
+      content:
+        '* { font-family: "Courier New", monospace !important;' +
+        ' letter-spacing: 0.2em !important; }',
+    });
+    await oneLine();
   });
 });

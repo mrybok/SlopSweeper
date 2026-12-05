@@ -78,10 +78,12 @@
     >
       <Icon svg={slidersIcon} />
     </button>
-    {#if session.solver?.status === 'partial' && session.assist !== 'off'}
-      <span class="w-100 text-center small">{GAVE_UP}</span>
-    {/if}
   </div>
+  {#if session.solver?.status === 'partial' && session.assist !== 'off'}
+    <div class="container justify-content-center text-light small">
+      {GAVE_UP}
+    </div>
+  {/if}
 
   <!-- Kept mounted while hidden, so the chosen mode and sliders persist. -->
   <div
@@ -96,12 +98,25 @@
 </nav>
 
 <style>
+  /* Always one line, whatever the font: if the bar is too narrow the name
+     gives way, never the figures. */
   .bar {
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     align-items: center;
     justify-content: space-between;
-    gap: 0.25rem 0.75rem;
+    gap: 0.75rem;
+  }
+
+  .navbar-brand {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .stat,
+  .bar > button {
+    flex-shrink: 0;
   }
 
   .stat {
@@ -119,7 +134,7 @@
   /* Keep the bar on one line on a phone. */
   @media (max-width: 400px) {
     .bar {
-      column-gap: 0.5rem;
+      gap: 0.5rem;
     }
 
     .navbar-brand {
