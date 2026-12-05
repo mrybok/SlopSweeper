@@ -73,16 +73,33 @@ describe('hintTiles', () => {
     expect(hintTiles(parseView(['.'], 0), null)).toEqual([0]);
   });
 
-  it('leaves out flagged corners, and falls back when none is left', () => {
+  it('leaves out flagged corners, and takes sides when no corner is left', () => {
     expect(hintTiles(parseView(['F..', '...'], 2), null)).toEqual([2, 3, 5]);
-    expect(hintTiles(parseView(['F.F', 'F.F'], 2), null)).toEqual([1, 4]);
+    expect(hintTiles(parseView(['F.F', '...', 'F.F'], 2), null)).toEqual([
+      1, 3, 5, 7,
+    ]);
   });
 
-  it('is the safest tiles once anything is open', () => {
+  it('is the safest tiles with the fewest neighbours once a tile is open', () => {
+    // The safest are 2, 3, 6 and 7; of those, 3 and 7 are corners.
     const view = parseView(['1...', '....'], 2);
-    const result = solve(view);
-    expect(hintTiles(view, result)).toEqual(safestTiles(view, result));
-    expect(hintTiles(view, result)).toEqual([2, 3, 6, 7]);
+    expect(hintTiles(view, solve(view))).toEqual([3, 7]);
+    // The safest are 5 to 8, 10 to 13 and 15 to 18: the sides come first.
+    const wide = parseView(['1....', '.....', '.....', '....1'], 4);
+    const safest = safestTiles(wide, solve(wide));
+    expect(safest).toContain(7);
+    expect(safest).toContain(12);
+    const hinted = hintTiles(wide, solve(wide));
+    expect(hinted.every((tile) => safest.includes(tile))).toBe(true);
+    expect(hinted).not.toContain(7);
+    expect(hinted).not.toContain(12);
+  });
+
+  it('never leaves a proven safe tile for a tile that is not', () => {
+    // Tiles 2 and 5 are safe; 5 is a corner and 2 is on a side of this board.
+    const view = parseView(['1..', '...'], 1);
+    expect(safestTiles(view, solve(view))).toEqual([2, 5]);
+    expect(hintTiles(view, solve(view))).toEqual([2, 5]);
   });
 });
 
@@ -140,6 +157,16 @@ describe('policies', () => {
     expect(guess('certain-corner', position(mine, 0.99))).toBe(9);
   });
 
+  it('border-corner takes a tile with the fewest neighbours', () => {
+    const untouched = parseView(['.....', '.....', '.....'], 3);
+    expect(guess('border-corner', position(untouched, 0.99))).toBe(0);
+    // Of the equals 2, 3, 6 and 7, tiles 3 and 7 are corners.
+    const seen = [0, 0.25, 0.5, 0.99].map((value) =>
+      guess('border-corner', position(ties, value)),
+    );
+    expect(seen).toEqual([3, 3, 7, 7]);
+  });
+
   it('are listed with the baseline first', () => {
     expect([...POLICIES.keys()]).toEqual([
       'first',
@@ -149,6 +176,7 @@ describe('policies', () => {
       'random-short-edge',
       'random-long-edge',
       'random-centre',
+      'border-corner',
       'certain-corner',
     ]);
   });

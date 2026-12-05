@@ -81,8 +81,10 @@
         </li>
         <li>
           A hint turns one tile blue: a tile that is certainly safe if there is
-          one, otherwise one of the least likely mines. Before the first move it
-          is a corner, the best place to start.
+          one, otherwise one of the least likely mines. Among equals it takes a
+          corner before an edge before the rest, because a tile with fewer
+          neighbours more often opens an area. The first hint is always a
+          corner.
         </li>
       </ul>
 

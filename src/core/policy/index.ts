@@ -2,7 +2,7 @@ import { indexOf } from '../board';
 import type { SolverResult } from '../solver';
 import { CLOSED } from '../types';
 import type { BoardView, GridSize, TileIndex } from '../types';
-import { safestTiles } from './safest';
+import { hintTiles, safestTiles } from './safest';
 
 /** A position in which nothing is proven safe, so a tile has to be risked. */
 export interface Position {
@@ -29,12 +29,18 @@ export interface NamedPolicy {
   readonly guess: GuessPolicy;
 }
 
+function randomOf(tiles: readonly TileIndex[], next: () => number): TileIndex {
+  return tiles[Math.floor(next() * tiles.length)]!;
+}
+
 const first: GuessPolicy = ({ view, solver }) => safestTiles(view, solver)[0]!;
 
-const random: GuessPolicy = (position) => {
-  const tiles = safestTiles(position.view, position.solver);
-  return tiles[Math.floor(position.random() * tiles.length)]!;
-};
+const random: GuessPolicy = ({ view, solver, random: next }) =>
+  randomOf(safestTiles(view, solver), next);
+
+/** As `random`, but among equals a corner before a side before the rest. */
+const border: GuessPolicy = ({ view, solver, random: next }) =>
+  randomOf(hintTiles(view, solver), next);
 
 /**
  * Play without the probabilities: a random closed tile. The tiles the solver
@@ -47,7 +53,7 @@ const unweighted: GuessPolicy = ({ view, solver, random: next }) => {
   for (let tile = 0; tile < view.cells.length; tile++) {
     if (view.cells[tile] === CLOSED && !mines.has(tile)) tiles.push(tile);
   }
-  return tiles[Math.floor(next() * tiles.length)]!;
+  return randomOf(tiles, next);
 };
 
 /** Where a game's first click goes. */
@@ -78,7 +84,7 @@ function opening(at: Opening, then: GuessPolicy): GuessPolicy {
 
 /**
  * The policies that can be played by name, as the simulator in `sim/` does.
- * A new heuristic is added here and measured against `first`.
+ * A new heuristic is added here and measured against `border-corner`.
  */
 export const POLICIES: ReadonlyMap<string, NamedPolicy> = new Map([
   [
@@ -107,8 +113,7 @@ export const POLICIES: ReadonlyMap<string, NamedPolicy> = new Map([
   [
     'random-corner',
     {
-      summary:
-        'as random, but the first click is a corner; how the hint button plays',
+      summary: 'as random, but the first click is a corner',
       guess: opening(corner, random),
     },
   ],
@@ -131,6 +136,15 @@ export const POLICIES: ReadonlyMap<string, NamedPolicy> = new Map([
     {
       summary: 'as random, but the first click is the middle of the board',
       guess: opening(centreTile, random),
+    },
+  ],
+  // The choice among equals. New heuristics are measured against this one.
+  [
+    'border-corner',
+    {
+      summary:
+        'as random-corner, but among equals one with the fewest neighbours; how the hint button plays',
+      guess: opening(corner, border),
     },
   ],
   // What the probabilities are worth: the same play without them.

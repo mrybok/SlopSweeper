@@ -1,3 +1,4 @@
+import { neighbours } from '../board';
 import type { SolverResult } from '../solver';
 import { CLOSED, FLAGGED } from '../types';
 import type { BoardView, TileIndex } from '../types';
@@ -52,23 +53,18 @@ export function safestTiles(
 }
 
 /**
- * The tiles a hint may point at: `safestTiles`, except that while nothing is
- * open only the corners among them count. Every tile of an untouched board is
- * equally likely to be a mine, but a corner has the fewest neighbours, so it
- * most often opens an area, and games started there are won more often (the
- * README has the figures). If every corner is flagged, any tile will do.
+ * The tiles a hint may point at: of `safestTiles`, the ones with the fewest
+ * neighbours, so corners before sides before the inside of the board. The
+ * fewer neighbours a tile has, the more often it is a zero and opens an area;
+ * games guessed this way are won more often than with any of the safest tiles
+ * (the README has the figures). On an untouched board these are the corners.
  */
 export function hintTiles(
   view: BoardView,
   result: SolverResult | null,
 ): TileIndex[] {
   const best = safestTiles(view, result);
-  const untouched = view.cells.every(
-    (cell) => cell === CLOSED || cell === FLAGGED,
-  );
-  if (!untouched) return best;
-  const last = view.cells.length - 1;
-  const corners = new Set([0, view.cols - 1, last - (view.cols - 1), last]);
-  const open = best.filter((tile) => corners.has(tile));
-  return open.length > 0 ? open : best;
+  const counts = best.map((tile) => neighbours(view, tile).length);
+  const fewest = Math.min(...counts);
+  return best.filter((_, i) => counts[i] === fewest);
 }

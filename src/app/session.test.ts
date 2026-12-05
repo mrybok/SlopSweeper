@@ -298,17 +298,19 @@ describe('GameSession hints', () => {
     expect(seen).toEqual([0, 2, 6, 8]);
   });
 
-  it('skips a flagged corner, and offers any tile when all four are flagged', () => {
+  it('skips a flagged corner, and offers a side when all four are flagged', () => {
     const { session, setRandom } = setup(TWO_MINES);
     session.toggleFlag(0);
     session.requestHint();
     expect(session.hint).toBe(2);
     for (const corner of [2, 6, 8]) session.toggleFlag(corner);
-    session.requestHint();
-    expect(session.hint).toBe(1);
-    setRandom(0.99);
-    session.requestHint();
-    expect(session.hint).toBe(7);
+    // Never tile 4 in the middle.
+    const seen = [0, 0.3, 0.5, 0.99].map((value) => {
+      setRandom(value);
+      session.requestHint();
+      return session.hint;
+    });
+    expect(seen).toEqual([1, 3, 5, 7]);
   });
 
   it('prefers a tile that is proven safe', async () => {
@@ -387,9 +389,10 @@ describe('GameSession hints', () => {
     });
 
     it('prefers rated tiles that are better than the rest on average', async () => {
-      // Rated tiles: 1 mine in 3. The rest: 6 mines among 11 tiles.
+      // Rated tiles: 1 mine in 3. The rest: 6 mines among 11 tiles. Of the
+      // rated tiles, 0 is the corner, and a hint takes a corner first.
       const seen = await hints(['*.**..**', '..**....']);
-      expect(seen).toEqual(new Set(rated));
+      expect(seen).toEqual(new Set([0]));
     });
   });
 

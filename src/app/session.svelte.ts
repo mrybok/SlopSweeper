@@ -193,9 +193,9 @@ export class GameSession {
 
   /**
    * Suggests a tile to open: one the solver has proven safe if there is one,
-   * otherwise one of the least likely mines, chosen at random among equals.
-   * Before the first move that is a corner. With solver help off there are
-   * no hints.
+   * otherwise one of the least likely mines. Among equals it takes a corner
+   * before a side before the rest, at random within each; before the first
+   * move that is a corner. With solver help off there are no hints.
    */
   requestHint(): void {
     const { status } = this.game;
