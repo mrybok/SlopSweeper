@@ -1,0 +1,140 @@
+import type { Page } from '@playwright/test';
+import { neighbours } from '../src/core/board';
+import { chord, reveal, toggleFlag } from '../src/core/game';
+import {
+  chordable,
+  closedSafeTiles,
+  EASY,
+  expect,
+  expectBoard,
+  FIRST,
+  minesOf,
+  modePanel,
+  opened,
+  SEED,
+  start,
+  test,
+  tile,
+  tiles,
+} from './helpers';
+
+/**
+ * Holds a finger on a tile through the browser's own touch input, so the
+ * page gets the same pointer, context-menu and click events a real press on
+ * a touch screen produces.
+ */
+async function press(page: Page, index: number, ms: number): Promise<void> {
+  const box = (await tile(page, index).boundingBox())!;
+  const point = {
+    x: Math.round(box.x + box.width / 2),
+    y: Math.round(box.y + box.height / 2),
+  };
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Input.dispatchTouchEvent', {
+    type: 'touchStart',
+    touchPoints: [point],
+  });
+  await page.waitForTimeout(ms);
+  await cdp.send('Input.dispatchTouchEvent', {
+    type: 'touchEnd',
+    touchPoints: [],
+  });
+  await cdp.detach();
+}
+
+test.describe('touch', () => {
+  test('a tap opens a tile', async ({ page }) => {
+    await start(page, { assist: 'off' });
+    await tile(page, FIRST).tap();
+    await expectBoard(page, opened(SEED));
+  });
+
+  test('a long press flags without opening, and taps work afterwards', async ({
+    page,
+  }) => {
+    await start(page, { assist: 'off' });
+    await tile(page, FIRST).tap();
+    let game = opened(SEED);
+    const mine = minesOf(game)[0]!;
+
+    await press(page, mine, 800);
+    game = toggleFlag(game, mine);
+    await expectBoard(page, game);
+    await expect(page.getByTitle('Bombs left')).toHaveText('9');
+    // Neither the release nor any late event may open or unflag it.
+    await page.waitForTimeout(700);
+    await expectBoard(page, game);
+
+    const safe = closedSafeTiles(game)[0]!;
+    await tile(page, safe).tap();
+    game = reveal(game, safe);
+    await expectBoard(page, game);
+
+    // A second long press takes the flag off again.
+    await press(page, mine, 800);
+    await expectBoard(page, toggleFlag(game, mine));
+  });
+
+  test('a press shorter than the long press opens the tile', async ({
+    page,
+  }) => {
+    await start(page, { assist: 'off' });
+    await press(page, FIRST, 150);
+    await expectBoard(page, opened(SEED));
+  });
+
+  test('a double tap on a number opens its neighbours', async ({ page }) => {
+    await start(page, { assist: 'off' });
+    await tile(page, FIRST).tap();
+    let game = opened(SEED);
+    const number = chordable(game);
+    for (const near of neighbours(EASY, number)) {
+      if (game.mineMask[near] !== 1) continue;
+      await press(page, near, 800);
+      game = toggleFlag(game, near);
+    }
+    await expectBoard(page, game);
+
+    await tile(page, number).tap();
+    await tile(page, number).tap();
+    await expectBoard(page, chord(game, number));
+  });
+
+  test('the mode button opens the panel, and a preset closes it again', async ({
+    page,
+  }) => {
+    await start(page);
+    const panel = modePanel(page);
+    await expect(panel).toBeHidden();
+
+    await page.getByRole('button', { name: 'Game modes' }).tap();
+    await expect(panel).toBeVisible();
+    await panel.getByRole('button', { name: 'Off' }).tap();
+    await expect(panel).toBeVisible();
+
+    // Difficult stands upright on a screen that is taller than wide.
+    await panel.getByRole('button', { name: 'DIFFICULT' }).tap();
+    await expect(panel).toBeHidden();
+    await expect(tiles(page)).toHaveCount(480);
+    const first = (await tile(page, 0).boundingBox())!;
+    const endOfRow = (await tile(page, 15).boundingBox())!;
+    const nextRow = (await tile(page, 16).boundingBox())!;
+    expect(endOfRow.y).toBeCloseTo(first.y, 0);
+    expect(nextRow.y).toBeGreaterThan(first.y);
+    expect(endOfRow.x + endOfRow.width).toBeLessThanOrEqual(
+      page.viewportSize()!.width,
+    );
+  });
+
+  test('the navbar stays on one line on a phone', async ({ page }) => {
+    await start(page);
+    await tile(page, FIRST).tap();
+    const brand = (await page.locator('.navbar-brand').boundingBox())!;
+    const toggle = (await page
+      .getByRole('button', { name: 'Game modes' })
+      .boundingBox())!;
+    expect(
+      Math.abs(brand.y + brand.height / 2 - (toggle.y + toggle.height / 2)),
+    ).toBeLessThan(4);
+  });
+});

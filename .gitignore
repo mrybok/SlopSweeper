@@ -8,3 +8,7 @@ plans/
 # Dependencies and build output
 node_modules/
 dist/
+
+# Playwright output
+test-results/
+playwright-report/

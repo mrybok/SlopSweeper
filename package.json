@@ -11,7 +11,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
-    "check": "svelte-check --tsconfig ./tsconfig.json",
+    "e2e": "playwright test",
+    "check": "svelte-check --tsconfig ./tsconfig.json && tsc -p e2e --noEmit",
     "lint": "oxlint",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
@@ -21,7 +22,9 @@
     "bootstrap": "^5.3.9"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.1",
     "@sveltejs/vite-plugin-svelte": "^7.3.2",
+    "@types/node": "^26.6.11",
     "bootstrap-icons": "^1.13.2",
     "oxlint": "^1.95.0",
     "prettier": "^3.10.1",

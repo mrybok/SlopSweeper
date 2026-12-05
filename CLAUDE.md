@@ -14,11 +14,12 @@ Package manager is pnpm. `pnpm-workspace.yaml` sets `minimumReleaseAge: 10080`, 
 
 - `pnpm dev` — dev server
 - `pnpm build` / `pnpm preview` — production build into `dist/` and serve it
+- `pnpm e2e` — Playwright browser tests in `e2e/`. Builds and serves the production build itself (port 4173). `pnpm e2e e2e/touch.spec.ts` or `-g "name"` for a subset.
 - `pnpm test` — Vitest, one run (`src/**/*.test.ts`); `pnpm vitest run path/to/file.test.ts` or `-t "name"` for a single test. Add `--silent=false` to see `console.log` from passing tests.
-- `pnpm check` — svelte-check (type checking for `.ts` and `.svelte`)
+- `pnpm check` — svelte-check (type checking for `.ts` and `.svelte`), then `tsc` over `e2e/` and `playwright.config.ts`
 - `pnpm lint` — oxlint (warnings do not fail it, but keep it clean)
 - `pnpm format` / `pnpm format:check` — Prettier
-- `pnpm verify` — all of the above checks plus the build; run before committing. CI runs exactly this.
+- `pnpm verify` — format check, lint, type check, unit tests and build; run before committing. It does not run the browser tests. CI runs `pnpm verify` and then `pnpm e2e`, and so does the deploy workflow before it publishes.
 
 TypeScript is pinned to 6.x because svelte-check does not yet accept 7.x as a peer.
 
@@ -39,8 +40,10 @@ src/
     session.svelte.ts   GameSession (runes)
     solverClient.ts, solver.worker.ts
     modes.ts, bestTimes.ts, time.ts
+    assist.ts   levels of solver help, best-time keys
   ui/           Svelte components, icons, formatting helpers
   App.svelte, main.ts, app.css
+e2e/            Playwright tests; may import from src/core/ only
 ```
 
 `core/` imports nothing outside `core/`. `app/` imports `core/`. `ui/` imports `app/` and `core/`. Tests sit beside the code they test.
@@ -79,8 +82,9 @@ Things to preserve:
 
 - A solve is requested after every move that changes the board and leaves the game in progress, never after a flag toggle. `solverClient.ts` runs it in a web worker; a newer request terminates the worker of an unfinished one, and the superseded promise resolves to `null`.
 - `session.solver` describes the position before the last move until the new answer arrives, and is kept after the game ends. The UI must not paint probabilities onto tiles that are no longer closed.
-- Auto-flagging (on by default) flags closed tiles the solver proves to be mines; it never removes a flag.
-- Best times live under the single `localStorage` key `websweeper:bestTimes:v1`, as `"{smaller}x{larger}x{mines}" → milliseconds`. Never call `localStorage.clear()`: every project on a `github.io` origin shares the same storage.
+- Solver help has four levels (`assist.ts`): `off`, `shading`, `percentages`, `auto-flag` (the default), each including the ones before. The solver runs at every level; the level only decides what is shown and done with the answer. `session.assist` is the level that is on (change it with `setAssist`, which also remembers it under `websweeper:assist:v1`); `session.assistUsed` is the highest level seen during the current game, and that is the level the game's time counts under, so help cannot be switched on for a look and off again. With help off there are no hints either.
+- Auto-flagging flags closed tiles the solver proves to be mines; it never removes a flag.
+- Best times live under the single `localStorage` key `websweeper:bestTimes:v1`, as `timeKey(config, level) → milliseconds`: `"{smaller}x{larger}x{mines}"` for `auto-flag` and `"{smaller}x{larger}x{mines}:{level}"` for the other levels. The bare key for full help is deliberate: it is what times recorded before levels existed are stored as. Never call `localStorage.clear()`: every project on a `github.io` origin shares the same storage.
 - Under Vitest, Svelte compiles in server mode, where `$derived` is recomputed on every read; compare derived objects with `toEqual`, not `toBe`.
 
 ## UI (`src/ui/`)
@@ -91,7 +95,17 @@ Things to preserve:
 - Touch: a press of 500 ms flags while still held, and the release must not also open the tile.
 - Icons are inline SVG imported with `?raw` in `icons.ts` (Bootstrap Icons, plus `bomb-solid.svg` for the mine). The bomb is from Font Awesome Free (CC BY 4.0); the comment inside the file is its attribution, so keep it.
 
-Component behaviour has no automated tests; check UI changes in a browser against `pnpm dev`, and against the production build for anything touching the worker or asset paths.
+## Browser tests (`e2e/`)
+
+Playwright runs the production build in an installed browser (Edge on Windows, Chrome elsewhere and in CI; `E2E_BROWSER` overrides), so there is no browser download. Two projects: `desktop`, and `phone` (an emulated Pixel 7, which runs only `touch.spec.ts`).
+
+- Boards are made predictable by replacing `crypto.getRandomValues` in the page, which is where the session takes each game's seed from. The tests then replay the same game with the engine imported from `src/core/` and compare the whole board (`expectBoard`), and compare the figures on the page with `solve` run in the test process. If the way the session seeds a game changes, `start` in `e2e/helpers.ts` has to change with it.
+- The seed is found by `findSeed`, not hard-coded, so a change to mine placement picks another suitable board instead of breaking every test.
+- A mouse opens the mode panel by hovering the navbar, and a click on the toggle button would then close it; use `hoverPanelOpen` / `chooseAssist` / `leavePanel`. The open panel covers the top of the board.
+- Long presses go through the browser's touch input (`Input.dispatchTouchEvent`), not synthetic DOM events. This is still an emulated phone, not a real one.
+- Every test fails if the page logs an error or throws.
+
+Look at layout changes in a browser as well; the tests check geometry, not appearance.
 
 ## Legacy (`legacy/`)
 

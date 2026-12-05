@@ -1,0 +1,248 @@
+import type { Page } from '@playwright/test';
+import { neighbours } from '../src/core/board';
+import { chord, reveal, toggleFlag, toView } from '../src/core/game';
+import { solve } from '../src/core/solver';
+import { CLOSED } from '../src/core/types';
+import {
+  chordable,
+  EASY,
+  expect,
+  expectBoard,
+  FIRST,
+  flagged,
+  hoverPanelOpen,
+  leavePanel,
+  minesOf,
+  modePanel,
+  opened,
+  resultModal,
+  SEED,
+  start,
+  test,
+  tile,
+  tiles,
+} from './helpers';
+
+const time = (page: Page) => page.getByTitle('Time', { exact: true });
+const bombsLeft = (page: Page) => page.getByTitle('Bombs left');
+
+test.describe('playing', () => {
+  test('the first click opens what the engine says and starts the clock', async ({
+    page,
+  }) => {
+    await start(page, { assist: 'off' });
+    await expect(time(page)).toHaveText('00:00');
+    await expect(bombsLeft(page)).toHaveText('10');
+
+    await tile(page, FIRST).click();
+    await expectBoard(page, opened(SEED));
+    await expect(time(page)).toHaveText('00:01', { timeout: 3000 });
+  });
+
+  test('a right click flags and unflags, and a flagged tile does not open', async ({
+    page,
+  }) => {
+    await start(page, { assist: 'off' });
+    await tile(page, FIRST).click();
+    let game = opened(SEED);
+    const mine = minesOf(game)[0]!;
+
+    await tile(page, mine).click({ button: 'right' });
+    game = toggleFlag(game, mine);
+    await expectBoard(page, game);
+    await expect(bombsLeft(page)).toHaveText('9');
+
+    // Opening a flagged mine would end the game; it must do nothing.
+    await tile(page, mine).click();
+    await expectBoard(page, game);
+    await expect(resultModal(page)).toHaveCount(0);
+
+    await tile(page, mine).click({ button: 'right' });
+    await expectBoard(page, toggleFlag(game, mine));
+    await expect(bombsLeft(page)).toHaveText('10');
+  });
+
+  test('a double click on a number opens its neighbours once its mines are flagged', async ({
+    page,
+  }) => {
+    await start(page, { assist: 'off' });
+    await tile(page, FIRST).click();
+    let game = opened(SEED);
+    const number = chordable(game);
+
+    // Too few flags: nothing happens.
+    await tile(page, number).dblclick();
+    await expectBoard(page, game);
+
+    for (const near of neighbours(EASY, number)) {
+      if (game.mineMask[near] !== 1) continue;
+      await tile(page, near).click({ button: 'right' });
+      game = toggleFlag(game, near);
+    }
+    await tile(page, number).dblclick();
+    const after = chord(game, number);
+    expect(after).not.toBe(game);
+    await expectBoard(page, after);
+  });
+
+  test('the keyboard opens with Space and flags with F', async ({ page }) => {
+    await start(page, { assist: 'off' });
+    await tile(page, FIRST).focus();
+    await page.keyboard.press('Space');
+    let game = opened(SEED);
+    await expectBoard(page, game);
+
+    const mine = minesOf(game)[0]!;
+    await tile(page, mine).focus();
+    await page.keyboard.press('f');
+    game = toggleFlag(game, mine);
+    await expectBoard(page, game);
+    await page.keyboard.press('F');
+    await expectBoard(page, toggleFlag(game, mine));
+  });
+
+  test('Enter points at the safest tile without opening the focused one', async ({
+    page,
+  }) => {
+    await start(page, { assist: 'percentages' });
+    await tile(page, FIRST).click();
+    const game = opened(SEED);
+    const { probabilities } = solve(toView(game));
+    await expect(page.locator('.chance').first()).toBeVisible();
+
+    const focused = minesOf(game)[0]!;
+    await tile(page, focused).focus();
+    await page.keyboard.press('Enter');
+
+    const hinted = page.locator('[data-index][style*="rgb(0, 0, 255)"]');
+    await expect(hinted).toHaveCount(1);
+    const index = Number(await hinted.getAttribute('data-index'));
+    const closed = [...toView(game).cells.keys()].filter(
+      (i) => toView(game).cells[i] === CLOSED,
+    );
+    const lowest = Math.min(...closed.map((i) => probabilities[i]!));
+    expect(probabilities[index]).toBe(lowest);
+    // The focused tile is a mine: had Enter pressed it, the game would be over.
+    await expectBoard(page, game);
+  });
+});
+
+test.describe('the end of a game', () => {
+  test('opening a mine loses, shows the mines, and Play again starts over', async ({
+    page,
+  }) => {
+    await start(page, { assist: 'off' });
+    await tile(page, FIRST).click();
+    const game = opened(SEED);
+    const mine = minesOf(game)[0]!;
+
+    await tile(page, mine).click();
+    await expectBoard(page, reveal(game, mine));
+    await expect(page.locator('.tile.exploded')).toHaveAttribute(
+      'data-index',
+      String(mine),
+    );
+    const modal = resultModal(page);
+    await expect(modal).toContainText('GAME OVER');
+    await expect(modal).toContainText('EASY');
+    await expect(modal).toContainText('9 x 9');
+    // After a loss the solver's figures are gone from the board.
+    await expect(page.locator('.chance')).toHaveCount(0);
+
+    const again = modal.getByRole('button', { name: 'PLAY AGAIN' });
+    await expect(again).toBeFocused();
+    await again.click();
+    await expect(modal).toHaveCount(0);
+    await expect(
+      page.locator('[data-index][aria-label$=", closed"]'),
+    ).toHaveCount(81);
+    await expect(time(page)).toHaveText('00:00');
+  });
+
+  test('the navbar still works behind the result', async ({ page }) => {
+    await start(page, { assist: 'off' });
+    await tile(page, FIRST).click();
+    await tile(page, minesOf(opened(SEED))[0]!).click();
+    await expect(resultModal(page)).toBeVisible();
+
+    await hoverPanelOpen(page);
+    await modePanel(page).getByRole('button', { name: 'NORMAL' }).click();
+    await expect(resultModal(page)).toHaveCount(0);
+    await expect(tiles(page)).toHaveCount(256);
+  });
+});
+
+test.describe('modes and sizing', () => {
+  test('the presets and the custom sliders change the board', async ({
+    page,
+  }) => {
+    await start(page);
+    await hoverPanelOpen(page);
+    const panel = modePanel(page);
+
+    await panel.getByRole('button', { name: 'NORMAL' }).click();
+    await expect(tiles(page)).toHaveCount(16 * 16);
+    await expect(bombsLeft(page)).toHaveText('40');
+
+    await panel.getByRole('button', { name: 'DIFFICULT' }).click();
+    await expect(tiles(page)).toHaveCount(16 * 30);
+    await expect(bombsLeft(page)).toHaveText('99');
+
+    // Custom starts from the board in play and does not restart it.
+    await panel.getByRole('button', { name: 'CUSTOM' }).click();
+    await expect(tiles(page)).toHaveCount(16 * 30);
+    await page.locator('#rowRange').fill('5');
+    await expect(tiles(page)).toHaveCount(5 * 30);
+    await expect(bombsLeft(page)).toHaveText('30');
+    await page.locator('#bombRange').fill('7');
+    await expect(bombsLeft(page)).toHaveText('7');
+
+    await panel.getByRole('button', { name: 'EASY' }).click();
+    await expect(tiles(page)).toHaveCount(81);
+  });
+
+  test('the board fits under the navbar with square tiles, also after a resize', async ({
+    page,
+  }) => {
+    await start(page);
+    await hoverPanelOpen(page);
+    await modePanel(page).getByRole('button', { name: 'DIFFICULT' }).click();
+    await leavePanel(page);
+    await expect(tiles(page)).toHaveCount(480);
+
+    const fits = async () => {
+      const viewport = page.viewportSize()!;
+      const nav = (await page.getByRole('navigation').boundingBox())!;
+      const first = (await tile(page, 0).boundingBox())!;
+      const last = (await tile(page, 479).boundingBox())!;
+      expect(Math.abs(first.width - first.height)).toBeLessThan(0.5);
+      expect(first.width).toBeGreaterThan(8);
+      expect(first.y).toBeGreaterThanOrEqual(nav.y + nav.height);
+      expect(first.x).toBeGreaterThanOrEqual(0);
+      expect(last.x + last.width).toBeLessThanOrEqual(viewport.width);
+      expect(last.y + last.height).toBeLessThanOrEqual(viewport.height);
+      // 30 columns: the board keeps its shape, only the tiles change size.
+      expect(last.x - first.x).toBeCloseTo(29 * first.width, 0);
+    };
+    await fits();
+    await page.setViewportSize({ width: 520, height: 900 });
+    await fits();
+    await page.setViewportSize({ width: 1600, height: 500 });
+    await fits();
+  });
+});
+
+test.describe('auto-flag, the default', () => {
+  test('flags exactly the tiles the solver proves to be mines', async ({
+    page,
+  }) => {
+    await start(page);
+    await tile(page, FIRST).click();
+    const game = opened(SEED);
+    const { mines } = solve(toView(game));
+    expect(mines.length).toBeGreaterThan(0);
+
+    await expect.poll(() => flagged(page)).toEqual(mines);
+    await expect(bombsLeft(page)).toHaveText(String(10 - mines.length));
+  });
+});

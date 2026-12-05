@@ -20,8 +20,9 @@ It is a static page (HTML, CSS and JavaScript only), so it can be hosted anywher
 - Closed tiles are shaded from black (safe) to red (mine). Tiles next to a number also show the percentage. The figure in the navbar is the chance for any tile that touches no number.
 - Tiles the solver proves to be mines are flagged for you.
 - A hint points at a tile that is provably safe if one exists, otherwise at one of the least likely mines.
+- How much the solver shows is up to you: the mode panel has a "Solver help" switch with four levels, each adding to the one before. **Off** is plain Minesweeper, with no hints. **Shading** colours the tiles. **Percentages** adds the figures. **Auto-flag**, the default, also places the flags. The choice is remembered.
 - Easy is 9×9 with 10 mines, Normal 16×16 with 40, Difficult 16×30 with 99 (turned to 30×16 on a tall screen). Custom goes from 2×2 to 30×30.
-- Best times are kept per board in your browser's local storage. A game is lost at 59:59.
+- Best times are kept in your browser's local storage, separately for each board and each level of solver help. A game counts under the most help that was switched on at any point during it. A game is lost at 59:59.
 
 ## How the solver works
 
@@ -45,7 +46,8 @@ Requires Node 26 and [pnpm](https://pnpm.io).
 pnpm install
 pnpm dev        # dev server
 pnpm test       # unit tests
-pnpm verify     # format check, lint, type check, tests and build
+pnpm e2e        # browser tests against the production build
+pnpm verify     # format check, lint, type check, unit tests and build
 pnpm build      # production build into dist/
 pnpm preview    # serve the production build
 ```
@@ -55,8 +57,11 @@ Built with Svelte 5, TypeScript and Vite, styled with Bootstrap 5. `pnpm-workspa
 - `src/core/` — the game engine and the solver. Pure TypeScript with no DOM access.
 - `src/app/` — the game session, the solver's web worker, best times.
 - `src/ui/` — Svelte components.
+- `e2e/` — browser tests (Playwright), including touch input on an emulated phone.
 
-Pushing to `main` runs the checks and deploys `dist/` to GitHub Pages (`.github/workflows/`). The repository's Pages source must be set to "GitHub Actions".
+The browser tests need no browser download: they drive the Edge that comes with Windows, or Chrome on other systems. Set `E2E_BROWSER` to use another one (`chrome`, `msedge`, or `chromium` after `pnpm exec playwright install chromium`).
+
+Pushing to `main` runs the checks and the browser tests, and deploys `dist/` to GitHub Pages (`.github/workflows/`). The repository's Pages source must be set to "GitHub Actions".
 
 ## History
 
