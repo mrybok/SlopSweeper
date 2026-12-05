@@ -1,4 +1,4 @@
-# WebSweeper
+# 💣 WebSweeper
 
 Minesweeper in the browser with a solver looking over your shoulder: after every move, each closed tile shows the exact probability that it hides a mine.
 
@@ -6,7 +6,7 @@ Minesweeper in the browser with a solver looking over your shoulder: after every
 
 It is a static page (HTML, CSS and JavaScript only), so it can be hosted anywhere, GitHub Pages included.
 
-## Playing
+## 🎮 Playing
 
 | Action                            | Mouse / keyboard               | Touch            |
 | --------------------------------- | ------------------------------ | ---------------- |
@@ -15,17 +15,17 @@ It is a static page (HTML, CSS and JavaScript only), so it can be hosted anywher
 | Open the neighbours of a number   | Double click the number        | Double tap       |
 | Ask for a hint (highlighted blue) | Enter, or the lightbulb button | Lightbulb button |
 
-- The **?** button in the top bar shows these controls in the game.
-- The first tile you open is never a mine. Its neighbours can be.
+- ❓ The **?** button in the top bar shows these controls in the game.
+- 🍀 The first tile you open is never a mine. Its neighbours can be.
 - Double clicking a number only does something when the flags around it match the number.
 - Closed tiles are shaded from black (safe) to red (mine). Tiles next to a number also show the percentage. The figure in the navbar is the chance for any tile that touches no number.
-- Tiles the solver proves to be mines are flagged for you.
-- A hint points at a tile that is provably safe if one exists, otherwise at one of the least likely mines. Among equals it takes a corner before an edge before the rest, which wins more games (see [Benchmarks](#benchmarks)); so the first hint is always a corner.
+- 🚩 Tiles the solver proves to be mines are flagged for you.
+- 💡 A hint points at a tile that is provably safe if one exists, otherwise at one of the least likely mines. Among equals it takes a corner before an edge before the rest, which wins more games (see [Benchmarks](#-benchmarks)); so the first hint is always a corner.
 - How much the solver shows is up to you: the mode panel has a "Solver help" switch with four levels, each adding to the one before. **Off** is plain Minesweeper, with no hints. **Shading** colours the tiles. **Percentages** adds the figures. **Auto-flag**, the default, also places the flags. The choice is remembered.
 - Easy is 9×9 with 10 mines, Normal 16×16 with 40, Difficult 16×30 with 99 (turned to 30×16 on a tall screen). Custom goes from 2×2 to 30×30.
-- Best times are kept in your browser's local storage, separately for each board and each level of solver help. A game counts under the most help that was switched on at any point during it. A game is lost at 59:59.
+- 🏆 Best times are kept in your browser's local storage, separately for each board and each level of solver help. A game counts under the most help that was switched on at any point during it. A game is lost at 59:59.
 
-## How the solver works
+## 🧠 How the solver works
 
 The solver sees only what the player sees: the open numbers and the total mine count. It never looks at where the mines are, and it ignores flags, so a wrong flag cannot mislead it.
 
@@ -39,11 +39,11 @@ All counts are exact integers (`bigint`); a tile is reported as certain only whe
 
 The solver is checked against a brute-force enumerator on thousands of small positions and plays a few hundred full games in the test suite. On expert boards a solve takes well under a millisecond. Playing its own hints (open what is proven safe, otherwise the least likely tile, a corner or an edge among equals) it wins about 38% of expert games, 77% of intermediate and 91% of beginner ones (100,000 games each).
 
-## Benchmarks
+## 📊 Benchmarks
 
-Measured with the simulator (`pnpm sim`, described under [Development](#comparing-guessing-policies)) on the expert board, 16×30 with 99 mines, over 100,000 seeded games per row. In every row the player first opens each tile the solver proves safe; the rows differ only in what is done when there is none. Intervals are 95%.
+Measured with the simulator (`pnpm sim`, described under [Development](#-comparing-guessing-policies)) on the expert board, 16×30 with 99 mines, over 100,000 seeded games per row. In every row the player first opens each tile the solver proves safe; the rows differ only in what is done when there is none. Intervals are 95%.
 
-### Where to click first
+### 🎯 Where to click first
 
 The guess is always the least likely tile, a random one among equals. Only the first click differs.
 
@@ -54,12 +54,12 @@ The guess is always the least likely tile, a random one among equals. Only the f
 | Middle of a short side | 34.3%     | 34.0% to 34.6% | −1.4 points (−1.7 to −1.0) |
 | Middle of the board    | 32.6%     | 32.3% to 32.8% | −3.1 points (−3.5 to −2.7) |
 
-- A corner is the best of the four. The two sides cannot be told apart: the short side is 0.1 points behind the long one, with an interval from −0.5 to +0.3.
+- 🥇 A corner is the best of the four. The two sides cannot be told apart: the short side is 0.1 points behind the long one, with an interval from −0.5 to +0.3.
 - The likely reason is how often the first tile is a zero and opens an area: 49.8% of the time for a corner (3 neighbours), 31.3% for a side (5) and 15.4% for the middle (8). This is a calculation, not something the benchmark isolates.
 - The order depends on the rule that only the clicked tile is protected. If its neighbours were protected too, every first click would open an area.
 - This is why a hint on an untouched board points at a corner.
 
-### What the probabilities are worth
+### 🎲 What the probabilities are worth
 
 Both players open a corner first. One guesses with the probabilities; the other ignores them.
 
@@ -68,10 +68,10 @@ Both players open a corner first. One guesses with the probabilities; the other 
 | The least likely tile, a random one among equals | 35.7%     | 35.4% to 35.9% |
 | A random tile that is not proven to be a mine    | 22.9%     | 22.6% to 23.1% |
 
-- The probabilities are worth 12.8 points (12.5 to 13.1) on the same 100,000 boards, about 1.6 times as many wins.
+- 📈 The probabilities are worth 12.8 points (12.5 to 13.1) on the same 100,000 boards, about 1.6 times as many wins.
 - Both players get every provably safe tile from the solver, including the ones that take the total mine count to find, so this measures the guessing alone.
 
-### Choosing among equally likely tiles
+### 🧭 Choosing among equally likely tiles
 
 Most guesses are a choice among several tiles with the same lowest probability. Both players open a corner first and guess a least likely tile; they differ in which one.
 
@@ -80,9 +80,9 @@ Most guesses are a choice among several tiles with the same lowest probability. 
 | A random one                                                     | 35.7%     | 35.4% to 35.9% |
 | One with the fewest neighbours: a corner, else an edge, else any | 37.9%     | 37.6% to 38.2% |
 
-- Preferring corners and edges is worth 2.3 points (1.9 to 2.6) on the same 100,000 boards.
+- 📈 Preferring corners and edges is worth 2.3 points (1.9 to 2.6) on the same 100,000 boards.
 - The likely reason is the one given for the first click: a tile with fewer neighbours is more often a zero and opens an area. The second player also needs fewer guesses, 4.45 a game against 4.90.
-- This is the rule the hint follows, and the player behind the win rates quoted under [How the solver works](#how-the-solver-works).
+- This is the rule the hint follows, and the player behind the win rates quoted under [How the solver works](#-how-the-solver-works).
 
 To repeat the runs:
 
@@ -92,7 +92,7 @@ pnpm sim --games 100000 --policies random-corner,certain-corner
 pnpm sim --games 100000 --policies random-corner,border-corner
 ```
 
-## Development
+## 🛠️ Development
 
 Requires Node 26 and [pnpm](https://pnpm.io).
 
@@ -119,7 +119,7 @@ The browser tests need no browser download: they drive the Edge that comes with 
 
 Pushing to `main` runs the checks and the browser tests, and deploys `dist/` to GitHub Pages (`.github/workflows/`). The repository's Pages source must be set to "GitHub Actions".
 
-### Comparing guessing policies
+### 🤖 Comparing guessing policies
 
 When nothing is provably safe, something has to be guessed, and how to guess is a policy (`src/core/policy/`). `pnpm sim` plays the same seeded games with each policy on worker threads and reports the win rate of each with a 95% interval, and the difference from the first policy game by game:
 
@@ -130,11 +130,11 @@ pnpm sim --help
 
 Because every policy plays the same boards, only the games that one wins and the other loses count towards the difference, which takes fewer games to settle than comparing two separate samples, and far fewer when the policies agree on most games. The result is the same on any number of threads.
 
-## History
+## 📜 History
 
 This started as a university project: the game was written in the summer after first year, and the solver was added during second year. `legacy/` holds that version as it was, in plain JavaScript with jQuery and Bootstrap 4. The current code is a later rewrite that keeps the game and the idea of the solver, and replaces the implementation.
 
-## Licence
+## 📄 Licence
 
 The code is released under the [MIT licence](LICENSE).
 
