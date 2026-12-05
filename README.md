@@ -61,3 +61,9 @@ Pushing to `main` runs the checks and deploys `dist/` to GitHub Pages (`.github/
 ## History
 
 This started as a university project: the game was written in the summer after first year, and the solver was added during second year. `legacy/` holds that version as it was, in plain JavaScript with jQuery and Bootstrap 4. The current code is a later rewrite that keeps the game and the idea of the solver, and replaces the implementation.
+
+## Licence
+
+The code is released under the [MIT licence](LICENSE).
+
+That licence does not cover the mine icon (`bomb-solid.svg`), which comes from [Font Awesome](https://fontawesome.com) and stays under Font Awesome's own licence. Bootstrap and Bootstrap Icons are used under their MIT licences.
