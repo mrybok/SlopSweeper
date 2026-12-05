@@ -1,5 +1,5 @@
 import { toView } from '../src/core/game';
-import { hintTiles } from '../src/core/policy/lookahead';
+import { hintTiles } from '../src/core/policy/hint';
 import { solve } from '../src/core/solver';
 import { CLOSED } from '../src/core/types';
 import {
@@ -113,6 +113,7 @@ test.describe('the hint button', () => {
         .filter((i) => cells[i] === CLOSED)
         .map((i) => probabilities[i]!),
     );
+    // This early in a game the hint is one of the least likely mines.
     expect(probabilities[index]).toBe(lowest);
     // And of the tiles that share the lowest, one the lookahead rates best.
     expect(hintTiles(toView(game), solve(toView(game)))).toContain(index);

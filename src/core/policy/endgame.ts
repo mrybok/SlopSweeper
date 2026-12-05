@@ -15,10 +15,11 @@ export interface EndgameOptions {
    */
   readonly nodeBudget?: number;
   /**
-   * The tile to return if none wins more layouts than it does. Without one,
-   * it is the least likely mine of the best tiles, and of those the first.
+   * Tiles to return if no other tile wins more layouts than the best of
+   * them. Without any, the answer is the least likely mine of the best
+   * tiles, and of those the first.
    */
-  readonly prefer?: TileIndex;
+  readonly prefer?: readonly TileIndex[];
 }
 
 /**
@@ -34,11 +35,15 @@ export const ENDGAME_MAX_LAYOUTS = 1000;
 export const ENDGAME_NODE_BUDGET = 20_000_000;
 
 export interface EndgameChoice {
-  /** The tile to open: none wins more of the layouts. */
-  readonly tile: TileIndex;
   /**
-   * In how many of the layouts the game is won by opening `tile` and playing
-   * as well as can be done from there on.
+   * Tiles to open, ascending: no tile wins more of the layouts than any of
+   * these. They are the preferred tiles of which that is true, or else a
+   * single tile, which wins more than every preferred one. Never empty.
+   */
+  readonly tiles: TileIndex[];
+  /**
+   * In how many of the layouts the game is won by opening one of `tiles` and
+   * playing as well as can be done from there on.
    */
   readonly wins: number;
   /** How many layouts fit the view. */
@@ -80,7 +85,7 @@ function split(set: readonly number[], row: Uint8Array): number[][] {
  * `null` when more than `maxLayouts` fit the view or the solver did not count
  * them, when the search ran out of budget, when a single layout is left (so
  * that there is nothing to choose), and when every tile that could be opened
- * is flagged. Flags are otherwise ignored, as in the solver: the tile
+ * is flagged. Flags are otherwise ignored, as in the solver: a tile
  * returned is never a flagged one, but the play after it may open any.
  */
 export function endgameChoice(
@@ -129,7 +134,7 @@ export function endgameChoice(
 
   let budget = options.nodeBudget ?? ENDGAME_NODE_BUDGET;
   const memo = new Map<string, number>();
-  const chosen: { tile: TileIndex | null } = { tile: null };
+  let chosen: TileIndex[] = [];
 
   /**
    * How many layouts of `set` are won after `tile` is opened, or less than
@@ -192,7 +197,7 @@ export function endgameChoice(
       if (root && view.cells[tiles[t]!] === FLAGGED) continue;
       if (mines === 0) {
         // Safe, and what it shows tells layouts apart: open it.
-        if (root) chosen.tile = tiles[t]!;
+        if (root) chosen = [tiles[t]!];
         // Tiles not yet looked at may be dead too; the parts find that out.
         return winsAfter(set, row, live, -1);
       }
@@ -203,19 +208,27 @@ export function endgameChoice(
     // The safest first: no tile wins more layouts than it is safe in, so the
     // search stops at the first tile that cannot beat the best so far.
     risky.sort((a, b) => safeIn.get(b)! - safeIn.get(a)! || a - b);
-    if (root) {
-      // The preferred tile goes first, so that only a better one replaces it.
-      const at = risky.findIndex((t) => tiles[t] === options.prefer);
-      if (at > 0) risky.unshift(...risky.splice(at, 1));
-    }
     let best = 0;
+    const preferred = new Set(root ? options.prefer : []);
+    // The preferred tiles first, so that only a better tile replaces them.
+    // Each is looked at for as long as it can still equal the best of them.
     for (const t of risky) {
-      // After the first tile the rest are in order, so this ends the search.
+      if (!preferred.has(tiles[t]!)) continue;
+      const wins = winsAfter(set, shown[t]!, stillLive, best - 1);
+      if (wins > best) {
+        best = wins;
+        chosen = [tiles[t]!];
+      } else if (wins === best) {
+        chosen.push(tiles[t]!);
+      }
+    }
+    for (const t of risky) {
       if (safeIn.get(t)! <= best) break;
+      if (preferred.has(tiles[t]!)) continue;
       const wins = winsAfter(set, shown[t]!, stillLive, best);
       if (wins > best) {
         best = wins;
-        if (root) chosen.tile = tiles[t]!;
+        if (root) chosen = [tiles[t]!];
       }
     }
     return best;
@@ -228,8 +241,9 @@ export function endgameChoice(
       tiles.map((_, t) => t),
       true,
     );
-    if (chosen.tile === null) return null;
-    return { tile: chosen.tile, wins, layouts: count };
+    if (chosen.length === 0) return null;
+    chosen.sort((a, b) => a - b);
+    return { tiles: chosen, wins, layouts: count };
   } catch (error) {
     if (error instanceof OutOfBudget) return null;
     throw error;

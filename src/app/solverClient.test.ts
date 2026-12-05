@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { hintTiles } from '../core/policy/lookahead';
+import { hintTiles } from '../core/policy/hint';
 import { solve } from '../core/solver';
 import { parseView } from '../core/solver/testing/ascii';
 import { createSolverClient } from './solverClient';

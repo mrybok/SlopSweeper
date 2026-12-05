@@ -64,7 +64,8 @@ function lookahead(score: Score): GuessPolicy {
 function endgame(otherwise: GuessPolicy): GuessPolicy {
   return (position) => {
     const prefer = otherwise(position);
-    return endgameChoice(position.view, { prefer })?.tile ?? prefer;
+    const choice = endgameChoice(position.view, { prefer: [prefer] });
+    return choice?.tiles[0] ?? prefer;
   };
 }
 
@@ -110,7 +111,7 @@ function opening(at: Opening, then: GuessPolicy): GuessPolicy {
 
 /**
  * The policies that can be played by name, as the simulator in `sim/` does.
- * A new heuristic is added here and measured against `progress-corner`.
+ * A new heuristic is added here and measured against `endgame-corner`.
  */
 export const POLICIES: ReadonlyMap<string, NamedPolicy> = new Map([
   [
@@ -173,8 +174,7 @@ export const POLICIES: ReadonlyMap<string, NamedPolicy> = new Map([
       guess: opening(corner, border),
     },
   ],
-  // Looking one move ahead to choose among equals. New heuristics are
-  // measured against `progress-corner`.
+  // Looking one move ahead to choose among equals.
   [
     'zero-corner',
     {
@@ -187,16 +187,17 @@ export const POLICIES: ReadonlyMap<string, NamedPolicy> = new Map([
     'progress-corner',
     {
       summary:
-        'as random-corner, but among equals the one most likely to prove another tile safe; how the hint button plays',
+        'as random-corner, but among equals the one most likely to prove another tile safe',
       guess: opening(corner, lookahead(progressLayouts)),
     },
   ],
-  // Trying everything once few layouts are left.
+  // Trying everything once few layouts are left. New heuristics are
+  // measured against `endgame-corner`.
   [
     'endgame-corner',
     {
       summary:
-        'as progress-corner, but once few layouts are left, the tile that wins the most of them with the best play after it',
+        'as progress-corner, but once few layouts are left, the tile that wins the most of them with the best play after it; how the hint button plays',
       guess: opening(corner, endgame(lookahead(progressLayouts))),
     },
   ],

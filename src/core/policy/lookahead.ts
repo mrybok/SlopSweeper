@@ -139,17 +139,3 @@ export function lookaheadTiles(
   }
   return borderTiles(view, solver);
 }
-
-/**
- * The tiles a hint may point at once a tile is open: the proven safe ones if
- * there are any, otherwise the least likely mines, and of those the ones most
- * likely to prove another tile safe (`progressLayouts`). Games guessed this
- * way are won more often than by the border rule alone (the README has the
- * figures). Takes several solves, so it is for the worker, not the page.
- */
-export function hintTiles(
-  view: BoardView,
-  solver: SolverResult | null,
-): TileIndex[] {
-  return lookaheadTiles(view, solver, progressLayouts);
-}

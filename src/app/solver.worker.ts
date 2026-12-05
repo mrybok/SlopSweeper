@@ -1,4 +1,4 @@
-import { hintTiles } from '../core/policy/lookahead';
+import { hintTiles } from '../core/policy/hint';
 import { solve } from '../core/solver';
 import type { WorkerRequest, WorkerResponse } from './solverClient';
 

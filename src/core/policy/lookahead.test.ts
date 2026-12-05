@@ -9,7 +9,6 @@ import type { BoardView } from '../types';
 import { POLICIES } from './index';
 import {
   bestScored,
-  hintTiles,
   lookaheadTiles,
   progressLayouts,
   withOpened,
@@ -232,30 +231,31 @@ describe('bestScored', () => {
   });
 });
 
-describe('lookaheadTiles and hintTiles', () => {
+describe('lookaheadTiles', () => {
   const twoRows = parseView(['1...', '....'], 2);
 
-  it('are the safest tiles with the highest score', () => {
+  it('is the safest tiles with the highest score', () => {
     const solver = solve(twoRows);
     expect(lookaheadTiles(twoRows, solver, favoursTile2)).toEqual([2]);
-    expect(hintTiles(twoRows, solver)).toEqual([2, 6]);
+    expect(lookaheadTiles(twoRows, solver, progressLayouts)).toEqual([2, 6]);
     // The border rule would point at the corners.
     expect(borderTiles(twoRows, solver)).toEqual([3, 7]);
   });
 
-  it('leave out flagged tiles', () => {
+  it('leaves out flagged tiles', () => {
     const flagged = parseView(['1.F.', '....'], 2);
-    expect(hintTiles(flagged, solve(flagged))).toEqual([6]);
+    expect(lookaheadTiles(flagged, solve(flagged), progressLayouts)).toEqual([
+      6,
+    ]);
   });
 
-  it('are the proven safe tiles when there are any, by the border rule', () => {
+  it('is the proven safe tiles when there are any, by the border rule', () => {
     // Tiles 2 and 5 are safe, and no score is asked for.
     const view = parseView(['1..', '...'], 1);
     expect(lookaheadTiles(view, solve(view), neverScored)).toEqual([2, 5]);
-    expect(hintTiles(view, solve(view))).toEqual([2, 5]);
   });
 
-  it('are the one safest tile without scoring it', () => {
+  it('is the one safest tile without scoring it', () => {
     // Tile 2 is a mine with probability 1/3, every other tile with 2/3.
     const view = parseView(['.1.1...'], 3);
     const solver = solve(view);
@@ -263,8 +263,10 @@ describe('lookaheadTiles and hintTiles', () => {
     expect(lookaheadTiles(view, solver, neverScored)).toEqual([2]);
   });
 
-  it('follow the border rule without a complete answer or a score', () => {
-    expect(hintTiles(twoRows, null)).toEqual(borderTiles(twoRows, null));
+  it('follows the border rule without a complete answer or a score', () => {
+    expect(lookaheadTiles(twoRows, null, neverScored)).toEqual(
+      borderTiles(twoRows, null),
+    );
     const partial = solve(twoRows, { nodeBudget: 0 });
     expect(partial.status).toBe('partial');
     expect(lookaheadTiles(twoRows, partial, neverScored)).toEqual(

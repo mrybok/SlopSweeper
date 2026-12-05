@@ -20,7 +20,7 @@ It is a static page (HTML, CSS and JavaScript only), so it can be hosted anywher
 - Double clicking a number only does something when the flags around it match the number.
 - Closed tiles are shaded from black (safe) to red (mine). Tiles next to a number also show the percentage. The figure in the navbar is the chance for any tile that touches no number.
 - 🚩 Tiles the solver proves to be mines are flagged for you.
-- 💡 A hint points at a tile that is provably safe if one exists, otherwise at one of the least likely mines. Among equals it takes the one most likely to prove another tile safe, which wins more games (see [Benchmarks](#-benchmarks)). The first hint is always a corner.
+- 💡 A hint points at a tile that is provably safe if one exists, otherwise at one of the least likely mines. Among equals it takes the one most likely to prove another tile safe. Near the end of a game it tries every way the game could go and points at the tile that wins most often, which is sometimes not the one with the lowest percentage. Both win more games (see [Benchmarks](#-benchmarks)). The first hint is always a corner.
 - How much the solver shows is up to you: the mode panel has a "Solver help" switch with four levels, each adding to the one before. **Off** is plain Minesweeper, with no hints. **Shading** colours the tiles. **Percentages** adds the figures. **Auto-flag**, the default, also places the flags. The choice is remembered.
 - Easy is 9×9 with 10 mines, Normal 16×16 with 40, Difficult 16×30 with 99 (turned to 30×16 on a tall screen). Custom goes from 2×2 to 30×30.
 - 🏆 Best times are kept in your browser's local storage, separately for each board and each level of solver help. A game counts under the most help that was switched on at any point during it. A game is lost at 59:59.
@@ -37,7 +37,7 @@ The solver sees only what the player sees: the open numbers and the total mine c
 
 All counts are exact integers (`bigint`); a tile is reported as certain only when the integers say so. The work is bounded. On a pathological position the solver leaves the groups it cannot count without a figure, and still reports what is exact without them: the tiles that are certain within the other groups, and the probabilities of any group whose number of mines is fixed.
 
-The solver is checked against a brute-force enumerator on thousands of small positions and plays a few hundred full games in the test suite. On expert boards a solve takes well under a millisecond. Playing its own hints (open what is proven safe, otherwise the least likely tile, and among equals the one most likely to prove another tile safe) it wins 39.6% of expert games, 78.0% of intermediate and 91.6% of beginner ones (100,000 games each).
+The solver is checked against a brute-force enumerator on thousands of small positions and plays a few hundred full games in the test suite. On expert boards a solve takes well under a millisecond. Playing its own hints (open what is proven safe, otherwise the least likely tile, among equals the one most likely to prove another tile safe, and near the end the tile that wins most often when every line of play is tried) it wins 40.3% of expert games, 78.2% of intermediate and 91.6% of beginner ones (100,000 games each).
 
 ## 📊 Benchmarks
 
@@ -84,7 +84,20 @@ Most guesses are a choice among several tiles with the same lowest probability. 
 - 📈 Preferring corners and edges is worth 2.3 points (1.9 to 2.6) on the same 100,000 boards.
 - The likely reason is the one given for the first click: a tile with fewer neighbours is more often a zero and opens an area. The second player also needs fewer guesses, 4.45 a game against 4.90.
 - 🔭 Looking one move ahead is worth another 1.7 points (1.4 to 2.0). For each number a tile could show, the third player solves the position with that number in place, and adds up the layouts in which some other tile then becomes provably safe. The tile with the most such layouts is the one most likely to make the next move a certain one. It needs 4.3 guesses a game.
-- This is the rule the hint follows, and the player behind the win rates quoted under [How the solver works](#-how-the-solver-works).
+- This is the rule the hint follows until few layouts are left.
+
+### 🏁 Trying everything near the end
+
+The solver counts the layouts that fit the board without listing them, because there are usually far too many. Late in a game there are few. Both players guess as the third player above; once at most 1,000 layouts are left, the second one lists them and tries every line of play: every tile, every number it could show, and every move after that.
+
+| With at most 1,000 layouts left                                 | Games won | 95% interval   |
+| --------------------------------------------------------------- | --------- | -------------- |
+| The same rule as before                                         | 39.6%     | 39.3% to 39.9% |
+| The tile that wins the most layouts with the best play after it | 40.3%     | 40.0% to 40.6% |
+
+- 📈 The search is worth 0.8 points (0.7 to 0.9) on the same 100,000 boards.
+- The tile it picks is not always a least likely mine. A tile that is a mine more often can still win more games when the number it shows settles more of what is left.
+- This is how the hint plays, and the player behind the win rates quoted under [How the solver works](#-how-the-solver-works).
 
 To repeat the runs:
 
@@ -93,6 +106,7 @@ pnpm sim --games 100000 --policies random-corner,random-long-edge,random-short-e
 pnpm sim --games 100000 --policies random-corner,certain-corner
 pnpm sim --games 100000 --policies random-corner,border-corner
 pnpm sim --games 100000 --policies border-corner,progress-corner
+pnpm sim --games 100000 --policies progress-corner,endgame-corner
 ```
 
 ## 🛠️ Development

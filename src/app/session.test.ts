@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hintTiles } from '../core/policy/lookahead';
+import { hintTiles } from '../core/policy/hint';
 import { solve } from '../core/solver';
 import type { SolverResult } from '../core/solver';
 import { gameFromLayout } from '../core/testing/layout';

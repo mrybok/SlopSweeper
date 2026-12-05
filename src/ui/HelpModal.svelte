@@ -83,7 +83,10 @@
           A hint turns one tile blue: a tile that is certainly safe if there is
           one, otherwise one of the least likely mines. Among equals it takes
           the one most likely to prove another tile safe, so that the next move
-          is not a guess. The first hint is always a corner.
+          is not a guess. Near the end of a game it tries every way the game
+          could go and points at the tile that wins most often, which is
+          sometimes not the one with the lowest percentage. The first hint is
+          always a corner.
         </li>
       </ul>
 

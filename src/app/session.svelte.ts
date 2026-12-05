@@ -208,8 +208,10 @@ export class GameSession {
   /**
    * Suggests a tile to open: one the solver has proven safe if there is one,
    * otherwise one of the least likely mines, and among equals one of those
-   * most likely to prove another tile safe (`hintTiles`), at random. Before
-   * the first move it is a corner. With solver help off there are no hints.
+   * most likely to prove another tile safe, at random. Near the end of a
+   * game it is the tile that wins most often with the best play after it,
+   * least likely mine or not (`hintTiles` has the rule in full). Before the
+   * first move it is a corner. With solver help off there are no hints.
    *
    * Before the first move the hint is set at once. After it the worker names
    * the tiles, so `hint` is set a moment later; asking again in the same

@@ -144,13 +144,13 @@ describe('endgameChoice', () => {
     // The mine is on tile 0 or tile 1, and both numbers see both.
     const view = parseView(['..', '11'], 1);
     const choice = endgameChoice(view);
-    expect(choice).toEqual({ tile: 0, wins: 1, layouts: 2 });
+    expect(choice).toEqual({ tiles: [0], wins: 1, layouts: 2 });
   });
 
   it('wins every layout when a safe tile tells them apart', () => {
     // Tile 2 is safe. It shows 1 with the mine on tile 1, and 0 with it on 0.
     const view = parseView(['...', '11.'], 1);
-    expect(endgameChoice(view)).toEqual({ tile: 2, wins: 2, layouts: 2 });
+    expect(endgameChoice(view)).toEqual({ tiles: [2], wins: 2, layouts: 2 });
   });
 
   it('takes a likelier mine when opening it tells more', () => {
@@ -168,31 +168,40 @@ describe('endgameChoice', () => {
     // For tiles 0, 1, 2, 3, 4, 6 and 7. Tiles 3 and 7 see tiles 2 and 6, and
     // what they show sorts out more.
     expect(wins).toEqual([4, 3, 4, 5, 4, 4, 5]);
-    expect(endgameChoice(view)).toEqual({ tile: 3, wins: 5, layouts: 20 });
+    expect(endgameChoice(view)).toEqual({ tiles: [3], wins: 5, layouts: 20 });
   });
 
-  it('keeps the preferred tile unless another wins more', () => {
+  it('keeps the preferred tiles unless another wins more', () => {
     const coinFlip = parseView(['..', '11'], 1);
-    expect(endgameChoice(coinFlip, { prefer: 1 })!.tile).toBe(1);
+    expect(endgameChoice(coinFlip, { prefer: [1] })!.tiles).toEqual([1]);
+    expect(endgameChoice(coinFlip, { prefer: [1, 0] })!.tiles).toEqual([0, 1]);
 
     const view = parseView(['....', '.2..'], 3);
     // Tile 7 wins as many layouts as tile 3, tile 0 fewer.
-    expect(endgameChoice(view, { prefer: 7 })!.tile).toBe(7);
-    expect(endgameChoice(view, { prefer: 0 })).toEqual({
-      tile: 3,
+    expect(endgameChoice(view, { prefer: [7] })!.tiles).toEqual([7]);
+    expect(endgameChoice(view, { prefer: [0] })).toEqual({
+      tiles: [3],
       wins: 5,
       layouts: 20,
     });
-    // A tile that cannot be opened, or is not worth opening, is no choice.
-    expect(endgameChoice(view, { prefer: 5 })!.tile).toBe(3);
+    // Of several, the ones that win the most are kept.
+    expect(endgameChoice(view, { prefer: [0, 7, 1, 3] })!.tiles).toEqual([
+      3, 7,
+    ]);
+    // Tiles 0 and 2 win as many as each other, but tile 3 wins more.
+    expect(endgameChoice(view, { prefer: [0, 2] })!.tiles).toEqual([3]);
+    // An open tile is no choice, and preferring none is preferring nothing.
+    expect(endgameChoice(view, { prefer: [5] })!.tiles).toEqual([3]);
+    expect(endgameChoice(view, { prefer: [] })!.tiles).toEqual([3]);
   });
 
   it('never returns a flagged tile, and plays on as if there were no flags', () => {
     const view = parseView(['...F', '.2..'], 3);
-    expect(endgameChoice(view)).toEqual({ tile: 7, wins: 5, layouts: 20 });
+    expect(endgameChoice(view)).toEqual({ tiles: [7], wins: 5, layouts: 20 });
+    expect(endgameChoice(view, { prefer: [3, 7] })!.tiles).toEqual([7]);
     // With tile 2 flagged the count is the same: tile 3 still sees it.
     const other = parseView(['..F.', '.2..'], 3);
-    expect(endgameChoice(other)).toEqual({ tile: 3, wins: 5, layouts: 20 });
+    expect(endgameChoice(other)).toEqual({ tiles: [3], wins: 5, layouts: 20 });
     expect(endgameChoice(parseView(['FF', '11'], 1))).toBeNull();
   });
 
@@ -230,19 +239,32 @@ describe('endgameChoice', () => {
       expect(choice, at).not.toBeNull();
       expect(choice!.layouts, at).toBe(games.length);
       expect(choice!.wins, at).toBe(best);
-      expect(winsByEngine(games, choice!.tile, seen), at).toBe(best);
+      expect(choice!.tiles, at).toHaveLength(1);
+      expect(winsByEngine(games, choice!.tiles[0]!, seen), at).toBe(best);
       checked++;
 
       // Whatever tile is preferred, it is returned if and only if it is one
       // of the best.
-      for (const prefer of closedTiles(view)) {
-        const preferred = endgameChoice(view, { ...ALL, prefer });
+      const closed = closedTiles(view);
+      const winning = closed.filter(
+        (tile) => winsByEngine(games, tile, seen) === best,
+      );
+      for (const prefer of closed) {
+        const preferred = endgameChoice(view, { ...ALL, prefer: [prefer] });
         expect(preferred!.wins, at).toBe(best);
-        const asGood = winsByEngine(games, prefer, seen) === best;
-        expect(preferred!.tile === prefer, `${at} preferring ${prefer}`).toBe(
-          asGood,
-        );
+        expect(
+          preferred!.tiles[0] === prefer,
+          `${at} preferring ${prefer}`,
+        ).toBe(winning.includes(prefer));
       }
+      // With every tile preferred, the answer is every best tile.
+      const every = endgameChoice(view, { ...ALL, prefer: closed });
+      expect(every!.tiles, at).toEqual(winning);
+      // With only the others preferred, it is one of the best all the same.
+      const others = closed.filter((tile) => !winning.includes(tile));
+      const despite = endgameChoice(view, { ...ALL, prefer: others });
+      expect(despite!.tiles, at).toHaveLength(1);
+      expect(winning, at).toContain(despite!.tiles[0]);
 
       const safest = safestTiles(view, solve(view));
       const bestOfSafest = Math.max(
