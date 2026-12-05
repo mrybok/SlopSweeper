@@ -8,5 +8,9 @@ export default defineConfig({
   test: {
     include: ['src/**/*.test.ts', 'sim/**/*.test.ts'],
     passWithNoTests: true,
+    // The tests that play whole games or check against the brute-force oracle
+    // take seconds, and several times longer on a busy CI runner. The default
+    // of 5 s made them fail there now and then.
+    testTimeout: 30_000,
   },
 });
