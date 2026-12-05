@@ -1,0 +1,6 @@
+# Local task notes and plans
+tasks/
+plans/
+
+# JetBrains IDE
+.idea/
