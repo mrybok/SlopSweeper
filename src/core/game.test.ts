@@ -4,9 +4,10 @@ import {
   chord,
   createGame,
   createGameWithMines,
+  forfeit,
   reveal,
-  toggleFlag,
   toView,
+  toggleFlag,
 } from './game';
 import { gameFromLayout, parseLayout } from './testing/layout';
 import { CLOSED, FLAGGED, MINE, type GameState } from './types';
@@ -465,5 +466,34 @@ describe('purity', () => {
     view.cells.fill(MINE);
     expect(snapshot(state)).toEqual(before);
     expect(toView(state).cells[0]).toBe(0);
+  });
+});
+
+describe('forfeit', () => {
+  it('ends a game in progress as a loss and shows the mines', () => {
+    const playing = toggleFlag(reveal(gameFromLayout(['*..', '..*']), 1), 0);
+    const lost = forfeit(playing);
+    expect(lost.status).toBe('lost');
+    expect(lost.exploded).toBeNull();
+    expect(lost.openCount).toBe(playing.openCount);
+    // The flagged mine stays a flag; the other one is shown.
+    expect([...toView(lost).cells]).toEqual([
+      FLAGGED,
+      2,
+      CLOSED,
+      CLOSED,
+      CLOSED,
+      MINE,
+    ]);
+  });
+
+  it('leaves a game that is not in progress alone', () => {
+    const ready = gameFromLayout(['*..']);
+    expect(forfeit(ready)).toBe(ready);
+    const won = reveal(ready, 2);
+    expect(won.status).toBe('won');
+    expect(forfeit(won)).toBe(won);
+    const lost = reveal(reveal(gameFromLayout(['*..', '..*']), 1), 0);
+    expect(forfeit(lost)).toBe(lost);
   });
 });

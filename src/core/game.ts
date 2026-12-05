@@ -239,6 +239,16 @@ export function chord(state: GameState, index: TileIndex): GameState {
   return openTiles(state, targets);
 }
 
+/**
+ * Ends a game in progress as a loss without opening anything, for the time
+ * limit. `exploded` stays `null`. A game that is not `playing` is returned
+ * unchanged.
+ */
+export function forfeit(state: GameState): GameState {
+  if (state.status !== 'playing') return state;
+  return { ...state, status: 'lost' };
+}
+
 /** The board as the player sees it. After a loss, unflagged mines are shown. */
 export function toView(state: GameState): BoardView {
   const { config, tiles, numbers, mineMask } = state;

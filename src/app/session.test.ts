@@ -1,0 +1,514 @@
+import { describe, expect, it } from 'vitest';
+import { solve } from '../core/solver';
+import type { SolverResult } from '../core/solver';
+import { gameFromLayout } from '../core/testing/layout';
+import { CLOSED, FLAGGED, MINE } from '../core/types';
+import type { BoardView } from '../core/types';
+import { getBestTime, recordTime } from './bestTimes';
+import type { StorageLike } from './bestTimes';
+import { GameSession } from './session.svelte';
+import type { Clock } from './session.svelte';
+import type { SolverClient } from './solverClient';
+import { TIME_LIMIT_MS } from './time';
+
+/** A solver client whose answers the test hands out by hand. */
+function manualClient() {
+  const calls: {
+    view: BoardView;
+    resolve: (result: SolverResult | null) => void;
+  }[] = [];
+  const log = { cancelled: 0, disposed: 0 };
+  const client: SolverClient = {
+    solve: (view) =>
+      new Promise((resolve) => {
+        calls.push({ view, resolve });
+      }),
+    cancel: () => {
+      log.cancelled++;
+    },
+    dispose: () => {
+      log.disposed++;
+    },
+  };
+  return { calls, log, client };
+}
+
+/** A solver client that answers at once with the real solver. */
+const instantClient: SolverClient = {
+  solve: (view) => Promise.resolve(solve(view)),
+  cancel: () => {},
+  dispose: () => {},
+};
+
+function fakeClock() {
+  let time = 1_000_000;
+  const timers = new Map<() => void, { due: number; period: number }>();
+  const clock: Clock = {
+    now: () => time,
+    every(period, tick) {
+      timers.set(tick, { due: time + period, period });
+      return () => timers.delete(tick);
+    },
+  };
+  /** Moves time on, firing each timer whenever it falls due. */
+  const advance = (ms: number): void => {
+    const end = time + ms;
+    for (;;) {
+      let next: (() => void) | undefined;
+      let due = end;
+      for (const [tick, timer] of timers) {
+        if (timer.due <= due) {
+          next = tick;
+          due = timer.due;
+        }
+      }
+      if (next === undefined) break;
+      const timer = timers.get(next)!;
+      time = timer.due;
+      timer.due += timer.period;
+      next();
+    }
+    time = end;
+  };
+  return { clock, advance, running: () => timers.size };
+}
+
+function memoryStorage(): StorageLike {
+  const items = new Map<string, string>();
+  return {
+    getItem: (key) => items.get(key) ?? null,
+    setItem: (key, value) => {
+      items.set(key, value);
+    },
+    removeItem: (key) => {
+      items.delete(key);
+    },
+  };
+}
+
+/** Lets promise callbacks run. */
+const settle = (): Promise<void> =>
+  new Promise((resolve) => setTimeout(resolve, 0));
+
+// Opening tile 7 opens the lower two rows and stops there: tiles 0 and 2 are
+// then provably mines and tile 1 provably safe. Opening tile 1 wins.
+const TWO_MINES = ['*.*', '...', '...'];
+// One click on tile 8 opens everything safe and wins.
+const ONE_CLICK = ['*..', '...', '...'];
+// After opening tiles 1 and 3 nothing is certain, and tile 2 is the least
+// likely mine (1/3 against 2/3 everywhere else).
+const UNCERTAIN = ['..*..**'];
+
+function setup(layout: string[], client: SolverClient = instantClient) {
+  const time = fakeClock();
+  const storage = memoryStorage();
+  let randomValue = 0;
+  const session = new GameSession({
+    solverClient: client,
+    clock: time.clock,
+    storage,
+    createGame: () => gameFromLayout(layout),
+    random: () => randomValue,
+  });
+  return {
+    session,
+    storage,
+    ...time,
+    setRandom(value: number) {
+      randomValue = value;
+    },
+  };
+}
+
+describe('GameSession moves and solving', () => {
+  it('starts ready, with nothing solved', () => {
+    const { session, running } = setup(TWO_MINES);
+    expect(session.status).toBe('ready');
+    expect(session.solver).toBeNull();
+    expect(session.solving).toBe(false);
+    expect(session.outcome).toBeNull();
+    expect(session.minesRemaining).toBe(2);
+    expect(session.timeText).toBe('00:00');
+    expect(session.view.cells.every((cell) => cell === CLOSED)).toBe(true);
+    expect(running()).toBe(0);
+  });
+
+  it('asks for a solve after a reveal that changes the board', async () => {
+    const { calls, client } = manualClient();
+    const { session } = setup(TWO_MINES, client);
+    session.reveal(7);
+    expect(session.status).toBe('playing');
+    expect(session.solving).toBe(true);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.view).toEqual(session.view);
+
+    // Revealing an open tile changes nothing, so nothing is asked.
+    session.reveal(7);
+    expect(calls).toHaveLength(1);
+
+    calls[0]!.resolve(solve(calls[0]!.view));
+    await settle();
+    expect(session.solving).toBe(false);
+    expect(session.solver?.status).toBe('ok');
+  });
+
+  it('does not solve when a flag is toggled', () => {
+    const { calls, client } = manualClient();
+    const { session } = setup(TWO_MINES, client);
+    session.toggleFlag(0);
+    expect(session.minesRemaining).toBe(1);
+    session.reveal(7);
+    session.toggleFlag(1);
+    session.toggleFlag(1);
+    expect(calls).toHaveLength(1);
+    expect(session.view.cells[0]).toBe(FLAGGED);
+  });
+
+  it('flags the mines the solver proves, when auto-flag is on', async () => {
+    const { session } = setup(TWO_MINES);
+    session.reveal(7);
+    await settle();
+    expect(session.solver?.mines).toEqual([0, 2]);
+    expect(session.view.cells[0]).toBe(FLAGGED);
+    expect(session.view.cells[2]).toBe(FLAGGED);
+    expect(session.view.cells[1]).toBe(CLOSED);
+    expect(session.minesRemaining).toBe(0);
+  });
+
+  it('leaves the player’s own flags alone when auto-flagging', async () => {
+    const { session } = setup(TWO_MINES);
+    session.toggleFlag(0); // right
+    session.toggleFlag(1); // wrong, and the solver knows it
+    session.reveal(7);
+    await settle();
+    expect(session.view.cells[0]).toBe(FLAGGED);
+    expect(session.view.cells[1]).toBe(FLAGGED);
+    expect(session.view.cells[2]).toBe(FLAGGED);
+    expect(session.minesRemaining).toBe(-1);
+  });
+
+  it('does not flag when auto-flag is off', async () => {
+    const { session } = setup(TWO_MINES);
+    session.autoFlag = false;
+    session.reveal(7);
+    await settle();
+    expect(session.solver?.mines).toEqual([0, 2]);
+    expect(session.view.cells[0]).toBe(CLOSED);
+    expect(session.minesRemaining).toBe(2);
+  });
+
+  it('ignores superseded and out-of-date answers', async () => {
+    const { calls, client } = manualClient();
+    const { session } = setup(UNCERTAIN, client);
+    session.reveal(1);
+    session.reveal(3);
+    expect(calls).toHaveLength(2);
+
+    // The real client answers the overtaken request with null.
+    calls[0]!.resolve(null);
+    await settle();
+    expect(session.solver).toBeNull();
+    expect(session.solving).toBe(true);
+
+    calls[1]!.resolve(solve(calls[1]!.view));
+    await settle();
+    expect(session.solving).toBe(false);
+    const current = session.solver;
+    expect(current).not.toBeNull();
+
+    // Even a real answer is dropped once a newer request has gone out.
+    session.reveal(4);
+    session.newGame();
+    calls[2]!.resolve(solve(calls[2]!.view));
+    await settle();
+    expect(session.solver).toBeNull();
+    expect(session.solving).toBe(false);
+  });
+
+  it('chords through the engine and solves afterwards', async () => {
+    // Tile 4 shows 1 with the mine at 0 flagged: chording opens the rest.
+    const { session } = setup(['*..', '...', '...']);
+    session.toggleFlag(0);
+    session.reveal(4);
+    expect(session.status).toBe('playing');
+    session.chord(4);
+    expect(session.status).toBe('won');
+  });
+
+  it('newGame resets everything and abandons the solve in flight', () => {
+    const { calls, log, client } = manualClient();
+    const { session, advance, running } = setup(UNCERTAIN, client);
+    session.reveal(1);
+    advance(5000);
+    session.requestHint();
+    expect(session.elapsedMs).toBe(5000);
+    expect(session.hint).not.toBeNull();
+    expect(calls).toHaveLength(1);
+
+    session.newGame();
+    expect(log.cancelled).toBe(1);
+    expect(session.status).toBe('ready');
+    expect(session.solver).toBeNull();
+    expect(session.solving).toBe(false);
+    expect(session.elapsedMs).toBe(0);
+    expect(session.hint).toBeNull();
+    expect(session.outcome).toBeNull();
+    expect(running()).toBe(0);
+  });
+
+  it('newGame can change the board', () => {
+    const configs: unknown[] = [];
+    const session = new GameSession({
+      solverClient: instantClient,
+      storage: null,
+      createGame: (config) => {
+        configs.push(config);
+        return gameFromLayout(ONE_CLICK);
+      },
+    });
+    session.newGame({ rows: 16, cols: 16, mines: 40 });
+    expect(configs).toEqual([
+      { rows: 9, cols: 9, mines: 10 },
+      { rows: 16, cols: 16, mines: 40 },
+    ]);
+  });
+
+  it('creates real random games by default', () => {
+    const session = new GameSession({
+      solverClient: instantClient,
+      storage: null,
+      config: { rows: 5, cols: 6, mines: 4 },
+    });
+    expect(session.config).toEqual({ rows: 5, cols: 6, mines: 4 });
+    session.reveal(0);
+    expect(session.status).not.toBe('lost');
+    session.dispose();
+  });
+});
+
+describe('GameSession hints', () => {
+  it('offers any closed tile before the solver has spoken', () => {
+    const { session, setRandom } = setup(TWO_MINES);
+    session.requestHint();
+    expect(session.hint).toBe(0);
+    setRandom(0.99);
+    session.requestHint();
+    expect(session.hint).toBe(8);
+  });
+
+  it('prefers a tile that is proven safe', async () => {
+    const { session, setRandom } = setup(TWO_MINES);
+    session.autoFlag = false;
+    session.reveal(7);
+    await settle();
+    for (const value of [0, 0.5, 0.99]) {
+      setRandom(value);
+      session.requestHint();
+      expect(session.hint).toBe(1);
+    }
+  });
+
+  it('otherwise picks the least likely mine', async () => {
+    const { session, setRandom } = setup(UNCERTAIN);
+    session.reveal(1);
+    session.reveal(3);
+    await settle();
+    expect(session.solver?.safe).toEqual([]);
+    for (const value of [0, 0.5, 0.99]) {
+      setRandom(value);
+      session.requestHint();
+      expect(session.hint).toBe(2);
+    }
+  });
+
+  it('chooses at random among equally good tiles', async () => {
+    // Tile 3 shows 1; tiles 0, 1 and 2 are each a mine with probability 1/3.
+    const { session, setRandom } = setup(['*.', '..']);
+    session.reveal(3);
+    await settle();
+    const seen = new Set<number | null>();
+    for (const value of [0, 0.4, 0.99]) {
+      setRandom(value);
+      session.requestHint();
+      seen.add(session.hint);
+    }
+    expect(seen).toEqual(new Set([0, 1, 2]));
+  });
+
+  it('never offers a flagged tile or a proven mine', async () => {
+    const { session } = setup(TWO_MINES);
+    session.reveal(7);
+    await settle();
+    // Tiles 0 and 2 are flagged mines; flag the safe one too.
+    session.toggleFlag(1);
+    session.requestHint();
+    expect(session.hint).toBeNull();
+  });
+
+  it('is cleared by the next move, and absent once the game is over', async () => {
+    const { session } = setup(TWO_MINES);
+    session.reveal(7);
+    await settle();
+    session.requestHint();
+    expect(session.hint).toBe(1);
+    session.toggleFlag(4); // an open tile: nothing happens
+    expect(session.hint).toBe(1);
+    session.reveal(1);
+    expect(session.status).toBe('won');
+    expect(session.hint).toBeNull();
+    session.requestHint();
+    expect(session.hint).toBeNull();
+  });
+});
+
+describe('GameSession timer and outcome', () => {
+  it('starts timing on the first reveal and ticks once a second', () => {
+    const { session, advance, running } = setup(UNCERTAIN);
+    advance(30_000);
+    expect(session.elapsedMs).toBe(0);
+    session.toggleFlag(0);
+    expect(running()).toBe(0);
+
+    session.reveal(1);
+    expect(running()).toBe(1);
+    advance(999);
+    expect(session.timeText).toBe('00:00');
+    advance(1);
+    expect(session.timeText).toBe('00:01');
+    advance(75_000);
+    expect(session.timeText).toBe('01:16');
+  });
+
+  it('stops on a win and reports the time as a new best', () => {
+    const { session, advance, running, storage } = setup(TWO_MINES);
+    session.reveal(7);
+    advance(12_300);
+    session.reveal(1);
+    expect(session.status).toBe('won');
+    expect(running()).toBe(0);
+    expect(session.outcome).toEqual({
+      status: 'won',
+      timeMs: 12_300,
+      bestMs: 12_300,
+      isNewBest: true,
+    });
+    expect(session.elapsedMs).toBe(12_300);
+    expect(getBestTime('3x3x2', storage)).toBe(12_300);
+
+    advance(60_000);
+    expect(session.elapsedMs).toBe(12_300);
+  });
+
+  it('compares later wins with the best time', () => {
+    const { session, advance } = setup(TWO_MINES);
+    const win = (ms: number) => {
+      session.newGame();
+      session.reveal(7);
+      advance(ms);
+      session.reveal(1);
+      return session.outcome;
+    };
+    expect(win(20_000)).toMatchObject({ bestMs: 20_000, isNewBest: true });
+    expect(win(30_000)).toMatchObject({
+      timeMs: 30_000,
+      bestMs: 20_000,
+      isNewBest: false,
+    });
+    expect(win(8000)).toMatchObject({ bestMs: 8000, isNewBest: true });
+  });
+
+  it('reports a loss with the standing best time and records nothing', () => {
+    const { session, advance, storage, running } = setup(TWO_MINES);
+    recordTime('3x3x2', 9000, storage);
+    session.reveal(7);
+    advance(4000);
+    session.reveal(0);
+    expect(session.status).toBe('lost');
+    expect(running()).toBe(0);
+    expect(session.outcome).toEqual({
+      status: 'lost',
+      timeMs: 4000,
+      bestMs: 9000,
+      isNewBest: false,
+    });
+    expect(getBestTime('3x3x2', storage)).toBe(9000);
+    expect(session.view.cells[2]).toBe(MINE);
+  });
+
+  it('reports a loss with no best time when there is none', () => {
+    const { session } = setup(TWO_MINES);
+    session.reveal(7);
+    session.reveal(0);
+    expect(session.outcome).toMatchObject({ status: 'lost', bestMs: null });
+  });
+
+  it('handles a game won by its first click', () => {
+    const { session, running } = setup(ONE_CLICK);
+    session.reveal(8);
+    expect(session.status).toBe('won');
+    expect(running()).toBe(0);
+    expect(session.outcome).toMatchObject({ timeMs: 0, isNewBest: true });
+  });
+
+  it('abandons the solver when the game ends', async () => {
+    const { calls, log, client } = manualClient();
+    const { session } = setup(TWO_MINES, client);
+    session.reveal(7);
+    session.reveal(1);
+    expect(session.status).toBe('won');
+    expect(log.cancelled).toBe(1);
+    expect(session.solving).toBe(false);
+    // The answer to the last question arrives too late to matter.
+    calls[0]!.resolve(solve(calls[0]!.view));
+    await settle();
+    expect(session.solver).toBeNull();
+    expect(session.view.cells[0]).toBe(CLOSED);
+  });
+
+  it('forces a loss at 59:59', () => {
+    const { session, advance, running } = setup(UNCERTAIN);
+    session.reveal(1);
+    advance(TIME_LIMIT_MS - 1000);
+    expect(session.status).toBe('playing');
+    expect(session.timeText).toBe('59:58');
+    advance(1000);
+    expect(session.status).toBe('lost');
+    expect(session.timeText).toBe('59:59');
+    expect(session.outcome).toMatchObject({
+      status: 'lost',
+      timeMs: TIME_LIMIT_MS,
+    });
+    expect(running()).toBe(0);
+    // The mines are shown, as after any loss.
+    expect(session.view.cells[2]).toBe(MINE);
+
+    // Moves after the end do nothing.
+    session.reveal(0);
+    expect(session.view.cells[0]).toBe(CLOSED);
+  });
+
+  it('resets the best time of the current board only', () => {
+    const { session, storage } = setup(TWO_MINES);
+    recordTime('9x9x10', 50_000, storage);
+    session.reveal(7);
+    session.reveal(1);
+    expect(session.outcome?.isNewBest).toBe(true);
+
+    session.resetBestTime();
+    expect(session.outcome).toMatchObject({ bestMs: null, isNewBest: false });
+    expect(getBestTime('3x3x2', storage)).toBeNull();
+    expect(getBestTime('9x9x10', storage)).toBe(50_000);
+  });
+
+  it('dispose stops the timer and the solver client', async () => {
+    const { calls, log, client } = manualClient();
+    const { session, running } = setup(UNCERTAIN, client);
+    session.reveal(1);
+    session.dispose();
+    expect(running()).toBe(0);
+    expect(log.disposed).toBe(1);
+    calls[0]!.resolve(solve(calls[0]!.view));
+    await settle();
+    expect(session.solver).toBeNull();
+  });
+});
