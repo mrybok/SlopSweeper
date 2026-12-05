@@ -6,7 +6,7 @@ import {
   toggleFlag,
   toView,
 } from '../core/game';
-import { hintTiles } from '../core/policy/safest';
+import { borderTiles } from '../core/policy/safest';
 import type { SolverResult } from '../core/solver';
 import { CLOSED } from '../core/types';
 import type { BoardConfig, GameState, TileIndex } from '../core/types';
@@ -128,6 +128,15 @@ export class GameSession {
   readonly #random: () => number;
   /** Bumped whenever earlier solver answers stop being wanted. */
   #generation = 0;
+  /**
+   * Bumped whenever the tiles a hint may point at change: a move, a flag, a
+   * new game. An answer asked for under an earlier number is dropped.
+   */
+  #hintPosition = 0;
+  /** The tiles a hint may point at in this position, once the worker has named them. */
+  #hintTiles: TileIndex[] | null = null;
+  /** True while the worker is working them out. */
+  #hintAsked = false;
   #startedAt: number | null = null;
   #stopTicking: (() => void) | null = null;
 
@@ -151,7 +160,7 @@ export class GameSession {
     this.game = this.#createGame(config);
     this.solver = null;
     this.elapsedMs = 0;
-    this.hint = null;
+    this.#dropHint();
     this.outcome = null;
     this.assistUsed = this.assist;
   }
@@ -175,7 +184,7 @@ export class GameSession {
         this.#flagProvenMines(this.solver);
       }
     }
-    if (level === 'off') this.hint = null;
+    if (level === 'off') this.#dropHint();
   }
 
   reveal(index: TileIndex): void {
@@ -188,21 +197,47 @@ export class GameSession {
 
   /** Flags never change what the solver says, so no solve follows. */
   toggleFlag(index: TileIndex): void {
-    this.game = toggleFlag(this.game, index);
+    const next = toggleFlag(this.game, index);
+    if (next === this.game) return;
+    this.game = next;
+    // A flagged tile is never hinted at, so the tiles to choose from changed.
+    // A hint that is showing stays.
+    this.#forgetHintTiles();
   }
 
   /**
    * Suggests a tile to open: one the solver has proven safe if there is one,
-   * otherwise one of the least likely mines. Among equals it takes a corner
-   * before a side before the rest, at random within each; before the first
-   * move that is a corner. With solver help off there are no hints.
+   * otherwise one of the least likely mines, and among equals one of those
+   * most likely to prove another tile safe (`hintTiles`), at random. Before
+   * the first move it is a corner. With solver help off there are no hints.
+   *
+   * Before the first move the hint is set at once. After it the worker names
+   * the tiles, so `hint` is set a moment later; asking again in the same
+   * position picks again among the same tiles without asking the worker.
    */
   requestHint(): void {
     const { status } = this.game;
     if (status !== 'ready' && status !== 'playing') return;
     if (this.assist === 'off') return;
-    const best = hintTiles(this.view, this.solver);
-    this.hint = best[Math.floor(this.#random() * best.length)] ?? null;
+    if (status === 'ready') {
+      this.#pickHint(borderTiles(this.view, null));
+      return;
+    }
+    if (this.#hintTiles !== null) {
+      this.#pickHint(this.#hintTiles);
+      return;
+    }
+    if (this.#hintAsked) return;
+    this.#hintAsked = true;
+    const position = this.#hintPosition;
+    void this.#client.hint(this.view).then((tiles) => {
+      if (position !== this.#hintPosition) return;
+      this.#hintAsked = false;
+      // `null`: the worker failed. The next request asks again.
+      if (tiles === null) return;
+      this.#hintTiles = tiles;
+      this.#pickHint(tiles);
+    });
   }
 
   /**
@@ -221,6 +256,7 @@ export class GameSession {
   dispose(): void {
     this.#stopTimer();
     this.#generation++;
+    this.#forgetHintTiles();
     this.#client.dispose();
   }
 
@@ -229,7 +265,7 @@ export class GameSession {
     if (next === this.game) return;
     const first = this.game.status === 'ready';
     this.game = next;
-    this.hint = null;
+    this.#dropHint();
     if (first) this.#startTimer();
     if (next.status === 'playing') this.#requestSolve();
     else this.#finish();
@@ -253,6 +289,25 @@ export class GameSession {
     this.#generation++;
     this.#client.cancel();
     this.solving = false;
+  }
+
+  /** Points the hint at one of `tiles` that is still closed and unflagged. */
+  #pickHint(tiles: readonly TileIndex[]): void {
+    const cells = this.view.cells;
+    const closed = tiles.filter((tile) => cells[tile] === CLOSED);
+    this.hint = closed[Math.floor(this.#random() * closed.length)] ?? null;
+  }
+
+  /** Drops what is known or on its way about the hint of an earlier position. */
+  #forgetHintTiles(): void {
+    this.#hintPosition++;
+    this.#hintTiles = null;
+    this.#hintAsked = false;
+  }
+
+  #dropHint(): void {
+    this.hint = null;
+    this.#forgetHintTiles();
   }
 
   #flagProvenMines(result: SolverResult): void {
@@ -291,7 +346,7 @@ export class GameSession {
     this.#stopTimer();
     this.#abandonSolve();
     this.elapsedMs = timeMs;
-    this.hint = null;
+    this.#dropHint();
 
     const assist = this.assistUsed;
     const key = timeKey(this.game.config, assist);

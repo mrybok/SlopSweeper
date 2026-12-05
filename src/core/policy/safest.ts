@@ -53,13 +53,13 @@ export function safestTiles(
 }
 
 /**
- * The tiles a hint may point at: of `safestTiles`, the ones with the fewest
- * neighbours, so corners before sides before the inside of the board. The
- * fewer neighbours a tile has, the more often it is a zero and opens an area;
- * games guessed this way are won more often than with any of the safest tiles
- * (the README has the figures). On an untouched board these are the corners.
+ * The border rule: of `safestTiles`, the ones with the fewest neighbours, so
+ * corners before sides before the inside of the board. The fewer neighbours a
+ * tile has, the more often it is a zero and opens an area; games guessed this
+ * way are won more often than with any of the safest tiles (the README has
+ * the figures). On an untouched board these are the corners.
  */
-export function hintTiles(
+export function borderTiles(
   view: BoardView,
   result: SolverResult | null,
 ): TileIndex[] {

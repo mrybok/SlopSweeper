@@ -4,7 +4,7 @@ import { reveal, toggleFlag, toView } from '../game';
 import { gameFromLayout } from '../testing/layout';
 import { CLOSED, FLAGGED } from '../types';
 import type { BoardConfig, BoardView } from '../types';
-import { solve } from './index';
+import { solve, solveCounted } from './index';
 import { formatView, parseView } from './testing/ascii';
 import { bruteForce, ORACLE_MAX_CLOSED } from './testing/oracle';
 import { randomPosition } from './testing/randomView';
@@ -16,8 +16,9 @@ import { randomPosition } from './testing/randomView';
 function expectMatchesOracle(view: BoardView): boolean {
   const where = `\n${formatView(view).join('\n')} (${view.mines} mines)\n`;
   const oracle = bruteForce(view);
-  const result = solve(view);
+  const { result, layouts } = solveCounted(view);
 
+  expect(layouts, `layouts${where}`).toBe(oracle.total);
   if (oracle.total === 0n) {
     expect(result.status, where).toBe('inconsistent');
     return false;
@@ -342,6 +343,14 @@ describe('solve', () => {
     expect(result.probabilities[12]).toBeNaN();
   });
 
+  it('counts no layouts when the budget runs out', () => {
+    const view = parseView(['....', '11..'], 2);
+    expect(solveCounted(view).layouts).toBe(bruteForce(view).total);
+    const cut = solveCounted(view, { nodeBudget: 0 });
+    expect(cut.result.status).toBe('partial');
+    expect(cut.layouts).toBeNull();
+  });
+
   it('reports only what propagation proved when the budget runs out', () => {
     const view = parseView(['....', '11..'], 2);
     const full = solve(view);
@@ -495,6 +504,7 @@ describe('solve', () => {
       parseView(['.10', '.10', '.10'], 0), // a proven mine, but none exist
       parseView(['..'], 3), // more mines than tiles
       parseView(['00'], 1), // a mine with nowhere to go
+      parseView(['.01'], 1), // a number with no closed tile for its mine
     ];
     for (const view of impossible) {
       const result = solve(view);

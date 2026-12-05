@@ -22,6 +22,14 @@ describe('rawConstraints', () => {
     ]);
   });
 
+  it('keeps a number with no closed neighbour to hold its mines', () => {
+    expect(rawConstraints(parseView(['.01'], 1))).toEqual([
+      { vars: [0], count: 0 },
+      { vars: [], count: 1 },
+    ]);
+    expect(buildFrontier(parseView(['.01'], 1)).status).toBe('inconsistent');
+  });
+
   it('is empty for a fully closed board', () => {
     expect(rawConstraints(parseView(['..', '..'], 1))).toEqual([]);
   });

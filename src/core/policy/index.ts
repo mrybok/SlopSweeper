@@ -2,7 +2,9 @@ import { indexOf } from '../board';
 import type { SolverResult } from '../solver';
 import { CLOSED } from '../types';
 import type { BoardView, GridSize, TileIndex } from '../types';
-import { hintTiles, safestTiles } from './safest';
+import { lookaheadTiles, progressLayouts, zeroLayouts } from './lookahead';
+import type { Score } from './lookahead';
+import { borderTiles, safestTiles } from './safest';
 
 /** A position in which nothing is proven safe, so a tile has to be risked. */
 export interface Position {
@@ -40,7 +42,17 @@ const random: GuessPolicy = ({ view, solver, random: next }) =>
 
 /** As `random`, but among equals a corner before a side before the rest. */
 const border: GuessPolicy = ({ view, solver, random: next }) =>
-  randomOf(hintTiles(view, solver), next);
+  randomOf(borderTiles(view, solver), next);
+
+/**
+ * As `random`, but among equals one with the highest `score`, which looks at
+ * what opening the tile could show. When the solver's answer or a score is
+ * incomplete, plays as `border`.
+ */
+function lookahead(score: Score): GuessPolicy {
+  return ({ view, solver, random: next }) =>
+    randomOf(lookaheadTiles(view, solver, score), next);
+}
 
 /**
  * Play without the probabilities: a random closed tile. The tiles the solver
@@ -84,7 +96,7 @@ function opening(at: Opening, then: GuessPolicy): GuessPolicy {
 
 /**
  * The policies that can be played by name, as the simulator in `sim/` does.
- * A new heuristic is added here and measured against `border-corner`.
+ * A new heuristic is added here and measured against `progress-corner`.
  */
 export const POLICIES: ReadonlyMap<string, NamedPolicy> = new Map([
   [
@@ -138,13 +150,31 @@ export const POLICIES: ReadonlyMap<string, NamedPolicy> = new Map([
       guess: opening(centreTile, random),
     },
   ],
-  // The choice among equals. New heuristics are measured against this one.
+  // The choice among equals.
   [
     'border-corner',
     {
       summary:
-        'as random-corner, but among equals one with the fewest neighbours; how the hint button plays',
+        'as random-corner, but among equals one with the fewest neighbours',
       guess: opening(corner, border),
+    },
+  ],
+  // Looking one move ahead to choose among equals. New heuristics are
+  // measured against `progress-corner`.
+  [
+    'zero-corner',
+    {
+      summary:
+        'as random-corner, but among equals the one most likely to have no mine next to it',
+      guess: opening(corner, lookahead(zeroLayouts)),
+    },
+  ],
+  [
+    'progress-corner',
+    {
+      summary:
+        'as random-corner, but among equals the one most likely to prove another tile safe; how the hint button plays',
+      guess: opening(corner, lookahead(progressLayouts)),
     },
   ],
   // What the probabilities are worth: the same play without them.

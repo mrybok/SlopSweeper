@@ -36,7 +36,8 @@ src/
     rng.ts      seeded PRNG (mulberry32)
     game.ts     createGame, reveal, toggleFlag, chord, forfeit, toView
     solver/     see "Solver" below; solver/testing/ is for tests only
-    policy/     what to open when nothing is proven safe; safest.ts is the hint's ranking
+    policy/     what to open when nothing is proven safe; safest.ts ranks the tiles,
+                lookahead.ts scores a tile by what opening it could show (the hint's rule)
     testing/    layout helpers for engine tests
   app/          state between the core and the UI
     session.svelte.ts   GameSession (runes)
@@ -70,13 +71,14 @@ Pipeline, entry point `solve(view, options?)` in `index.ts`:
 2. `components.ts` — union-find split of the remaining constraints into independent components.
 3. `enumerate.ts` — `countComponent` counts a component's solutions per mine total without listing them. Tiles with identical constraint membership form a class decided at once ("j of s", weight `C(s, j)`); classes are processed in an order that walks along the frontier, and partial assignments that leave every still-open constraint needing the same number of mines are merged into one state. A forward pass gives the counts, a backward pass the per-tile marginals. Cost follows the number of constraints open at once, not the number of solutions.
 4. `combine.ts` — ties components together through the total mine count: leftover mines go on the unconstrained tiles in `C(U, leftover)` ways. Produces the grand total, a weight vector per component, and the residual for unconstrained tiles.
-5. `index.ts` — assembles `SolverResult`.
+5. `index.ts` — assembles `SolverResult`. `solveCounted` returns the number of layouts that fit the view beside it (`null` when `partial`).
 
 Things to preserve:
 
 - All counts are `bigint`. Certainty (`safe` / `mines`, probability exactly 0 or 1) is decided on the integers; an uncertain tile is clamped so it never rounds to exactly 0 or 1.
 - Work is bounded by `nodeBudget` (default `DEFAULT_NODE_BUDGET`, roughly half a second), shared by all components and spent on the smallest first. Past it the result is `partial`, and every value in it is still exact: propagation's findings, plus, for each component that was counted, the tiles that are certain within it and, if all its solutions hold the same number of mines, its probabilities (`settleAlone`). Everything else is `NaN`, the residual included. Do not fill the gaps with estimates; a tile's probability in any other component depends on the ones that were not counted.
 - `inconsistent` means no layout fits the view. The engine cannot produce such a view while a game is in progress; a view taken after a loss can, so do not solve those.
+- The policies also solve views no game produced: a position with one more tile opened and showing a chosen number (`withOpened` in `policy/lookahead.ts`), to ask how many layouts would show it. Such a view may be impossible, or hold a zero next to closed tiles, and the solver has to answer both correctly. `lookahead.test.ts` checks the layout counts of such views against the oracle.
 - Correctness rests on `solver/testing/oracle.ts`, a deliberately naive brute-force enumerator that shares no code with the solver. `solve.test.ts` compares the two on thousands of small positions; `playthrough.test.ts` plays full games and asserts soundness and loose timing bounds. Keep the oracle independent.
 
 ## Session and worker (`src/app/`)
@@ -84,16 +86,19 @@ Things to preserve:
 `GameSession` (`session.svelte.ts`) owns one game: the `GameState`, the latest `SolverResult`, the timer, the hint and the outcome. It is driven entirely by its methods and uses no `$effect`, so tests construct it directly with a fake solver client, clock and storage.
 
 - A solve is requested after every move that changes the board and leaves the game in progress, never after a flag toggle. `solverClient.ts` runs it in a web worker; a newer request terminates the worker of an unfinished one, and the superseded promise resolves to `null`.
+- The same worker answers hint requests (`client.hint(view)`), which take many solves. A hint request queues behind a solve in flight and never cancels it; a new solve cancels a pending hint, since the position has changed.
 - `session.solver` describes the position before the last move until the new answer arrives, and is kept after the game ends. The UI must not paint probabilities onto tiles that are no longer closed.
 - Solver help has four levels (`assist.ts`): `off`, `shading`, `percentages`, `auto-flag` (the default), each including the ones before. The solver runs at every level; the level only decides what is shown and done with the answer. `session.assist` is the level that is on (change it with `setAssist`, which also remembers it under `websweeper:assist:v1`); `session.assistUsed` is the highest level seen during the current game, and that is the level the game's time counts under, so help cannot be switched on for a look and off again. With help off there are no hints either.
 - Auto-flagging flags closed tiles the solver proves to be mines; it never removes a flag.
-- A hint is one of `hintTiles(view, solver)` from `core/policy/safest.ts`, picked at random: of `safestTiles`, the ones with the fewest neighbours (corners, then sides, then the rest), which on an untouched board are the corners. The README's benchmarks have the reason. `safestTiles` ranks a tile the solver gave no value (a `partial` result, or no result yet) by the average over all such tiles: the mines not accounted for by the known values, divided by the number of those tiles.
+- A hint is one of `hintTiles(view, solver)` from `core/policy/lookahead.ts`, picked at random: of `safestTiles`, the ones most likely to prove another tile safe. The worker works them out, so `requestHint` sets `session.hint` a moment later; the session keeps the tiles until the position changes (a move, a flag, a new game) and picks again from them when asked again. Before the first move there is nothing to look ahead from and the hint is a corner, set at once (`borderTiles` in `safest.ts`: of `safestTiles`, the ones with the fewest neighbours). `hintTiles` falls back on `borderTiles` too when the solver's answer is `partial`. The README's benchmarks have the reasons. `safestTiles` ranks a tile the solver gave no value (a `partial` result, or no result yet) by the average over all such tiles: the mines not accounted for by the known values, divided by the number of those tiles.
 - Best times live under the single `localStorage` key `websweeper:bestTimes:v1`, as `timeKey(config, level) → milliseconds`: `"{smaller}x{larger}x{mines}"` for `auto-flag` and `"{smaller}x{larger}x{mines}:{level}"` for the other levels. The bare key for full help is deliberate: it is what times recorded before levels existed are stored as. Never call `localStorage.clear()`: every project on a `github.io` origin shares the same storage.
 - Under Vitest, Svelte compiles in server mode, where `$derived` is recomputed on every read; compare derived objects with `toEqual`, not `toBe`.
 
 ## Policies and the simulator (`src/core/policy/`, `sim/`)
 
-A `GuessPolicy` chooses the tile to open when the solver proves none safe, the first click included. Policies are registered by name in `POLICIES` (`core/policy/index.ts`); A policy takes its randomness only from `position.random`. `opening(at, then)` there fixes the first click of another policy; the `random-*` entries are `random` after four different first clicks. `border-corner` plays as the hint button does and is the one to measure a new heuristic against; name it first in `--policies`, since the comparison is made against the first policy named.
+A `GuessPolicy` chooses the tile to open when the solver proves none safe, the first click included. Policies are registered by name in `POLICIES` (`core/policy/index.ts`); A policy takes its randomness only from `position.random`. `opening(at, then)` there fixes the first click of another policy; the `random-*` entries are `random` after four different first clicks. `progress-corner` plays as the hint button does and is the one to measure a new heuristic against; name it first in `--policies`, since the comparison is made against the first policy named.
+
+`lookahead(score)` chooses among the equally likely tiles (`lookaheadTiles`) by a `Score` from `lookahead.ts`: a count of the layouts in which the tile is safe and opening it has some outcome (`zeroLayouts`, `progressLayouts`). Scores are `bigint` layout counts on the same view, so they compare exactly; keep them that way instead of dividing into probabilities. Each number a tile could show costs one solve, which makes these policies several times slower to simulate than the others.
 
 `pnpm sim` builds `sim/cli.ts` with Vite into `node_modules/.sim/` and runs it with Node. The same file is the entry of the worker threads (`isMainThread` tells them apart); do not write `new Worker(new URL(...))` there, which Vite would treat as a web worker.
 

@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { hintTiles } from '../core/policy/lookahead';
 import { solve } from '../core/solver';
 import type { SolverResult } from '../core/solver';
 import { gameFromLayout } from '../core/testing/layout';
 import { CLOSED, FLAGGED, MINE } from '../core/types';
-import type { BoardView } from '../core/types';
+import type { BoardView, TileIndex } from '../core/types';
 import { ASSIST_STORAGE_KEY } from './assist';
 import { getBestTime, recordTime } from './bestTimes';
 import type { StorageLike } from './bestTimes';
@@ -18,11 +19,19 @@ function manualClient() {
     view: BoardView;
     resolve: (result: SolverResult | null) => void;
   }[] = [];
+  const hints: {
+    view: BoardView;
+    resolve: (tiles: TileIndex[] | null) => void;
+  }[] = [];
   const log = { cancelled: 0, disposed: 0 };
   const client: SolverClient = {
     solve: (view) =>
       new Promise((resolve) => {
         calls.push({ view, resolve });
+      }),
+    hint: (view) =>
+      new Promise((resolve) => {
+        hints.push({ view, resolve });
       }),
     cancel: () => {
       log.cancelled++;
@@ -31,12 +40,13 @@ function manualClient() {
       log.disposed++;
     },
   };
-  return { calls, log, client };
+  return { calls, hints, log, client };
 }
 
 /** A solver client that answers at once with the real solver. */
 const instantClient: SolverClient = {
   solve: (view) => Promise.resolve(solve(view)),
+  hint: (view) => Promise.resolve(hintTiles(view, solve(view))),
   cancel: () => {},
   dispose: () => {},
 };
@@ -99,6 +109,9 @@ const ONE_CLICK = ['*..', '...', '...'];
 // After opening tiles 1 and 3 nothing is certain, and tile 2 is the least
 // likely mine (1/3 against 2/3 everywhere else).
 const UNCERTAIN = ['..*..**'];
+// After opening tile 0 (a 1), tiles 2, 3, 6 and 7 are the least likely mines.
+// Opening 2 or 6 always proves another tile safe; a corner (3 or 7) never does.
+const TIED = ['....', '.*.*'];
 
 function setup(layout: string[], client: SolverClient = instantClient) {
   const time = fakeClock();
@@ -236,14 +249,16 @@ describe('GameSession moves and solving', () => {
     expect(session.status).toBe('won');
   });
 
-  it('newGame resets everything and abandons the solve in flight', () => {
-    const { calls, log, client } = manualClient();
+  it('newGame resets everything and abandons the solve in flight', async () => {
+    const { calls, hints, log, client } = manualClient();
     const { session, advance, running } = setup(UNCERTAIN, client);
     session.reveal(1);
     advance(5000);
     session.requestHint();
+    hints[0]!.resolve([2]);
+    await settle();
     expect(session.elapsedMs).toBe(5000);
-    expect(session.hint).not.toBeNull();
+    expect(session.hint).toBe(2);
     expect(calls).toHaveLength(1);
 
     session.newGame();
@@ -321,6 +336,7 @@ describe('GameSession hints', () => {
     for (const value of [0, 0.5, 0.99]) {
       setRandom(value);
       session.requestHint();
+      await settle();
       expect(session.hint).toBe(1);
     }
   });
@@ -334,8 +350,25 @@ describe('GameSession hints', () => {
     for (const value of [0, 0.5, 0.99]) {
       setRandom(value);
       session.requestHint();
+      await settle();
       expect(session.hint).toBe(2);
     }
+  });
+
+  it('among equally likely tiles, takes one likely to prove another safe', async () => {
+    const { session, setRandom } = setup(TIED);
+    session.reveal(0);
+    await settle();
+    expect(session.solver?.safe).toEqual([]);
+    const seen: (number | null)[] = [];
+    for (const value of [0, 0.49, 0.5, 0.99]) {
+      setRandom(value);
+      session.requestHint();
+      await settle();
+      seen.push(session.hint);
+    }
+    // Never the corners 3 and 7, which the border rule would take.
+    expect(seen).toEqual([2, 2, 6, 6]);
   });
 
   it('chooses at random among equally good tiles', async () => {
@@ -347,6 +380,7 @@ describe('GameSession hints', () => {
     for (const value of [0, 0.4, 0.99]) {
       setRandom(value);
       session.requestHint();
+      await settle();
       seen.add(session.hint);
     }
     expect(seen).toEqual(new Set([0, 1, 2]));
@@ -358,6 +392,8 @@ describe('GameSession hints', () => {
     // and the other eleven closed tiles have none.
     const cutShort: SolverClient = {
       solve: (view) => Promise.resolve(solve(view, { nodeBudget: 1 })),
+      hint: (view) =>
+        Promise.resolve(hintTiles(view, solve(view, { nodeBudget: 1 }))),
       cancel: () => {},
       dispose: () => {},
     };
@@ -376,6 +412,7 @@ describe('GameSession hints', () => {
       for (const value of [0, 0.3, 0.6, 0.99]) {
         setRandom(value);
         session.requestHint();
+        await settle();
         seen.add(session.hint);
       }
       return seen;
@@ -403,7 +440,102 @@ describe('GameSession hints', () => {
     // Tiles 0 and 2 are flagged mines; flag the safe one too.
     session.toggleFlag(1);
     session.requestHint();
+    await settle();
     expect(session.hint).toBeNull();
+  });
+
+  it('asks the worker once for a position, and picks again from its answer', async () => {
+    const { hints, client } = manualClient();
+    const { session, setRandom } = setup(TIED, client);
+    session.reveal(0);
+    session.requestHint();
+    // The answer is on its way: asking again changes nothing.
+    session.requestHint();
+    expect(hints).toHaveLength(1);
+    expect(hints[0]!.view).toEqual(session.view);
+    expect(session.hint).toBeNull();
+
+    hints[0]!.resolve([2, 6]);
+    await settle();
+    expect(session.hint).toBe(2);
+    setRandom(0.99);
+    session.requestHint();
+    expect(session.hint).toBe(6);
+    expect(hints).toHaveLength(1);
+  });
+
+  it('drops an answer that arrives after a move, a flag or a new game', async () => {
+    const { hints, client } = manualClient();
+    const { session } = setup(TIED, client);
+    session.reveal(0);
+
+    session.requestHint();
+    session.reveal(2);
+    hints[0]!.resolve([2, 6]);
+    await settle();
+    expect(session.hint).toBeNull();
+
+    // A flag changes the tiles to choose from, so the worker is asked again.
+    session.requestHint();
+    session.toggleFlag(6);
+    hints[1]!.resolve([3, 6, 7]);
+    await settle();
+    expect(session.hint).toBeNull();
+    session.requestHint();
+    expect(hints).toHaveLength(3);
+    expect(hints[2]!.view.cells[6]).toBe(FLAGGED);
+
+    session.newGame();
+    hints[2]!.resolve([3, 7]);
+    await settle();
+    expect(session.hint).toBeNull();
+  });
+
+  it('keeps the hint that is showing when a flag is set, and asks afresh', async () => {
+    const { hints, client } = manualClient();
+    const { session } = setup(TIED, client);
+    session.reveal(0);
+    session.requestHint();
+    hints[0]!.resolve([2, 6]);
+    await settle();
+    expect(session.hint).toBe(2);
+
+    session.toggleFlag(7);
+    expect(session.hint).toBe(2);
+    session.requestHint();
+    expect(hints).toHaveLength(2);
+  });
+
+  it('never points at a tile that was flagged since the worker answered', async () => {
+    const { calls, hints, client } = manualClient();
+    const { session } = setup(TWO_MINES, client);
+    session.setAssist('percentages');
+    session.reveal(7);
+    session.requestHint();
+    // Not what the worker would say, but the session has to cope.
+    hints[0]!.resolve([0, 1]);
+    await settle();
+    expect(session.hint).toBe(0);
+    // The solve's answer flags tiles 0 and 2 without going through toggleFlag.
+    session.setAssist('auto-flag');
+    calls[0]!.resolve(solve(calls[0]!.view));
+    await settle();
+    expect(session.view.cells[0]).toBe(FLAGGED);
+    session.requestHint();
+    expect(session.hint).toBe(1);
+    expect(hints).toHaveLength(1);
+  });
+
+  it('asks again after the worker failed', async () => {
+    const { hints, client } = manualClient();
+    const { session } = setup(TIED, client);
+    session.reveal(0);
+    session.requestHint();
+    hints[0]!.resolve(null);
+    await settle();
+    expect(session.hint).toBeNull();
+    session.requestHint();
+    expect(hints).toHaveLength(2);
   });
 
   it('is cleared by the next move, and absent once the game is over', async () => {
@@ -411,6 +543,7 @@ describe('GameSession hints', () => {
     session.reveal(7);
     await settle();
     session.requestHint();
+    await settle();
     expect(session.hint).toBe(1);
     session.toggleFlag(4); // an open tile: nothing happens
     expect(session.hint).toBe(1);
@@ -418,6 +551,7 @@ describe('GameSession hints', () => {
     expect(session.status).toBe('won');
     expect(session.hint).toBeNull();
     session.requestHint();
+    await settle();
     expect(session.hint).toBeNull();
   });
 });
@@ -619,6 +753,7 @@ describe('GameSession solver help', () => {
     expect(session.solver?.mines).toEqual([0, 2]);
     expect(session.view.cells[0]).toBe(CLOSED);
     session.requestHint();
+    await settle();
     expect(session.hint).toBeNull();
   });
 
@@ -628,8 +763,20 @@ describe('GameSession solver help', () => {
     session.reveal(7);
     await settle();
     session.requestHint();
+    await settle();
     expect(session.hint).toBe(1);
     session.setAssist('off');
+    expect(session.hint).toBeNull();
+  });
+
+  it('drops a hint on its way when help is switched off', async () => {
+    const { hints, client } = manualClient();
+    const { session } = setup(TWO_MINES, client);
+    session.reveal(7);
+    session.requestHint();
+    session.setAssist('off');
+    hints[0]!.resolve([1]);
+    await settle();
     expect(session.hint).toBeNull();
   });
 

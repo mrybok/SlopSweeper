@@ -6,7 +6,7 @@ import { gameFromLayout } from '../testing/layout';
 import type { BoardView } from '../types';
 import { POLICIES } from './index';
 import type { Position } from './index';
-import { hintTiles, safestTiles } from './safest';
+import { borderTiles, safestTiles } from './safest';
 
 function position(view: BoardView, random = 0): Position {
   return { view, solver: solve(view), random: () => random };
@@ -63,19 +63,19 @@ describe('safestTiles', () => {
   });
 });
 
-describe('hintTiles', () => {
+describe('borderTiles', () => {
   it('is the corners while nothing is open', () => {
-    expect(hintTiles(parseView(['....', '....', '....'], 2), null)).toEqual([
+    expect(borderTiles(parseView(['....', '....', '....'], 2), null)).toEqual([
       0, 3, 8, 11,
     ]);
-    expect(hintTiles(parseView(['....'], 1), null)).toEqual([0, 3]);
-    expect(hintTiles(parseView(['.', '.', '.'], 1), null)).toEqual([0, 2]);
-    expect(hintTiles(parseView(['.'], 0), null)).toEqual([0]);
+    expect(borderTiles(parseView(['....'], 1), null)).toEqual([0, 3]);
+    expect(borderTiles(parseView(['.', '.', '.'], 1), null)).toEqual([0, 2]);
+    expect(borderTiles(parseView(['.'], 0), null)).toEqual([0]);
   });
 
   it('leaves out flagged corners, and takes sides when no corner is left', () => {
-    expect(hintTiles(parseView(['F..', '...'], 2), null)).toEqual([2, 3, 5]);
-    expect(hintTiles(parseView(['F.F', '...', 'F.F'], 2), null)).toEqual([
+    expect(borderTiles(parseView(['F..', '...'], 2), null)).toEqual([2, 3, 5]);
+    expect(borderTiles(parseView(['F.F', '...', 'F.F'], 2), null)).toEqual([
       1, 3, 5, 7,
     ]);
   });
@@ -83,13 +83,13 @@ describe('hintTiles', () => {
   it('is the safest tiles with the fewest neighbours once a tile is open', () => {
     // The safest are 2, 3, 6 and 7; of those, 3 and 7 are corners.
     const view = parseView(['1...', '....'], 2);
-    expect(hintTiles(view, solve(view))).toEqual([3, 7]);
+    expect(borderTiles(view, solve(view))).toEqual([3, 7]);
     // The safest are 5 to 8, 10 to 13 and 15 to 18: the sides come first.
     const wide = parseView(['1....', '.....', '.....', '....1'], 4);
     const safest = safestTiles(wide, solve(wide));
     expect(safest).toContain(7);
     expect(safest).toContain(12);
-    const hinted = hintTiles(wide, solve(wide));
+    const hinted = borderTiles(wide, solve(wide));
     expect(hinted.every((tile) => safest.includes(tile))).toBe(true);
     expect(hinted).not.toContain(7);
     expect(hinted).not.toContain(12);
@@ -99,7 +99,7 @@ describe('hintTiles', () => {
     // Tiles 2 and 5 are safe; 5 is a corner and 2 is on a side of this board.
     const view = parseView(['1..', '...'], 1);
     expect(safestTiles(view, solve(view))).toEqual([2, 5]);
-    expect(hintTiles(view, solve(view))).toEqual([2, 5]);
+    expect(borderTiles(view, solve(view))).toEqual([2, 5]);
   });
 });
 
@@ -177,6 +177,8 @@ describe('policies', () => {
       'random-long-edge',
       'random-centre',
       'border-corner',
+      'zero-corner',
+      'progress-corner',
       'certain-corner',
     ]);
   });

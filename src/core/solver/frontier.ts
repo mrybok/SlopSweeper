@@ -42,7 +42,10 @@ function isClosed(cell: number | undefined): boolean {
 
 /**
  * One constraint per open tile that has at least one closed neighbour, in
- * tile order, before any reasoning.
+ * tile order, before any reasoning. A number above zero with no closed
+ * neighbour is kept as well, with no tiles: nothing can satisfy it, and
+ * propagation reports the contradiction. A game cannot show one, but a view
+ * made up to ask "what if this tile showed that" can.
  */
 export function rawConstraints(view: BoardView): Constraint[] {
   const constraints: Constraint[] = [];
@@ -53,7 +56,7 @@ export function rawConstraints(view: BoardView): Constraint[] {
     const vars = neighbours(view, index).filter((next) =>
       isClosed(view.cells[next]),
     );
-    if (vars.length > 0) constraints.push({ vars, count: cell });
+    if (vars.length > 0 || cell > 0) constraints.push({ vars, count: cell });
   }
   return constraints;
 }

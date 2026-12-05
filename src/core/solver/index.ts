@@ -36,6 +36,16 @@ export interface SolverResult {
   mines: TileIndex[];
 }
 
+/** A solve, and the number of mine layouts it was counted over. */
+export interface CountedResult {
+  readonly result: SolverResult;
+  /**
+   * How many mine layouts of the whole board fit the view: `0n` when the
+   * result is `inconsistent`, `null` when it is `partial` (not counted).
+   */
+  readonly layouts: bigint | null;
+}
+
 export interface SolveOptions {
   /**
    * Upper bound on counting work, in the units of `countComponent`. Past it
@@ -117,15 +127,31 @@ export function solve(
   view: BoardView,
   options: SolveOptions = {},
 ): SolverResult {
+  return solveCounted(view, options).result;
+}
+
+/**
+ * `solve`, together with the number of layouts that fit the view. Two views
+ * of the same board can be weighed against each other by it: of the layouts
+ * that fit a view, the ones in which a closed tile is safe and has `n` mines
+ * around it are those that fit the view with that tile open and showing `n`.
+ */
+export function solveCounted(
+  view: BoardView,
+  options: SolveOptions = {},
+): CountedResult {
   const size = tileCount(view);
   const front = buildFrontier(view);
-  const inconsistent = (): SolverResult => ({
-    status: 'inconsistent',
-    probabilities: new Float64Array(size).fill(Number.NaN),
-    frontier: front.frontier,
-    residual: null,
-    safe: [],
-    mines: [],
+  const inconsistent = (): CountedResult => ({
+    result: {
+      status: 'inconsistent',
+      probabilities: new Float64Array(size).fill(Number.NaN),
+      frontier: front.frontier,
+      residual: null,
+      safe: [],
+      mines: [],
+    },
+    layouts: 0n,
   });
 
   const minesLeft = view.mines - front.mines.length;
@@ -152,6 +178,7 @@ export function solve(
   const complete = counted.size === components.length;
 
   let residualProbability: number | null = null;
+  let layouts: bigint | null = null;
   if (complete) {
     const { total, weights, residual } = combine(
       components.map((_, c) => counted.get(c)!.counts),
@@ -159,6 +186,7 @@ export function solve(
       minesLeft,
     );
     if (total === 0n) return inconsistent();
+    layouts = total;
 
     components.forEach((component, c) => {
       const mineLayouts = counted.get(c)!.marginals(weights[c]!);
@@ -193,11 +221,14 @@ export function solve(
   }
 
   return {
-    status: complete ? 'ok' : 'partial',
-    probabilities,
-    frontier: front.frontier,
-    residual: residualProbability,
-    safe,
-    mines,
+    result: {
+      status: complete ? 'ok' : 'partial',
+      probabilities,
+      frontier: front.frontier,
+      residual: residualProbability,
+      safe,
+      mines,
+    },
+    layouts,
   };
 }
