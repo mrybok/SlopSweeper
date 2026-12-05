@@ -1,0 +1,3 @@
+# Only install package versions published at least 7 days ago (value is in
+# minutes), as a buffer against freshly published malicious releases.
+minimumReleaseAge: 10080

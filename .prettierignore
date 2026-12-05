@@ -1,0 +1,6 @@
+legacy/
+dist/
+plans/
+tasks/
+.idea/
+pnpm-lock.yaml

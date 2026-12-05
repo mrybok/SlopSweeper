@@ -4,17 +4,38 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-A browser Minesweeper ("WebSweeper" in the UI) with a built-in probability solver that annotates closed tiles with their bomb probability after every move. The whole app is two files: `index.html` (markup, all styling via Bootstrap classes) and `app.js` (game + solver).
+A browser Minesweeper ("WebSweeper" in the UI) with a built-in probability solver that annotates closed tiles with their bomb probability after every move. It is a static site (HTML + CSS + JS only, no server) intended for GitHub Pages.
 
-## Running
+The repo is mid-rewrite:
 
-There is no build step, package manager, linter, or test suite. Open `index.html` in a browser (works from `file://`). Bootstrap 4.1.1, jQuery 3.3.1, Popper and Font Awesome 5.1 load from CDNs with SRI hashes, so a network connection is required and version bumps need matching `integrity` values.
+- `legacy/` holds the original app (`index.html`, `app.js`), unchanged. It is the behavioural reference for the port and is excluded from Prettier and oxlint. Do not edit it.
+- `src/` holds the rewrite: Svelte 5 + TypeScript, built by Vite, styled with Bootstrap 5 CSS (imported from npm in `src/main.ts`; no Bootstrap JS, no jQuery).
 
-`test()` at the bottom of `app.js` is not an automated test: it is a fixture to call from the browser console that loads a hard-coded 9x9 end-game position and runs the solver on it.
+## Commands
 
-## Architecture
+Package manager is pnpm. `pnpm-workspace.yaml` sets `minimumReleaseAge: 10080`, so only package versions at least 7 days old install; do not lower or bypass it.
 
-### State
+- `pnpm dev` — dev server
+- `pnpm build` / `pnpm preview` — production build into `dist/` and serve it
+- `pnpm test` — Vitest, one run (`src/**/*.test.ts`); `pnpm vitest run path/to/file.test.ts` or `-t "name"` for a single test
+- `pnpm check` — svelte-check (type checking for `.ts` and `.svelte`)
+- `pnpm lint` — oxlint
+- `pnpm format` / `pnpm format:check` — Prettier
+- `pnpm verify` — all of the above checks plus the build; run before committing
+
+TypeScript is pinned to 6.x because svelte-check does not yet accept 7.x as a peer.
+
+`vite.config.ts` uses `base: './'` so the build works from any GitHub Pages sub-path; keep asset references relative.
+
+To run the legacy app, open `legacy/index.html` in a browser (works from `file://`, needs network for its CDN dependencies). `test()` at the bottom of `legacy/app.js` is a browser-console fixture, not an automated test.
+
+## Legacy app (`legacy/`)
+
+Everything below describes `legacy/app.js` and `legacy/index.html`.
+
+### Architecture
+
+#### State
 
 All state lives on a single global `ui` (instance of `UI`), alongside cached DOM references. Tiles are identified everywhere by the string `"row,col"`, 1-indexed, which is also the tile's DOM `id`.
 
@@ -25,7 +46,7 @@ All state lives on a single global `ui` (instance of `UI`), alongside cached DOM
 
 Bombs are not placed until the first click (`generateBombs(firstClicked)`), which excludes only the clicked tile.
 
-### Rendering and the DOM-as-state coupling
+#### Rendering and the DOM-as-state coupling
 
 The grid is never patched in place: `resizeGrid()` wipes `#grid` and rebuilds every tile from `uiMap` via `createTile` → `updateTile`, then `displayProb()` paints the solver output. This runs after every click, flag and window resize.
 
@@ -38,7 +59,7 @@ Changing tile classes or what is rendered inside a tile therefore changes game l
 
 `updateTile` has a side effect: rendering a `'flag'` tile decrements `ui.bombsLeft` unless called with `event === 'resize'`.
 
-### Game flow
+#### Game flow
 
 Grid click → set `uiMap` to `'open'` → `gameController(id, 'click')`, which flood-fills zeros by mutual recursion with `uncoverTiles` and ends in `checkWin()` / `checkLose()` → `adjustModal()`. If the game continues, `frontline(false)` runs the solver and `resizeGrid()` redraws. Right-click or a touch longer than 500 ms flags; double-click on an open number chords via `uncoverTiles`.
 
@@ -48,7 +69,7 @@ Mode buttons and the custom sliders both end in `updateGrid()` → `createGrid()
 
 Layout constants are hard-coded: navbar height `97px` in `adjustGrid`, and the `145` / `24` margins in `calculateTileWidth`.
 
-### Solver (everything below the `// Solver` comment)
+#### Solver (everything below the `// Solver` comment)
 
 Entry point is `frontline(preprocessed)`. Pipeline:
 
@@ -64,8 +85,8 @@ Entry point is `frontline(preprocessed)`. Pipeline:
 
 Pressing Enter highlights in blue a random tile among those with the lowest non-zero probability.
 
-## Gotchas
+### Gotchas
 
-- `app.js` depends on sloppy-mode semantics: many loop and temp variables are implicit globals (`bombId`, `tile`, `key`, `mapping1`, `result`, `d`, …), and `this.controlNum` inside `frontline` / `combineMappings` resolves to `window`, not `ui.controlNum`. Adding `'use strict'` or loading it as an ES module will break it.
+- `legacy/app.js` depends on sloppy-mode semantics: many loop and temp variables are implicit globals (`bombId`, `tile`, `key`, `mapping1`, `result`, `d`, …), and `this.controlNum` inside `frontline` / `combineMappings` resolves to `window`, not `ui.controlNum`. Adding `'use strict'` or loading it as an ES module will break it.
 - After `updateGrid()`, `ui.rows`, `ui.columns` and `ui.bombs` are strings read from the range inputs. Existing arithmetic works through coercion (`*`, `-`, `--`); `+` and `===` against numbers will not.
 - `#playAgain` has two click listeners (the second targets a nonexistent `#loseModal`), so `createGrid()` runs twice per click.
