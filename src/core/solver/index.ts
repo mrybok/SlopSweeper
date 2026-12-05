@@ -4,6 +4,7 @@ import type { BoardView, TileIndex } from '../types';
 import { ratio } from './bigmath';
 import { combine } from './combine';
 import { splitComponents } from './components';
+import type { Component } from './components';
 import { countComponent } from './enumerate';
 import type { ComponentCounts } from './enumerate';
 import { buildFrontier } from './frontier';
@@ -11,8 +12,9 @@ import { buildFrontier } from './frontier';
 export interface SolverResult {
   /**
    * - `ok`: every closed tile has an exact probability.
-   * - `partial`: the node budget ran out. Only what propagation proved is
-   *   reported; every other closed tile is `NaN`.
+   * - `partial`: the node budget ran out before every component was counted.
+   *   Only what holds whatever the uncounted ones contain is reported (see
+   *   `settleAlone`); every other closed tile is `NaN`.
    * - `inconsistent`: no mine layout fits the view. Nothing is reported.
    */
   status: 'ok' | 'partial' | 'inconsistent';
@@ -64,6 +66,46 @@ function probability(count: bigint, total: bigint): number {
 }
 
 /**
+ * Fills in what one counted component says on its own, for when another
+ * component could not be counted and the board's total is therefore unknown.
+ * Returns false if the component has no solution at all.
+ *
+ * A tile's exact probability weights each solution of its component by the
+ * number of ways the rest of the board can take up the remaining mines, and
+ * that needs every component. Two things do not depend on the rest:
+ *
+ * - a tile that is a mine in every solution of its component, or in none;
+ * - every tile of a component whose solutions all hold the same number of
+ *   mines, because the rest of the board then weights them all alike.
+ *
+ * This does not use the board's mine count, so it can miss a certainty that
+ * only the count gives, but it never reports a wrong one.
+ */
+function settleAlone(
+  component: Component,
+  counted: ComponentCounts,
+  probabilities: Float64Array,
+): boolean {
+  let layouts = 0n;
+  let mineTotals = 0;
+  for (const ways of counted.counts) {
+    if (ways === 0n) continue;
+    layouts += ways;
+    mineTotals++;
+  }
+  if (layouts === 0n) return false;
+
+  const mineLayouts = counted.marginals(counted.counts.map(() => 1n));
+  component.tiles.forEach((tile, position) => {
+    const inMine = mineLayouts[position]!;
+    if (mineTotals === 1 || inMine === 0n || inMine === layouts) {
+      probabilities[tile] = probability(inMine, layouts);
+    }
+  });
+  return true;
+}
+
+/**
  * Exact mine probability for every closed tile of a view, from the open
  * numbers and the total mine count alone.
  *
@@ -95,41 +137,49 @@ export function solve(
 
   const components = splitComponents(front.constraints);
   const budget = { remaining: options.nodeBudget ?? DEFAULT_NODE_BUDGET };
-  const counted: ComponentCounts[] = [];
-  for (const component of components) {
-    const result = countComponent(component, budget);
-    if (result === null) {
-      return {
-        status: 'partial',
-        probabilities,
-        frontier: front.frontier,
-        residual: null,
-        safe: front.safe,
-        mines: front.mines,
-      };
+  // Smallest first: if the budget runs out, it runs out on the largest
+  // components, and the ones before them are already counted.
+  const smallestFirst = components.map((_, c) => c);
+  smallestFirst.sort(
+    (a, b) => components[a]!.tiles.length - components[b]!.tiles.length,
+  );
+  const counted = new Map<number, ComponentCounts>();
+  for (const c of smallestFirst) {
+    const result = countComponent(components[c]!, budget);
+    if (result === null) break;
+    counted.set(c, result);
+  }
+  const complete = counted.size === components.length;
+
+  let residualProbability: number | null = null;
+  if (complete) {
+    const { total, weights, residual } = combine(
+      components.map((_, c) => counted.get(c)!.counts),
+      front.unconstrainedCount,
+      minesLeft,
+    );
+    if (total === 0n) return inconsistent();
+
+    components.forEach((component, c) => {
+      const mineLayouts = counted.get(c)!.marginals(weights[c]!);
+      component.tiles.forEach((tile, position) => {
+        probabilities[tile] = probability(mineLayouts[position]!, total);
+      });
+    });
+    if (front.unconstrainedCount > 0) {
+      residualProbability = probability(residual, total);
     }
-    counted.push(result);
+  } else {
+    for (const [c, result] of counted) {
+      if (!settleAlone(components[c]!, result, probabilities)) {
+        return inconsistent();
+      }
+    }
   }
 
-  const { total, weights, residual } = combine(
-    counted.map((component) => component.counts),
-    front.unconstrainedCount,
-    minesLeft,
-  );
-  if (total === 0n) return inconsistent();
-
-  components.forEach((component, c) => {
-    const mineLayouts = counted[c]!.marginals(weights[c]!);
-    component.tiles.forEach((tile, position) => {
-      probabilities[tile] = probability(mineLayouts[position]!, total);
-    });
-  });
-
-  const residualProbability =
-    front.unconstrainedCount > 0 ? probability(residual, total) : null;
-
   // The count can settle tiles that propagation could not, on or off the
-  // frontier, so the lists are rebuilt from the final values.
+  // frontier, so the lists are rebuilt from the final values. Tiles away from
+  // the numbers stay unknown when the count was not completed.
   const safe: TileIndex[] = [];
   const mines: TileIndex[] = [];
   for (let index = 0; index < size; index++) {
@@ -143,7 +193,7 @@ export function solve(
   }
 
   return {
-    status: 'ok',
+    status: complete ? 'ok' : 'partial',
     probabilities,
     frontier: front.frontier,
     residual: residualProbability,

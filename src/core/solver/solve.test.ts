@@ -6,7 +6,7 @@ import { CLOSED, FLAGGED } from '../types';
 import type { BoardConfig, BoardView } from '../types';
 import { solve } from './index';
 import { formatView, parseView } from './testing/ascii';
-import { bruteForce } from './testing/oracle';
+import { bruteForce, ORACLE_MAX_CLOSED } from './testing/oracle';
 import { randomPosition } from './testing/randomView';
 
 /**
@@ -53,6 +53,65 @@ function expectMatchesOracle(view: BoardView): boolean {
   return true;
 }
 
+/**
+ * Checks everything a solve under `nodeBudget` reports against the oracle,
+ * for a view the oracle finds consistent. A tile may be left unknown only in
+ * a partial result; whatever is reported must be right. Returns what the
+ * result held, so callers can count what they exercised.
+ */
+function expectReportedMatchesOracle(
+  view: BoardView,
+  nodeBudget: number,
+): { partial: boolean; figures: number; certain: number } {
+  const where = `\n${formatView(view).join('\n')} (${view.mines} mines, budget ${nodeBudget})\n`;
+  const oracle = bruteForce(view);
+  const result = solve(view, { nodeBudget });
+  const partial = result.status === 'partial';
+  if (!partial) expect(result.status, where).toBe('ok');
+
+  const safe: number[] = [];
+  const mines: number[] = [];
+  let figures = 0;
+  for (let tile = 0; tile < tileCount(view); tile++) {
+    const cell = view.cells[tile];
+    const actual = result.probabilities[tile]!;
+    if (cell !== CLOSED && cell !== FLAGGED) {
+      expect(actual, `open tile ${tile}${where}`).toBeNaN();
+      continue;
+    }
+    if (partial && result.frontier[tile] === 0) {
+      expect(actual, `tile ${tile} away from the numbers${where}`).toBeNaN();
+    }
+    if (Number.isNaN(actual)) {
+      expect(partial, `tile ${tile} unknown${where}`).toBe(true);
+      continue;
+    }
+    const count = oracle.mineCounts[tile]!;
+    const expected = Number(count) / Number(oracle.total);
+    expect(
+      Math.abs(actual - expected),
+      `tile ${tile}: ${actual} vs ${expected}${where}`,
+    ).toBeLessThan(1e-12);
+    // Certainty is claimed exactly when the value is 0 or 1, and only then.
+    expect(actual === 0, `tile ${tile} safe${where}`).toBe(count === 0n);
+    expect(actual === 1, `tile ${tile} mine${where}`).toBe(
+      count === oracle.total,
+    );
+    if (actual === 0) safe.push(tile);
+    else if (actual === 1) mines.push(tile);
+    else figures++;
+  }
+  expect(result.safe, `safe${where}`).toEqual(safe);
+  expect(result.mines, `mines${where}`).toEqual(mines);
+  if (partial) expect(result.residual, where).toBeNull();
+  return { partial, figures, certain: safe.length + mines.length };
+}
+
+function closedCount(view: BoardView): number {
+  return view.cells.filter((cell) => cell === CLOSED || cell === FLAGGED)
+    .length;
+}
+
 /** Tile index on a 9×9 board from legacy's 1-based `row,col` ids. */
 function at(row: number, col: number): number {
   return (row - 1) * 9 + (col - 1);
@@ -89,6 +148,48 @@ describe('solve against the oracle', () => {
     }
     expect(views).toBeGreaterThan(3000);
     expect(uncertain).toBeGreaterThan(1000);
+  });
+
+  it('reports nothing wrong when the budget runs out part way', () => {
+    // Boards wide enough for several separate groups of tiles, and budgets
+    // that pay for some of the groups but not all.
+    const sizes: [number, number][] = [
+      [1, 14],
+      [2, 10],
+      [3, 7],
+      [3, 8],
+      [3, 10],
+      [4, 5],
+    ];
+    let partial = 0;
+    let withFigures = 0;
+    let beyondPropagation = 0;
+    for (const [rows, cols] of sizes) {
+      const tiles = rows * cols;
+      for (let mines = 2; mines <= Math.floor(tiles * 0.4); mines++) {
+        const config: BoardConfig = { rows, cols, mines };
+        for (let seed = 0; seed < 40; seed++) {
+          const view = randomPosition(
+            config,
+            seed * 7919 + tiles,
+            1 + (seed % 9),
+          );
+          if (closedCount(view) > ORACLE_MAX_CLOSED) continue;
+          const propagated = expectReportedMatchesOracle(view, 0);
+          for (const nodeBudget of [1, 2, 3, 5, 8, 13, 21]) {
+            const reported = expectReportedMatchesOracle(view, nodeBudget);
+            if (!reported.partial) break;
+            partial++;
+            if (reported.figures > 0) withFigures++;
+            if (reported.certain > propagated.certain) beyondPropagation++;
+          }
+        }
+      }
+    }
+    // Guard against the test passing because nothing was exercised.
+    expect(partial).toBeGreaterThan(1500);
+    expect(withFigures).toBeGreaterThan(500);
+    expect(beyondPropagation).toBeGreaterThan(10);
   });
 
   it('agrees when the stated mine count is wrong for the numbers shown', () => {
@@ -265,6 +366,80 @@ describe('solve', () => {
       Number.NaN,
     ]);
     expect([...cut.frontier]).toEqual([...full.frontier]);
+  });
+
+  it('keeps the groups it could count when the budget runs out on another', () => {
+    // Left: one mine among tiles 0 and 2. Right: either tile 7, or tiles 5
+    // and 9. Tiles 3 and 4 touch no number.
+    const view = parseView(['.1....1.1.'], 3);
+    const full = solve(view);
+    expect(full.status).toBe('ok');
+    expect(full.probabilities[0]).toBe(0.5);
+    expect(full.probabilities[7]).toBeCloseTo(2 / 3, 14);
+    expect(full.residual).toBeCloseTo(1 / 3, 14);
+
+    // One unit pays for the left group only. Its mine count is fixed, so its
+    // figures do not depend on the rest; the right group's would.
+    const cut = solve(view, { nodeBudget: 1 });
+    expect(cut.status).toBe('partial');
+    expect(cut.residual).toBeNull();
+    expect(cut.safe).toEqual([]);
+    expect(cut.mines).toEqual([]);
+    const unknown = Number.NaN;
+    expect([...cut.probabilities]).toEqual([
+      0.5,
+      unknown,
+      0.5,
+      unknown,
+      unknown,
+      unknown,
+      unknown,
+      unknown,
+      unknown,
+      unknown,
+    ]);
+    expect([...cut.frontier]).toEqual([...full.frontier]);
+
+    // The same with the small group last: it is still the one counted.
+    const mirrored = solve(parseView(['.1.1...1.'], 3), { nodeBudget: 1 });
+    expect(mirrored.status).toBe('partial');
+    expect([...mirrored.probabilities]).toEqual([
+      unknown,
+      unknown,
+      unknown,
+      unknown,
+      unknown,
+      unknown,
+      0.5,
+      unknown,
+      0.5,
+    ]);
+  });
+
+  it('keeps what is certain in a counted group whose mine count varies', () => {
+    // Left group: one mine among tiles 0, 8 and 9; one among 9 and 11; two
+    // among 8, 9 and 16. Either 9 and 16 are mines, or 8, 11 and 16 are: two
+    // mines or three, so the figures for 8, 9 and 11 depend on the rest of
+    // the board. Tile 0 is safe and tile 16 a mine either way, which
+    // propagation does not see.
+    const view = parseView(['.11....1', '..1.....', '.21...2.'], 7);
+    const propagated = solve(view, { nodeBudget: 0 });
+    expect(propagated.status).toBe('partial');
+    expect(propagated.safe).toEqual([3, 19]);
+    expect(propagated.mines).toEqual([]);
+
+    // Enough for the left group, not for the right one as well.
+    const cut = solve(view, { nodeBudget: 11 });
+    expect(cut.status).toBe('partial');
+    expect(cut.safe).toEqual([0, 3, 19]);
+    expect(cut.mines).toEqual([16]);
+    for (const tile of [8, 9, 11]) expect(cut.probabilities[tile]).toBeNaN();
+    expectReportedMatchesOracle(view, 11);
+
+    const full = solve(view);
+    expect(full.status).toBe('ok');
+    expect(full.probabilities[9]).toBeGreaterThan(0);
+    expect(full.probabilities[9]).toBeLessThan(1);
   });
 
   it('gives mines / tiles everywhere on a closed board', () => {

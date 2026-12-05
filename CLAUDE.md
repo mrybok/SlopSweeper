@@ -72,7 +72,7 @@ Pipeline, entry point `solve(view, options?)` in `index.ts`:
 Things to preserve:
 
 - All counts are `bigint`. Certainty (`safe` / `mines`, probability exactly 0 or 1) is decided on the integers; an uncertain tile is clamped so it never rounds to exactly 0 or 1.
-- Work is bounded by `nodeBudget` (default `DEFAULT_NODE_BUDGET`, roughly half a second). Past it the result is `partial`: only propagation's findings, everything else `NaN`.
+- Work is bounded by `nodeBudget` (default `DEFAULT_NODE_BUDGET`, roughly half a second), shared by all components and spent on the smallest first. Past it the result is `partial`, and every value in it is still exact: propagation's findings, plus, for each component that was counted, the tiles that are certain within it and, if all its solutions hold the same number of mines, its probabilities (`settleAlone`). Everything else is `NaN`, the residual included. Do not fill the gaps with estimates; a tile's probability in any other component depends on the ones that were not counted.
 - `inconsistent` means no layout fits the view. The engine cannot produce such a view while a game is in progress; a view taken after a loss can, so do not solve those.
 - Correctness rests on `solver/testing/oracle.ts`, a deliberately naive brute-force enumerator that shares no code with the solver. `solve.test.ts` compares the two on thousands of small positions; `playthrough.test.ts` plays full games and asserts soundness and loose timing bounds. Keep the oracle independent.
 
@@ -84,6 +84,7 @@ Things to preserve:
 - `session.solver` describes the position before the last move until the new answer arrives, and is kept after the game ends. The UI must not paint probabilities onto tiles that are no longer closed.
 - Solver help has four levels (`assist.ts`): `off`, `shading`, `percentages`, `auto-flag` (the default), each including the ones before. The solver runs at every level; the level only decides what is shown and done with the answer. `session.assist` is the level that is on (change it with `setAssist`, which also remembers it under `websweeper:assist:v1`); `session.assistUsed` is the highest level seen during the current game, and that is the level the game's time counts under, so help cannot be switched on for a look and off again. With help off there are no hints either.
 - Auto-flagging flags closed tiles the solver proves to be mines; it never removes a flag.
+- A hint ranks a tile the solver gave no value (a `partial` result, or no result yet) by the average over all such tiles: the mines not accounted for by the known values, divided by the number of those tiles.
 - Best times live under the single `localStorage` key `websweeper:bestTimes:v1`, as `timeKey(config, level) → milliseconds`: `"{smaller}x{larger}x{mines}"` for `auto-flag` and `"{smaller}x{larger}x{mines}:{level}"` for the other levels. The bare key for full help is deliberate: it is what times recorded before levels existed are stored as. Never call `localStorage.clear()`: every project on a `github.io` origin shares the same storage.
 - Under Vitest, Svelte compiles in server mode, where `$derived` is recomputed on every read; compare derived objects with `toEqual`, not `toBe`.
 

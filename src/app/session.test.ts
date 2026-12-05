@@ -336,6 +336,49 @@ describe('GameSession hints', () => {
     expect(seen).toEqual(new Set([0, 1, 2]));
   });
 
+  describe('when the solver could not rate every tile', () => {
+    // One unit of work pays for the group on the left and not for the one
+    // on the right, so the answer is partial: tiles 0, 1 and 9 have a value
+    // and the other eleven closed tiles have none.
+    const cutShort: SolverClient = {
+      solve: (view) => Promise.resolve(solve(view, { nodeBudget: 1 })),
+      cancel: () => {},
+      dispose: () => {},
+    };
+    const rated = [0, 1, 9];
+
+    async function hints(layout: string[]): Promise<Set<number | null>> {
+      const { session, setRandom } = setup(layout, cutShort);
+      session.reveal(8);
+      session.reveal(13);
+      await settle();
+      expect(session.solver?.status).toBe('partial');
+      for (const tile of rated) {
+        expect(session.solver?.probabilities[tile]).not.toBeNaN();
+      }
+      const seen = new Set<number | null>();
+      for (const value of [0, 0.3, 0.6, 0.99]) {
+        setRandom(value);
+        session.requestHint();
+        seen.add(session.hint);
+      }
+      return seen;
+    }
+
+    it('passes over rated tiles that are worse than the rest on average', async () => {
+      // Rated tiles: 2 mines in 3. The rest: the third mine among 11 tiles.
+      const seen = await hints(['**....*.', '........']);
+      expect(seen.size).toBeGreaterThan(1);
+      for (const tile of rated) expect(seen.has(tile)).toBe(false);
+    });
+
+    it('prefers rated tiles that are better than the rest on average', async () => {
+      // Rated tiles: 1 mine in 3. The rest: 6 mines among 11 tiles.
+      const seen = await hints(['*.**..**', '..**....']);
+      expect(seen).toEqual(new Set(rated));
+    });
+  });
+
   it('never offers a flagged tile or a proven mine', async () => {
     const { session } = setup(TWO_MINES);
     session.reveal(7);

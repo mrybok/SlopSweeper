@@ -1,7 +1,8 @@
 import type { SolverResult } from '../core/solver';
 
-/** Shown when the solver gives up on a position. Wording from the original. */
-export const GAVE_UP = 'Too many combinations. I cannot help you. 😓';
+/** Shown when the solver could not count part of a position. */
+export const GAVE_UP =
+  'Too many combinations. Some tiles could not be worked out. 😓';
 
 /** A probability as a percentage with one decimal, like `12.5%`. */
 export function formatPercent(probability: number): string {
