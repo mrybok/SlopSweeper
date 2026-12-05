@@ -1,0 +1,11 @@
+html,
+body,
+#app {
+  height: 100%;
+}
+
+body {
+  /* The board never scrolls; a stray pixel must not add scrollbars. */
+  overflow: hidden;
+  overscroll-behavior: none;
+}
