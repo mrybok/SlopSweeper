@@ -6,8 +6,9 @@ import {
   toggleFlag,
   toView,
 } from '../core/game';
+import { safestTiles } from '../core/policy/safest';
 import type { SolverResult } from '../core/solver';
-import { CLOSED, FLAGGED } from '../core/types';
+import { CLOSED } from '../core/types';
 import type { BoardConfig, GameState, TileIndex } from '../core/types';
 import {
   assistAtLeast,
@@ -200,45 +201,7 @@ export class GameSession {
     const { status } = this.game;
     if (status !== 'ready' && status !== 'playing') return;
     if (this.assist === 'off') return;
-    const cells = this.view.cells;
-    const probabilities = this.solver?.probabilities;
-
-    // A tile the solver gave no value is ranked by the average over all such
-    // tiles. That average is known even when the tiles' own values are not:
-    // the known values add up to the mines expected on their tiles, and the
-    // rest of the mines are on the rest of the closed tiles.
-    let knownMines = 0;
-    let unknownTiles = 0;
-    for (let index = 0; index < cells.length; index++) {
-      if (cells[index] !== CLOSED && cells[index] !== FLAGGED) continue;
-      const p = probabilities?.[index] ?? Number.NaN;
-      if (Number.isNaN(p)) unknownTiles++;
-      else knownMines += p;
-    }
-    const unknownRank =
-      unknownTiles === 0
-        ? 1
-        : Math.min(
-            1,
-            Math.max(0, (this.view.mines - knownMines) / unknownTiles),
-          );
-
-    // Rank 0 for proven safe, the probability otherwise. Proven mines are
-    // never offered.
-    let best: TileIndex[] = [];
-    let bestRank = Infinity;
-    for (let index = 0; index < cells.length; index++) {
-      if (cells[index] !== CLOSED) continue;
-      const p = probabilities?.[index] ?? Number.NaN;
-      if (p === 1) continue;
-      const rank = Number.isNaN(p) ? unknownRank : p;
-      if (rank < bestRank) {
-        best = [index];
-        bestRank = rank;
-      } else if (rank === bestRank) {
-        best.push(index);
-      }
-    }
+    const best = safestTiles(this.view, this.solver);
     this.hint = best[Math.floor(this.#random() * best.length)] ?? null;
   }
 

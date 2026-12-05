@@ -6,7 +6,7 @@ export default defineConfig({
   base: './',
   plugins: [svelte()],
   test: {
-    include: ['src/**/*.test.ts'],
+    include: ['src/**/*.test.ts', 'sim/**/*.test.ts'],
     passWithNoTests: true,
   },
 });

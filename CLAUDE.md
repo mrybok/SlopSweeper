@@ -15,11 +15,12 @@ Package manager is pnpm. `pnpm-workspace.yaml` sets `minimumReleaseAge: 10080`, 
 - `pnpm dev` — dev server
 - `pnpm build` / `pnpm preview` — production build into `dist/` and serve it
 - `pnpm e2e` — Playwright browser tests in `e2e/`. Builds and serves the production build itself (port 4173). `pnpm e2e e2e/touch.spec.ts` or `-g "name"` for a subset.
-- `pnpm test` — Vitest, one run (`src/**/*.test.ts`); `pnpm vitest run path/to/file.test.ts` or `-t "name"` for a single test. Add `--silent=false` to see `console.log` from passing tests.
-- `pnpm check` — svelte-check (type checking for `.ts` and `.svelte`), then `tsc` over `e2e/` and `playwright.config.ts`
+- `pnpm sim` — plays seeded games with each guessing policy and compares their win rates; see "Policies and the simulator" below. `pnpm sim --help` lists the options.
+- `pnpm test` — Vitest, one run (`src/**/*.test.ts` and `sim/**/*.test.ts`); `pnpm vitest run path/to/file.test.ts` or `-t "name"` for a single test. Add `--silent=false` to see `console.log` from passing tests.
+- `pnpm check` — svelte-check (type checking for `.ts` and `.svelte`), then `tsc` over `e2e/` and `playwright.config.ts`, and over `sim/`
 - `pnpm lint` — oxlint (warnings do not fail it, but keep it clean)
 - `pnpm format` / `pnpm format:check` — Prettier
-- `pnpm verify` — format check, lint, type check, unit tests and build; run before committing. It does not run the browser tests. CI runs `pnpm verify` and then `pnpm e2e`, and so does the deploy workflow before it publishes.
+- `pnpm verify` — format check, lint, type check, unit tests, build, and a 40-game run of the simulator on two threads (`sim:smoke`); run before committing. It does not run the browser tests. CI runs `pnpm verify` and then `pnpm e2e`, and so does the deploy workflow before it publishes.
 
 TypeScript is pinned to 6.x because svelte-check does not yet accept 7.x as a peer.
 
@@ -35,6 +36,7 @@ src/
     rng.ts      seeded PRNG (mulberry32)
     game.ts     createGame, reveal, toggleFlag, chord, forfeit, toView
     solver/     see "Solver" below; solver/testing/ is for tests only
+    policy/     what to open when nothing is proven safe; safest.ts is the hint's ranking
     testing/    layout helpers for engine tests
   app/          state between the core and the UI
     session.svelte.ts   GameSession (runes)
@@ -44,6 +46,7 @@ src/
   ui/           Svelte components, icons, formatting helpers
   App.svelte, main.ts, app.css
 e2e/            Playwright tests; may import from src/core/ only
+sim/            the policy simulator (Node); may import from src/core/ only
 ```
 
 `core/` imports nothing outside `core/`. `app/` imports `core/`. `ui/` imports `app/` and `core/`. Tests sit beside the code they test.
@@ -84,9 +87,21 @@ Things to preserve:
 - `session.solver` describes the position before the last move until the new answer arrives, and is kept after the game ends. The UI must not paint probabilities onto tiles that are no longer closed.
 - Solver help has four levels (`assist.ts`): `off`, `shading`, `percentages`, `auto-flag` (the default), each including the ones before. The solver runs at every level; the level only decides what is shown and done with the answer. `session.assist` is the level that is on (change it with `setAssist`, which also remembers it under `websweeper:assist:v1`); `session.assistUsed` is the highest level seen during the current game, and that is the level the game's time counts under, so help cannot be switched on for a look and off again. With help off there are no hints either.
 - Auto-flagging flags closed tiles the solver proves to be mines; it never removes a flag.
-- A hint ranks a tile the solver gave no value (a `partial` result, or no result yet) by the average over all such tiles: the mines not accounted for by the known values, divided by the number of those tiles.
+- A hint is one of `safestTiles(view, solver)` from `core/policy/safest.ts`, picked at random. That function ranks a tile the solver gave no value (a `partial` result, or no result yet) by the average over all such tiles: the mines not accounted for by the known values, divided by the number of those tiles.
 - Best times live under the single `localStorage` key `websweeper:bestTimes:v1`, as `timeKey(config, level) → milliseconds`: `"{smaller}x{larger}x{mines}"` for `auto-flag` and `"{smaller}x{larger}x{mines}:{level}"` for the other levels. The bare key for full help is deliberate: it is what times recorded before levels existed are stored as. Never call `localStorage.clear()`: every project on a `github.io` origin shares the same storage.
 - Under Vitest, Svelte compiles in server mode, where `$derived` is recomputed on every read; compare derived objects with `toEqual`, not `toBe`.
+
+## Policies and the simulator (`src/core/policy/`, `sim/`)
+
+A `GuessPolicy` chooses the tile to open when the solver proves none safe, the first click included. Policies are registered by name in `POLICIES` (`core/policy/index.ts`); `first` is the baseline. A policy takes its randomness only from `position.random`.
+
+`pnpm sim` builds `sim/cli.ts` with Vite into `node_modules/.sim/` and runs it with Node. The same file is the entry of the worker threads (`isMainThread` tells them apart); do not write `new Worker(new URL(...))` there, which Vite would treat as a web worker.
+
+- Every policy plays the same seeds (game `i` has seed `firstSeed + i`), and the comparison is made game by game against the first policy named. Keep it that way: when two policies agree on most games, an unpaired comparison needs many times the games to see the same difference.
+- The output must not depend on the thread count or on which worker finishes first. Results are filed by policy and seed, and a policy's generator is seeded from the game's seed (`playGame`).
+- Mines are placed on the first reveal by a shuffle that leaves out the clicked tile, so two policies with a different first click get different layouts from the same seed and pairing gains little for them. The "Disagree" column shows it.
+- `pool.ts` takes its workers through an interface and is tested with fakes; the real threads are exercised only by `sim:smoke`.
+- Throughput does not grow in step with the thread count: the solver allocates heavily, and separate processes do no better than threads, so the pool is not what limits it. Fewer threads than logical cores can be slightly faster; try `--threads` before changing the pool.
 
 ## UI (`src/ui/`)
 

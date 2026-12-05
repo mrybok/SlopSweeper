@@ -37,7 +37,7 @@ The solver sees only what the player sees: the open numbers and the total mine c
 
 All counts are exact integers (`bigint`); a tile is reported as certain only when the integers say so. The work is bounded. On a pathological position the solver leaves the groups it cannot count without a figure, and still reports what is exact without them: the tiles that are certain within the other groups, and the probabilities of any group whose number of mines is fixed.
 
-The solver is checked against a brute-force enumerator on thousands of small positions and plays a few hundred full games in the test suite. On expert boards a solve takes well under a millisecond. Playing its own advice (open what is proven safe, otherwise the least likely tile) it wins about 38% of expert games, 76% of intermediate and 89% of beginner ones.
+The solver is checked against a brute-force enumerator on thousands of small positions and plays a few hundred full games in the test suite. On expert boards a solve takes well under a millisecond. Playing its own advice (open what is proven safe, otherwise the least likely tile) it wins about 38% of expert games, 77% of intermediate and 90% of beginner ones (10,000 games each, first click in a corner).
 
 ## Development
 
@@ -48,7 +48,8 @@ pnpm install
 pnpm dev        # dev server
 pnpm test       # unit tests
 pnpm e2e        # browser tests against the production build
-pnpm verify     # format check, lint, type check, unit tests and build
+pnpm verify     # format check, lint, type check, unit tests, build, simulator smoke run
+pnpm sim        # compare guessing policies over thousands of games
 pnpm build      # production build into dist/
 pnpm preview    # serve the production build
 ```
@@ -59,10 +60,22 @@ Built with Svelte 5, TypeScript and Vite, styled with Bootstrap 5. `pnpm-workspa
 - `src/app/` — the game session, the solver's web worker, best times.
 - `src/ui/` — Svelte components.
 - `e2e/` — browser tests (Playwright), including touch input on an emulated phone.
+- `sim/` — the policy simulator, a Node command-line tool.
 
 The browser tests need no browser download: they drive the Edge that comes with Windows, or Chrome on other systems. Set `E2E_BROWSER` to use another one (`chrome`, `msedge`, or `chromium` after `pnpm exec playwright install chromium`).
 
 Pushing to `main` runs the checks and the browser tests, and deploys `dist/` to GitHub Pages (`.github/workflows/`). The repository's Pages source must be set to "GitHub Actions".
+
+### Comparing guessing policies
+
+When nothing is provably safe, something has to be guessed, and how to guess is a policy (`src/core/policy/`). `pnpm sim` plays the same seeded games with each policy on worker threads and reports the win rate of each with a 95% interval, and the difference from the first policy game by game:
+
+```sh
+pnpm sim --board difficult --games 10000 --policies first,centre
+pnpm sim --help
+```
+
+Because every policy plays the same boards, only the games that one wins and the other loses count towards the difference, which takes fewer games to settle than comparing two separate samples, and far fewer when the policies agree on most games. The result is the same on any number of threads.
 
 ## History
 
