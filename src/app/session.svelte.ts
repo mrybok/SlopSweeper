@@ -6,7 +6,7 @@ import {
   toggleFlag,
   toView,
 } from '../core/game';
-import { safestTiles } from '../core/policy/safest';
+import { hintTiles } from '../core/policy/safest';
 import type { SolverResult } from '../core/solver';
 import { CLOSED } from '../core/types';
 import type { BoardConfig, GameState, TileIndex } from '../core/types';
@@ -194,14 +194,14 @@ export class GameSession {
   /**
    * Suggests a tile to open: one the solver has proven safe if there is one,
    * otherwise one of the least likely mines, chosen at random among equals.
-   * Before any solver result every closed tile is as good as another. With
-   * solver help off there are no hints.
+   * Before the first move that is a corner. With solver help off there are
+   * no hints.
    */
   requestHint(): void {
     const { status } = this.game;
     if (status !== 'ready' && status !== 'playing') return;
     if (this.assist === 'off') return;
-    const best = safestTiles(this.view, this.solver);
+    const best = hintTiles(this.view, this.solver);
     this.hint = best[Math.floor(this.#random() * best.length)] ?? null;
   }
 

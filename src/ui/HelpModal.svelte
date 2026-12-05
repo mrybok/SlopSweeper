@@ -81,7 +81,8 @@
         </li>
         <li>
           A hint turns one tile blue: a tile that is certainly safe if there is
-          one, otherwise one of the least likely mines.
+          one, otherwise one of the least likely mines. Before the first move it
+          is a corner, the best place to start.
         </li>
       </ul>
 

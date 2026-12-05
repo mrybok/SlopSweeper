@@ -288,13 +288,27 @@ describe('GameSession moves and solving', () => {
 });
 
 describe('GameSession hints', () => {
-  it('offers any closed tile before the solver has spoken', () => {
+  it('offers a corner before the first move', () => {
     const { session, setRandom } = setup(TWO_MINES);
+    const seen = [0, 0.3, 0.6, 0.99].map((value) => {
+      setRandom(value);
+      session.requestHint();
+      return session.hint;
+    });
+    expect(seen).toEqual([0, 2, 6, 8]);
+  });
+
+  it('skips a flagged corner, and offers any tile when all four are flagged', () => {
+    const { session, setRandom } = setup(TWO_MINES);
+    session.toggleFlag(0);
     session.requestHint();
-    expect(session.hint).toBe(0);
+    expect(session.hint).toBe(2);
+    for (const corner of [2, 6, 8]) session.toggleFlag(corner);
+    session.requestHint();
+    expect(session.hint).toBe(1);
     setRandom(0.99);
     session.requestHint();
-    expect(session.hint).toBe(8);
+    expect(session.hint).toBe(7);
   });
 
   it('prefers a tile that is proven safe', async () => {

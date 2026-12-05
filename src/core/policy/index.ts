@@ -1,7 +1,7 @@
 import { indexOf } from '../board';
 import type { SolverResult } from '../solver';
 import { CLOSED } from '../types';
-import type { BoardView, TileIndex } from '../types';
+import type { BoardView, GridSize, TileIndex } from '../types';
 import { safestTiles } from './safest';
 
 /** A position in which nothing is proven safe, so a tile has to be risked. */
@@ -36,13 +36,45 @@ const random: GuessPolicy = (position) => {
   return tiles[Math.floor(position.random() * tiles.length)]!;
 };
 
-const centre: GuessPolicy = (position) => {
-  const { view } = position;
-  const untouched = view.cells.every((cell) => cell === CLOSED);
-  return untouched
-    ? indexOf(view, Math.floor(view.rows / 2), Math.floor(view.cols / 2))
-    : first(position);
+/**
+ * Play without the probabilities: a random closed tile. The tiles the solver
+ * proves to be mines are left out, which is still certainty and not
+ * probability.
+ */
+const unweighted: GuessPolicy = ({ view, solver, random: next }) => {
+  const mines = new Set(solver.mines);
+  const tiles: TileIndex[] = [];
+  for (let tile = 0; tile < view.cells.length; tile++) {
+    if (view.cells[tile] === CLOSED && !mines.has(tile)) tiles.push(tile);
+  }
+  return tiles[Math.floor(next() * tiles.length)]!;
 };
+
+/** Where a game's first click goes. */
+type Opening = (size: GridSize) => TileIndex;
+
+const middle = (length: number): number => Math.floor(length / 2);
+
+const corner: Opening = () => 0;
+const centreTile: Opening = (size) =>
+  indexOf(size, middle(size.rows), middle(size.cols));
+const leftEdge: Opening = (size) => indexOf(size, middle(size.rows), 0);
+const topEdge: Opening = (size) => indexOf(size, 0, middle(size.cols));
+// The left and right sides are the short ones when the board is wider than it
+// is tall. On a square board the two openings are the same tile, mirrored.
+const shortEdge: Opening = (size) =>
+  size.rows <= size.cols ? leftEdge(size) : topEdge(size);
+const longEdge: Opening = (size) =>
+  size.rows <= size.cols ? topEdge(size) : leftEdge(size);
+
+/** `then`, except that the first click of a game is the tile `at` names. */
+function opening(at: Opening, then: GuessPolicy): GuessPolicy {
+  return (position) => {
+    const { view } = position;
+    const untouched = view.cells.every((cell) => cell === CLOSED);
+    return untouched ? at(view) : then(position);
+  };
+}
 
 /**
  * The policies that can be played by name, as the simulator in `sim/` does.
@@ -60,7 +92,7 @@ export const POLICIES: ReadonlyMap<string, NamedPolicy> = new Map([
     'random',
     {
       summary:
-        'the least likely mine; a random one of equals, as the hint button does',
+        'the least likely mine; a random one of equals, the first click included',
       guess: random,
     },
   ],
@@ -68,7 +100,46 @@ export const POLICIES: ReadonlyMap<string, NamedPolicy> = new Map([
     'centre',
     {
       summary: 'as first, but the first click is the middle of the board',
-      guess: centre,
+      guess: opening(centreTile, first),
+    },
+  ],
+  // The same play after four different first clicks, to compare the clicks.
+  [
+    'random-corner',
+    {
+      summary:
+        'as random, but the first click is a corner; how the hint button plays',
+      guess: opening(corner, random),
+    },
+  ],
+  [
+    'random-short-edge',
+    {
+      summary: 'as random, but the first click is the middle of a short side',
+      guess: opening(shortEdge, random),
+    },
+  ],
+  [
+    'random-long-edge',
+    {
+      summary: 'as random, but the first click is the middle of a long side',
+      guess: opening(longEdge, random),
+    },
+  ],
+  [
+    'random-centre',
+    {
+      summary: 'as random, but the first click is the middle of the board',
+      guess: opening(centreTile, random),
+    },
+  ],
+  // What the probabilities are worth: the same play without them.
+  [
+    'certain-corner',
+    {
+      summary:
+        'opens a corner, then a random tile that is not proven to be a mine',
+      guess: opening(corner, unweighted),
     },
   ],
 ]);

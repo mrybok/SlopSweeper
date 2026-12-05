@@ -50,3 +50,25 @@ export function safestTiles(
   }
   return best;
 }
+
+/**
+ * The tiles a hint may point at: `safestTiles`, except that while nothing is
+ * open only the corners among them count. Every tile of an untouched board is
+ * equally likely to be a mine, but a corner has the fewest neighbours, so it
+ * most often opens an area, and games started there are won more often (the
+ * README has the figures). If every corner is flagged, any tile will do.
+ */
+export function hintTiles(
+  view: BoardView,
+  result: SolverResult | null,
+): TileIndex[] {
+  const best = safestTiles(view, result);
+  const untouched = view.cells.every(
+    (cell) => cell === CLOSED || cell === FLAGGED,
+  );
+  if (!untouched) return best;
+  const last = view.cells.length - 1;
+  const corners = new Set([0, view.cols - 1, last - (view.cols - 1), last]);
+  const open = best.filter((tile) => corners.has(tile));
+  return open.length > 0 ? open : best;
+}

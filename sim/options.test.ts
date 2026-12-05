@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { POLICIES } from '../src/core/policy';
 import { parseOptions, UsageError } from './options';
 import type { SimOptions } from './options';
 
@@ -24,7 +25,7 @@ describe('parseOptions', () => {
       config: { rows: 16, cols: 30, mines: 99 },
       games: 2000,
       firstSeed: 1,
-      policies: ['first', 'random', 'centre'],
+      policies: [...POLICIES.keys()],
       threads: 8,
       nodeBudget: undefined,
       json: false,

@@ -128,8 +128,9 @@ async function main(): Promise<void> {
   if (command.kind === 'help') {
     console.log(USAGE);
   } else if (command.kind === 'list') {
+    const width = Math.max(...[...POLICIES.keys()].map((name) => name.length));
     for (const [name, policy] of POLICIES) {
-      console.log(`${name.padEnd(8)} ${policy.summary}`);
+      console.log(`${name.padEnd(width)}  ${policy.summary}`);
     }
   } else {
     await run(command.options);

@@ -20,7 +20,7 @@ It is a static page (HTML, CSS and JavaScript only), so it can be hosted anywher
 - Double clicking a number only does something when the flags around it match the number.
 - Closed tiles are shaded from black (safe) to red (mine). Tiles next to a number also show the percentage. The figure in the navbar is the chance for any tile that touches no number.
 - Tiles the solver proves to be mines are flagged for you.
-- A hint points at a tile that is provably safe if one exists, otherwise at one of the least likely mines.
+- A hint points at a tile that is provably safe if one exists, otherwise at one of the least likely mines. Before the first move it points at a corner, which is the best place to start (see [Benchmarks](#benchmarks)).
 - How much the solver shows is up to you: the mode panel has a "Solver help" switch with four levels, each adding to the one before. **Off** is plain Minesweeper, with no hints. **Shading** colours the tiles. **Percentages** adds the figures. **Auto-flag**, the default, also places the flags. The choice is remembered.
 - Easy is 9×9 with 10 mines, Normal 16×16 with 40, Difficult 16×30 with 99 (turned to 30×16 on a tall screen). Custom goes from 2×2 to 30×30.
 - Best times are kept in your browser's local storage, separately for each board and each level of solver help. A game counts under the most help that was switched on at any point during it. A game is lost at 59:59.
@@ -38,6 +38,47 @@ The solver sees only what the player sees: the open numbers and the total mine c
 All counts are exact integers (`bigint`); a tile is reported as certain only when the integers say so. The work is bounded. On a pathological position the solver leaves the groups it cannot count without a figure, and still reports what is exact without them: the tiles that are certain within the other groups, and the probabilities of any group whose number of mines is fixed.
 
 The solver is checked against a brute-force enumerator on thousands of small positions and plays a few hundred full games in the test suite. On expert boards a solve takes well under a millisecond. Playing its own advice (open what is proven safe, otherwise the least likely tile) it wins about 38% of expert games, 77% of intermediate and 90% of beginner ones (10,000 games each, first click in a corner).
+
+## Benchmarks
+
+Measured with the simulator (`pnpm sim`, described under [Development](#comparing-guessing-policies)) on the expert board, 16×30 with 99 mines, over 100,000 seeded games per row. In every row the player first opens each tile the solver proves safe; the rows differ only in what is done when there is none. Intervals are 95%.
+
+### Where to click first
+
+The guess is always the least likely tile, a random one among equals. Only the first click differs.
+
+| First click            | Games won | 95% interval   | Difference from the corner |
+| ---------------------- | --------- | -------------- | -------------------------- |
+| A corner               | 35.7%     | 35.4% to 35.9% |                            |
+| Middle of a long side  | 34.4%     | 34.1% to 34.7% | −1.2 points (−1.6 to −0.9) |
+| Middle of a short side | 34.3%     | 34.0% to 34.6% | −1.4 points (−1.7 to −1.0) |
+| Middle of the board    | 32.6%     | 32.3% to 32.8% | −3.1 points (−3.5 to −2.7) |
+
+- A corner is the best of the four. The two sides cannot be told apart: the short side is 0.1 points behind the long one, with an interval from −0.5 to +0.3.
+- The likely reason is how often the first tile is a zero and opens an area: 49.8% of the time for a corner (3 neighbours), 31.3% for a side (5) and 15.4% for the middle (8). This is a calculation, not something the benchmark isolates.
+- The order depends on the rule that only the clicked tile is protected. If its neighbours were protected too, every first click would open an area.
+- This is why a hint on an untouched board points at a corner.
+
+### What the probabilities are worth
+
+Both players open a corner first. One guesses with the probabilities; the other ignores them.
+
+| When nothing is proven safe                      | Games won | 95% interval   |
+| ------------------------------------------------ | --------- | -------------- |
+| The least likely tile, a random one among equals | 35.7%     | 35.4% to 35.9% |
+| A random tile that is not proven to be a mine    | 22.9%     | 22.6% to 23.1% |
+
+- The probabilities are worth 12.8 points (12.5 to 13.1) on the same 100,000 boards, about 1.6 times as many wins.
+- Both players get every provably safe tile from the solver, including the ones that take the total mine count to find, so this measures the guessing alone.
+
+The 38% quoted under [How the solver works](#how-the-solver-works) is the first player with one change: among equally likely tiles it takes the first in reading order instead of a random one. On these boards that wins 38.3%. Why the tie-break matters this much has not been examined.
+
+To repeat the runs:
+
+```sh
+pnpm sim --games 100000 --policies random-corner,random-long-edge,random-short-edge,random-centre
+pnpm sim --games 100000 --policies random-corner,certain-corner
+```
 
 ## Development
 
