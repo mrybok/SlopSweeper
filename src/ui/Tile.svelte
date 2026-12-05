@@ -13,6 +13,8 @@
     probability: number;
     /** Whether the tile touches an open number. */
     onFrontier: boolean;
+    /** Whether the probability is given as a figure, not only as a shade. */
+    showPercent: boolean;
     hint: boolean;
     /** The mine that ended the game. */
     exploded: boolean;
@@ -25,6 +27,7 @@
     cell,
     probability,
     onFrontier,
+    showPercent,
     hint,
     exploded,
   }: Props = $props();
@@ -60,7 +63,9 @@
     if (cell === MINE) return `${where}, mine`;
     if (cell === 0) return `${where}, open, empty`;
     if (cell > 0) return `${where}, open, ${cell}`;
-    return rated ? `${where}, closed, ${percent}% mine` : `${where}, closed`;
+    return rated && showPercent
+      ? `${where}, closed, ${percent}% mine`
+      : `${where}, closed`;
   });
 </script>
 
@@ -82,7 +87,7 @@
     <Icon svg={flagIcon} />
   {:else if cell === MINE}
     <Icon svg={mineIcon} />
-  {:else if rated && onFrontier}
+  {:else if rated && onFrontier && showPercent}
     <span class="chance">{percent}</span>
   {/if}
 </button>

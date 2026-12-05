@@ -10,13 +10,22 @@ import type { SolverResult } from '../core/solver';
 import { CLOSED } from '../core/types';
 import type { BoardConfig, GameState, TileIndex } from '../core/types';
 import {
+  assistAtLeast,
+  DEFAULT_ASSIST,
+  higherAssist,
+  loadAssist,
+  saveAssist,
+  timeKey,
+} from './assist';
+import type { AssistLevel } from './assist';
+import {
   browserStorage,
   getBestTime,
   recordTime,
   resetBestTime,
 } from './bestTimes';
 import type { StorageLike } from './bestTimes';
-import { bestTimeKey, MODES } from './modes';
+import { MODES } from './modes';
 import { createSolverClient } from './solverClient';
 import type { SolverClient } from './solverClient';
 import { formatTime, TIME_LIMIT_MS } from './time';
@@ -25,7 +34,15 @@ export interface Outcome {
   readonly status: 'won' | 'lost';
   /** How long the game took. */
   readonly timeMs: number;
-  /** Best time for this board, this game included; `null` if there is none. */
+  /**
+   * The most solver help that was on at any point of the game. Best times are
+   * kept per board and per level, and the game counts under this one.
+   */
+  readonly assist: AssistLevel;
+  /**
+   * Best time for this board at that level, this game included; `null` if
+   * there is none.
+   */
   readonly bestMs: number | null;
   readonly isNewBest: boolean;
 }
@@ -52,9 +69,11 @@ function freshSeed(): number {
 export interface SessionOptions {
   /** Board of the first game. Defaults to easy. */
   config?: BoardConfig;
+  /** Solver help to start with. Defaults to the level remembered in storage. */
+  assist?: AssistLevel;
   solverClient?: SolverClient;
   clock?: Clock;
-  /** Where best times are kept; `null` keeps none. */
+  /** Where best times and the assist level are kept; `null` keeps nothing. */
   storage?: StorageLike | null;
   /** Builds each new game. Defaults to a randomly seeded `createGame`. */
   createGame?: (config: BoardConfig) => GameState;
@@ -83,8 +102,13 @@ export class GameSession {
   hint: TileIndex | null = $state(null);
   /** Set when the game ends. */
   outcome: Outcome | null = $state.raw(null);
-  /** Flag tiles as soon as the solver proves them to be mines. */
-  autoFlag = $state(true);
+  /**
+   * How much of the solver the player is shown. The solver runs at every
+   * level; this decides what is done with its answers. Set with `setAssist`.
+   */
+  assist: AssistLevel = $state(DEFAULT_ASSIST);
+  /** The highest level that has been on during the current game. */
+  assistUsed: AssistLevel = $state(DEFAULT_ASSIST);
 
   // `$derived.by` throughout: these read `game`, which the constructor sets.
   readonly view = $derived.by(() => toView(this.game));
@@ -114,6 +138,8 @@ export class GameSession {
     this.#createGame =
       options.createGame ?? ((config) => createGame(config, freshSeed()));
     this.#random = options.random ?? Math.random;
+    this.assist = options.assist ?? loadAssist(this.#storage);
+    this.assistUsed = this.assist;
     this.game = $state.raw(this.#createGame(options.config ?? MODES.easy));
   }
 
@@ -126,6 +152,29 @@ export class GameSession {
     this.elapsedMs = 0;
     this.hint = null;
     this.outcome = null;
+    this.assistUsed = this.assist;
+  }
+
+  /**
+   * Changes how much solver help is shown, and remembers the choice. A game
+   * in progress counts under the highest level it has seen, so help cannot be
+   * switched on for a look and off again before the time is recorded.
+   */
+  setAssist(level: AssistLevel): void {
+    this.assist = level;
+    saveAssist(level, this.#storage);
+    const { status } = this.game;
+    if (status === 'ready') {
+      // Nothing has been shown yet.
+      this.assistUsed = level;
+    } else if (status === 'playing') {
+      this.assistUsed = higherAssist(this.assistUsed, level);
+      // A mine proven for an earlier position is still a mine.
+      if (level === 'auto-flag' && this.solver !== null) {
+        this.#flagProvenMines(this.solver);
+      }
+    }
+    if (level === 'off') this.hint = null;
   }
 
   reveal(index: TileIndex): void {
@@ -144,11 +193,13 @@ export class GameSession {
   /**
    * Suggests a tile to open: one the solver has proven safe if there is one,
    * otherwise one of the least likely mines, chosen at random among equals.
-   * Before any solver result every closed tile is as good as another.
+   * Before any solver result every closed tile is as good as another. With
+   * solver help off there are no hints.
    */
   requestHint(): void {
     const { status } = this.game;
     if (status !== 'ready' && status !== 'playing') return;
+    if (this.assist === 'off') return;
     const cells = this.view.cells;
     const probabilities = this.solver?.probabilities;
 
@@ -171,9 +222,13 @@ export class GameSession {
     this.hint = best[Math.floor(this.#random() * best.length)] ?? null;
   }
 
-  /** Forgets the best time of the current board. */
+  /**
+   * Forgets the best time of the current board at the level the finished
+   * game counted under, or the current game's level if none has finished.
+   */
   resetBestTime(): void {
-    resetBestTime(bestTimeKey(this.game.config), this.#storage);
+    const level = this.outcome?.assist ?? this.assistUsed;
+    resetBestTime(timeKey(this.game.config, level), this.#storage);
     if (this.outcome !== null) {
       this.outcome = { ...this.outcome, bestMs: null, isNewBest: false };
     }
@@ -205,7 +260,9 @@ export class GameSession {
       if (result === null || generation !== this.#generation) return;
       this.solving = false;
       this.solver = result;
-      if (this.autoFlag) this.#flagProvenMines(result);
+      if (assistAtLeast(this.assist, 'auto-flag')) {
+        this.#flagProvenMines(result);
+      }
     });
   }
 
@@ -253,14 +310,16 @@ export class GameSession {
     this.elapsedMs = timeMs;
     this.hint = null;
 
-    const key = bestTimeKey(this.game.config);
+    const assist = this.assistUsed;
+    const key = timeKey(this.game.config, assist);
     if (this.game.status === 'won') {
       const { best, isNewBest } = recordTime(key, timeMs, this.#storage);
-      this.outcome = { status: 'won', timeMs, bestMs: best, isNewBest };
+      this.outcome = { status: 'won', timeMs, assist, bestMs: best, isNewBest };
     } else {
       this.outcome = {
         status: 'lost',
         timeMs,
+        assist,
         bestMs: getBestTime(key, this.#storage),
         isNewBest: false,
       };

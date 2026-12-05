@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { assistAtLeast } from '../app/assist';
   import type { GameSession } from '../app/session.svelte';
   import Tile from './Tile.svelte';
 
@@ -14,12 +15,15 @@
     Array.from({ length: view.rows * view.cols }, (_, index) => index),
   );
   // Probabilities describe a position still in play; once the game is over
-  // the board shows only what happened.
+  // the board shows only what happened. With solver help off they are never
+  // shown at all.
   const solver = $derived(
-    session.status === 'ready' || session.status === 'playing'
+    (session.status === 'ready' || session.status === 'playing') &&
+      session.assist !== 'off'
       ? session.solver
       : null,
   );
+  const showPercent = $derived(assistAtLeast(session.assist, 'percentages'));
 
   let pressTimer: ReturnType<typeof setTimeout> | undefined;
   /** Set when a long press has flagged, so the tap that ends it opens nothing. */
@@ -121,6 +125,7 @@
         cell={view.cells[index]!}
         probability={solver?.probabilities[index] ?? Number.NaN}
         onFrontier={solver?.frontier[index] === 1}
+        {showPercent}
         hint={session.hint === index}
         exploded={session.game.exploded === index}
       />

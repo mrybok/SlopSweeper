@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ASSIST_LABELS } from '../app/assist';
   import { modeName } from '../app/modes';
   import type { GameSession, Outcome } from '../app/session.svelte';
   import { formatTime } from '../app/time';
@@ -71,6 +72,10 @@
           <h5 class="col-6 text-end">{config.mines}</h5>
         </div>
         <div class="row">
+          <h5 class="col-6">Solver help:</h5>
+          <h5 class="col-6 text-end">{ASSIST_LABELS[outcome.assist]}</h5>
+        </div>
+        <div class="row">
           <h5 class="col-6">Your time:</h5>
           <h5 class="col-6 text-end">{formatTime(outcome.timeMs)}</h5>
         </div>
@@ -85,7 +90,7 @@
               'btn btn-sm',
               won ? 'btn-outline-success' : 'btn-outline-danger',
             ]}
-            title="Resets best time"
+            title="Resets the best time for this board and level of solver help"
             disabled={outcome.bestMs === null}
             onclick={() => session.resetBestTime()}
           >

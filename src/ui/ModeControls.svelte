@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ASSIST_LABELS, ASSIST_LEVELS } from '../app/assist';
   import {
     bestTimeKey,
     clampConfig,
@@ -108,6 +109,30 @@
     >
       CUSTOM
     </button>
+  </div>
+</div>
+
+<!-- On a screen too narrow for both, the buttons drop below their label. -->
+<div class="d-flex flex-wrap align-items-center gap-2 mt-2 text-light">
+  <span id="assistLabel" class="text-nowrap">Solver help:</span>
+  <div
+    class="btn-group btn-group-sm flex-grow-1"
+    role="group"
+    aria-labelledby="assistLabel"
+  >
+    {#each ASSIST_LEVELS as level (level)}
+      <button
+        type="button"
+        class={[
+          'btn btn-outline-light text-nowrap px-1',
+          { active: session.assist === level },
+        ]}
+        aria-pressed={session.assist === level}
+        onclick={() => session.setAssist(level)}
+      >
+        {ASSIST_LABELS[level]}
+      </button>
+    {/each}
   </div>
 </div>
 

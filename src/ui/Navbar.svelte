@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { assistAtLeast } from '../app/assist';
   import type { GameSession } from '../app/session.svelte';
   import { GAVE_UP, residualText } from './format';
   import Icon from './Icon.svelte';
@@ -50,12 +51,14 @@
     <span class="navbar-brand m-0">
       <Icon svg={mineIcon} /> <span class="name">WebSweeper</span>
     </span>
-    <span
-      class="stat"
-      title="Chance of a mine on a tile away from every number"
-    >
-      {residualText(session.solver)}
-    </span>
+    {#if assistAtLeast(session.assist, 'percentages')}
+      <span
+        class="stat"
+        title="Chance of a mine on a tile away from every number"
+      >
+        {residualText(session.solver)}
+      </span>
+    {/if}
     <span class="stat" title="Time">
       <Icon svg={clockIcon} />
       <span class="figure">{session.timeText}</span>
@@ -75,7 +78,7 @@
     >
       <Icon svg={slidersIcon} />
     </button>
-    {#if session.solver?.status === 'partial'}
+    {#if session.solver?.status === 'partial' && session.assist !== 'off'}
       <span class="w-100 text-center small">{GAVE_UP}</span>
     {/if}
   </div>

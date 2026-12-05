@@ -4,6 +4,7 @@ import type { SolverResult } from '../core/solver';
 import { gameFromLayout } from '../core/testing/layout';
 import { CLOSED, FLAGGED, MINE } from '../core/types';
 import type { BoardView } from '../core/types';
+import { ASSIST_STORAGE_KEY } from './assist';
 import { getBestTime, recordTime } from './bestTimes';
 import type { StorageLike } from './bestTimes';
 import { GameSession } from './session.svelte';
@@ -187,9 +188,9 @@ describe('GameSession moves and solving', () => {
     expect(session.minesRemaining).toBe(-1);
   });
 
-  it('does not flag when auto-flag is off', async () => {
+  it('does not flag below the auto-flag level', async () => {
     const { session } = setup(TWO_MINES);
-    session.autoFlag = false;
+    session.setAssist('percentages');
     session.reveal(7);
     await settle();
     expect(session.solver?.mines).toEqual([0, 2]);
@@ -298,7 +299,7 @@ describe('GameSession hints', () => {
 
   it('prefers a tile that is proven safe', async () => {
     const { session, setRandom } = setup(TWO_MINES);
-    session.autoFlag = false;
+    session.setAssist('percentages');
     session.reveal(7);
     await settle();
     for (const value of [0, 0.5, 0.99]) {
@@ -389,6 +390,7 @@ describe('GameSession timer and outcome', () => {
     expect(session.outcome).toEqual({
       status: 'won',
       timeMs: 12_300,
+      assist: 'auto-flag',
       bestMs: 12_300,
       isNewBest: true,
     });
@@ -428,6 +430,7 @@ describe('GameSession timer and outcome', () => {
     expect(session.outcome).toEqual({
       status: 'lost',
       timeMs: 4000,
+      assist: 'auto-flag',
       bestMs: 9000,
       isNewBest: false,
     });
@@ -510,5 +513,184 @@ describe('GameSession timer and outcome', () => {
     calls[0]!.resolve(solve(calls[0]!.view));
     await settle();
     expect(session.solver).toBeNull();
+  });
+});
+
+describe('GameSession solver help', () => {
+  it('starts with full help when nothing is remembered', () => {
+    const { session } = setup(TWO_MINES);
+    expect(session.assist).toBe('auto-flag');
+    expect(session.assistUsed).toBe('auto-flag');
+  });
+
+  it('starts at the remembered level and remembers a new one', () => {
+    const storage = memoryStorage();
+    storage.setItem(ASSIST_STORAGE_KEY, 'shading');
+    const session = new GameSession({
+      solverClient: instantClient,
+      storage,
+      createGame: () => gameFromLayout(TWO_MINES),
+    });
+    expect(session.assist).toBe('shading');
+
+    session.setAssist('off');
+    expect(storage.getItem(ASSIST_STORAGE_KEY)).toBe('off');
+    session.dispose();
+  });
+
+  it('takes the level it is given over the remembered one', () => {
+    const storage = memoryStorage();
+    storage.setItem(ASSIST_STORAGE_KEY, 'shading');
+    const session = new GameSession({
+      assist: 'off',
+      solverClient: instantClient,
+      storage,
+      createGame: () => gameFromLayout(TWO_MINES),
+    });
+    expect(session.assist).toBe('off');
+    session.dispose();
+  });
+
+  it('still solves with help off, but flags nothing and gives no hints', async () => {
+    const { session } = setup(TWO_MINES);
+    session.setAssist('off');
+    session.reveal(7);
+    await settle();
+    expect(session.solver?.mines).toEqual([0, 2]);
+    expect(session.view.cells[0]).toBe(CLOSED);
+    session.requestHint();
+    expect(session.hint).toBeNull();
+  });
+
+  it('drops a standing hint when help is switched off', async () => {
+    const { session } = setup(TWO_MINES);
+    session.setAssist('shading');
+    session.reveal(7);
+    await settle();
+    session.requestHint();
+    expect(session.hint).toBe(1);
+    session.setAssist('off');
+    expect(session.hint).toBeNull();
+  });
+
+  it('flags the proven mines as soon as auto-flag is switched on', async () => {
+    const { session } = setup(TWO_MINES);
+    session.setAssist('percentages');
+    session.reveal(7);
+    await settle();
+    expect(session.minesRemaining).toBe(2);
+
+    session.setAssist('auto-flag');
+    expect(session.view.cells[0]).toBe(FLAGGED);
+    expect(session.view.cells[2]).toBe(FLAGGED);
+    expect(session.minesRemaining).toBe(0);
+  });
+
+  it('keeps a best time for each level', () => {
+    const { session, advance, storage } = setup(TWO_MINES);
+    const win = (ms: number) => {
+      session.newGame();
+      session.reveal(7);
+      advance(ms);
+      session.reveal(1);
+      return session.outcome;
+    };
+
+    session.setAssist('off');
+    expect(win(20_000)).toMatchObject({
+      assist: 'off',
+      bestMs: 20_000,
+      isNewBest: true,
+    });
+
+    // Slower, but the first at its own level.
+    session.setAssist('auto-flag');
+    expect(win(30_000)).toMatchObject({
+      assist: 'auto-flag',
+      bestMs: 30_000,
+      isNewBest: true,
+    });
+
+    session.setAssist('off');
+    expect(win(25_000)).toMatchObject({
+      assist: 'off',
+      bestMs: 20_000,
+      isNewBest: false,
+    });
+
+    expect(getBestTime('3x3x2:off', storage)).toBe(20_000);
+    expect(getBestTime('3x3x2', storage)).toBe(30_000);
+    expect(getBestTime('3x3x2:shading', storage)).toBeNull();
+  });
+
+  it('counts a game under the most help it has had', () => {
+    const { session } = setup(TWO_MINES);
+    session.setAssist('off');
+    session.reveal(7);
+    session.setAssist('percentages');
+    session.setAssist('off');
+    expect(session.assist).toBe('off');
+    expect(session.assistUsed).toBe('percentages');
+    session.reveal(1);
+    expect(session.outcome).toMatchObject({
+      status: 'won',
+      assist: 'percentages',
+    });
+  });
+
+  it('lets the level be lowered freely before the first move', () => {
+    const { session } = setup(TWO_MINES);
+    session.setAssist('off');
+    expect(session.assistUsed).toBe('off');
+    session.reveal(7);
+    session.reveal(1);
+    expect(session.outcome?.assist).toBe('off');
+  });
+
+  it('starts each new game at the level that is on', () => {
+    const { session } = setup(TWO_MINES);
+    session.reveal(7);
+    session.setAssist('off');
+    expect(session.assistUsed).toBe('auto-flag');
+    session.newGame();
+    expect(session.assistUsed).toBe('off');
+  });
+
+  it('does not change a finished game by changing the level', () => {
+    const { session } = setup(TWO_MINES);
+    session.setAssist('off');
+    session.reveal(7);
+    session.reveal(1);
+    session.setAssist('auto-flag');
+    expect(session.outcome?.assist).toBe('off');
+    expect(session.assistUsed).toBe('off');
+  });
+
+  it("resets the best time of the finished game's level only", () => {
+    const { session, storage } = setup(TWO_MINES);
+    recordTime('3x3x2', 50_000, storage);
+    session.setAssist('off');
+    session.reveal(7);
+    session.reveal(1);
+    session.setAssist('auto-flag');
+
+    session.resetBestTime();
+    expect(session.outcome).toMatchObject({ bestMs: null, isNewBest: false });
+    expect(getBestTime('3x3x2:off', storage)).toBeNull();
+    expect(getBestTime('3x3x2', storage)).toBe(50_000);
+  });
+
+  it('reports a loss with the best time of its own level', () => {
+    const { session, storage } = setup(TWO_MINES);
+    recordTime('3x3x2', 9000, storage);
+    recordTime('3x3x2:shading', 15_000, storage);
+    session.setAssist('shading');
+    session.reveal(7);
+    session.reveal(0);
+    expect(session.outcome).toMatchObject({
+      status: 'lost',
+      assist: 'shading',
+      bestMs: 15_000,
+    });
   });
 });
