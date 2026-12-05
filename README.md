@@ -66,4 +66,4 @@ This started as a university project: the game was written in the summer after f
 
 The code is released under the [MIT licence](LICENSE).
 
-That licence does not cover the mine icon (`bomb-solid.svg`), which comes from [Font Awesome](https://fontawesome.com) and stays under Font Awesome's own licence. Bootstrap and Bootstrap Icons are used under their MIT licences.
+The mine icon (`bomb-solid.svg`) is not covered by it: it comes from [Font Awesome Free](https://fontawesome.com) and is licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Bootstrap and Bootstrap Icons are used under their MIT licences.

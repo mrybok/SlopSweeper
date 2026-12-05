@@ -89,7 +89,7 @@ Things to preserve:
 - Board sizing is CSS only (container query units on `.area`, `--rows` / `--cols` on `.board`); there is no resize handler and no hard-coded navbar height.
 - Enter requests a hint from a window-level handler in `App.svelte`, except when focus is in a real control. On a focused tile Enter must not open it; Space does, `F` flags.
 - Touch: a press of 500 ms flags while still held, and the release must not also open the tile.
-- Icons are inline SVG imported with `?raw` in `icons.ts` (Bootstrap Icons, plus `bomb-solid.svg` for the mine).
+- Icons are inline SVG imported with `?raw` in `icons.ts` (Bootstrap Icons, plus `bomb-solid.svg` for the mine). The bomb is from Font Awesome Free (CC BY 4.0); the comment inside the file is its attribution, so keep it.
 
 Component behaviour has no automated tests; check UI changes in a browser against `pnpm dev`, and against the production build for anything touching the worker or asset paths.
 
