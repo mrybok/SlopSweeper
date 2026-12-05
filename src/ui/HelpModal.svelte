@@ -1,0 +1,153 @@
+<script lang="ts">
+  import {
+    ASSIST_DESCRIPTIONS,
+    ASSIST_LABELS,
+    ASSIST_LEVELS,
+  } from '../app/assist';
+  import Icon from './Icon.svelte';
+  import { hintIcon, slidersIcon } from './icons';
+
+  /** Called when the dialog has closed, however it was closed. */
+  let { onclose }: { onclose: () => void } = $props();
+
+  // A native modal dialog: it holds the focus, closes on Escape and gives
+  // the focus back to the button that opened it.
+  function show(node: HTMLDialogElement): void {
+    node.showModal();
+  }
+
+  /** A click on the backdrop lands on the dialog element itself. */
+  function onclick(event: MouseEvent): void {
+    if (event.target === event.currentTarget) {
+      (event.currentTarget as HTMLDialogElement).close();
+    }
+  }
+</script>
+
+<dialog class="help" aria-labelledby="helpTitle" use:show {onclose} {onclick}>
+  <div class="sheet">
+    <header class="d-flex align-items-center border-bottom p-3">
+      <h5 id="helpTitle" class="m-0">How to play</h5>
+      <form method="dialog" class="ms-auto d-flex">
+        <button type="submit" class="btn-close" aria-label="Close"></button>
+      </form>
+    </header>
+
+    <div class="body p-3">
+      <p>
+        Open every tile that is not a mine. A number says how many of the eight
+        tiles around it are mines. The first tile you open is never a mine.
+      </p>
+
+      <table class="table table-sm align-middle">
+        <thead>
+          <tr>
+            <th scope="col"></th>
+            <th scope="col">Mouse / keyboard</th>
+            <th scope="col">Touch</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">Open a tile</th>
+            <td>Click, or <kbd>Space</kbd></td>
+            <td>Tap</td>
+          </tr>
+          <tr>
+            <th scope="row">Flag or unflag</th>
+            <td>Right click, or <kbd>F</kbd></td>
+            <td>Long press</td>
+          </tr>
+          <tr>
+            <th scope="row">Open around a number</th>
+            <td>Double click</td>
+            <td>Double tap</td>
+          </tr>
+          <tr>
+            <th scope="row">Hint</th>
+            <td><kbd>Enter</kbd>, or <Icon svg={hintIcon} /></td>
+            <td><Icon svg={hintIcon} /></td>
+          </tr>
+        </tbody>
+      </table>
+      <ul class="small">
+        <li>
+          <kbd>Space</kbd> and <kbd>F</kbd> act on the tile that has the focus;
+          <kbd>Tab</kbd> moves it.
+        </li>
+        <li>
+          Opening around a number works once the flags next to it match the
+          number. It opens the other tiles next to it, so a wrong flag loses.
+        </li>
+        <li>
+          A hint turns one tile blue: a tile that is certainly safe if there is
+          one, otherwise one of the least likely mines.
+        </li>
+      </ul>
+
+      <h6>The solver</h6>
+      <p>
+        After every move the solver works out, from the numbers you can see, the
+        exact chance that each closed tile is a mine. Tiles are shaded from
+        black (safe) to red (mine), and tiles next to a number show the chance
+        as a percentage. The percentage in the top bar is the chance for any
+        tile that touches no number.
+      </p>
+      <p class="mb-1">
+        <Icon svg={slidersIcon} /> opens the game modes, where
+        <em>Solver help</em> sets how much of this you get:
+      </p>
+      <dl class="levels small">
+        {#each ASSIST_LEVELS as level (level)}
+          <dt>{ASSIST_LABELS[level]}</dt>
+          <dd>{ASSIST_DESCRIPTIONS[level]}</dd>
+        {/each}
+      </dl>
+
+      <h6>Best times</h6>
+      <p class="mb-0">
+        Your best time is kept in this browser for each board and each level of
+        solver help. A game counts under the most help that was on at any point
+        during it, and is lost at 59:59.
+      </p>
+    </div>
+  </div>
+</dialog>
+
+<style>
+  .help {
+    width: 36rem;
+    max-width: calc(100vw - 1.5rem);
+    max-height: calc(100dvh - 1.5rem);
+    padding: 0;
+    border: 0;
+    border-radius: 0.5rem;
+    overflow: hidden;
+  }
+
+  .help::backdrop {
+    background-color: rgb(0 0 0 / 50%);
+  }
+
+  /* The title stays put; the text scrolls under it. */
+  .sheet {
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100dvh - 1.5rem);
+  }
+
+  .body {
+    overflow-y: auto;
+  }
+
+  .levels {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 0.25rem 0.75rem;
+  }
+
+  .levels dt,
+  .levels dd {
+    margin: 0;
+  }
+</style>

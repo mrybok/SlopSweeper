@@ -30,6 +30,14 @@ export const ASSIST_LABELS: Readonly<Record<AssistLevel, string>> = {
   'auto-flag': 'Auto-flag',
 };
 
+/** One line on what each level gives, for tooltips and the help text. */
+export const ASSIST_DESCRIPTIONS: Readonly<Record<AssistLevel, string>> = {
+  off: 'Plain Minesweeper: nothing from the solver, and no hints.',
+  shading: 'Closed tiles are shaded from black (safe) to red (mine).',
+  percentages: 'Shading, plus the chance of a mine as a figure.',
+  'auto-flag': 'Percentages, plus a flag on every tile proven to be a mine.',
+};
+
 export function isAssistLevel(value: unknown): value is AssistLevel {
   return ASSIST_LEVELS.includes(value as AssistLevel);
 }

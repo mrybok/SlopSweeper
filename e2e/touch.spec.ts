@@ -100,6 +100,15 @@ test.describe('touch', () => {
     await expectBoard(page, chord(game, number));
   });
 
+  test('the hint button gives touch players a hint', async ({ page }) => {
+    await start(page, { assist: 'shading' });
+    await tile(page, FIRST).tap();
+    await page.getByRole('button', { name: 'Hint' }).tap();
+    await expect(
+      page.locator('[data-index][style*="rgb(0, 0, 255)"]'),
+    ).toHaveCount(1);
+  });
+
   test('the mode button opens the panel, and a preset closes it again', async ({
     page,
   }) => {
@@ -150,6 +159,9 @@ test.describe('touch', () => {
       expect(Math.max(...centres) - Math.min(...centres)).toBeLessThan(4);
     };
     await oneLine();
+    await page.setViewportSize({ width: 320, height: 568 });
+    await oneLine();
+    await page.setViewportSize({ width: 412, height: 839 });
 
     // Fonts differ between systems. Much wider text must cost the name its
     // room, not push the figures onto a second line or off the screen.

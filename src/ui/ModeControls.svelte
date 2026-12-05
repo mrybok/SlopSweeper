@@ -1,5 +1,9 @@
 <script lang="ts">
-  import { ASSIST_LABELS, ASSIST_LEVELS } from '../app/assist';
+  import {
+    ASSIST_DESCRIPTIONS,
+    ASSIST_LABELS,
+    ASSIST_LEVELS,
+  } from '../app/assist';
   import {
     bestTimeKey,
     clampConfig,
@@ -30,6 +34,12 @@
     { id: 'normal', label: 'NORMAL' },
     { id: 'difficult', label: 'DIFFICULT' },
   ];
+
+  /** A preset's size, as a tooltip. */
+  function describe(id: PresetId): string {
+    const { rows, cols, mines } = MODES[id];
+    return `${rows} × ${cols}, ${mines} mines`;
+  }
 
   /** The preset the session's board matches, or custom if none does. */
   function modeOf(): Mode {
@@ -94,6 +104,7 @@
         type="button"
         class={['btn btn-outline-light btn-lg', { active: mode === preset.id }]}
         aria-pressed={mode === preset.id}
+        title={describe(preset.id)}
         onclick={() => choosePreset(preset.id)}
       >
         {preset.label}
@@ -105,6 +116,7 @@
       type="button"
       class={['btn btn-outline-light btn-lg', { active: mode === 'custom' }]}
       aria-pressed={mode === 'custom'}
+      title="Choose the size and the number of mines"
       onclick={chooseCustom}
     >
       CUSTOM
@@ -128,6 +140,7 @@
           { active: session.assist === level },
         ]}
         aria-pressed={session.assist === level}
+        title={ASSIST_DESCRIPTIONS[level]}
         onclick={() => session.setAssist(level)}
       >
         {ASSIST_LABELS[level]}

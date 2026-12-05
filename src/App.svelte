@@ -13,7 +13,7 @@
     const target = event.target instanceof Element ? event.target : null;
     // Enter keeps its usual meaning in controls; a tile is not one of those.
     const inControl =
-      target?.closest('input, select, textarea, button, a') != null &&
+      target?.closest('input, select, textarea, button, a, dialog') != null &&
       target.closest('[data-index]') === null;
     if (!inControl) session.requestHint();
   }

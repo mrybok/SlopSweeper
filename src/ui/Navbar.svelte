@@ -2,8 +2,15 @@
   import { assistAtLeast } from '../app/assist';
   import type { GameSession } from '../app/session.svelte';
   import { GAVE_UP, residualText } from './format';
+  import HelpModal from './HelpModal.svelte';
   import Icon from './Icon.svelte';
-  import { clockIcon, mineIcon, slidersIcon } from './icons';
+  import {
+    clockIcon,
+    helpIcon,
+    hintIcon,
+    mineIcon,
+    slidersIcon,
+  } from './icons';
   import ModeControls from './ModeControls.svelte';
 
   let { session }: { session: GameSession } = $props();
@@ -11,6 +18,17 @@
   /** Whether the mode panel is showing. */
   let open = $state(false);
   let nav = $state<HTMLElement>();
+  /** Whether the "How to play" dialog is showing. */
+  let help = $state(false);
+
+  const playing = $derived(
+    session.status === 'ready' || session.status === 'playing',
+  );
+  const hintTitle = $derived(
+    session.assist === 'off'
+      ? 'No hints while solver help is off'
+      : 'Hint: point at the safest tile (Enter)',
+  );
 
   // With a mouse the panel follows the pointer, as in the original. A touch
   // or the keyboard uses the toggle button instead.
@@ -67,17 +85,39 @@
       <Icon svg={mineIcon} />
       <span class="figure">{session.minesRemaining}</span>
     </span>
-    <button
-      type="button"
-      class={['btn btn-outline-light btn-sm', { active: open }]}
-      aria-label="Game modes"
-      aria-expanded={open}
-      aria-controls="modes"
-      title="Game modes"
-      onclick={() => (open = !open)}
-    >
-      <Icon svg={slidersIcon} />
-    </button>
+    <div class="actions btn-group btn-group-sm">
+      <button
+        type="button"
+        class="btn btn-outline-light"
+        aria-label="Hint"
+        title={hintTitle}
+        disabled={!playing || session.assist === 'off'}
+        onclick={() => session.requestHint()}
+      >
+        <Icon svg={hintIcon} />
+      </button>
+      <button
+        type="button"
+        class="btn btn-outline-light"
+        aria-label="How to play"
+        aria-haspopup="dialog"
+        title="How to play"
+        onclick={() => (help = true)}
+      >
+        <Icon svg={helpIcon} />
+      </button>
+      <button
+        type="button"
+        class={['btn btn-outline-light', { active: open }]}
+        aria-label="Game modes"
+        aria-expanded={open}
+        aria-controls="modes"
+        title="Game modes and solver help"
+        onclick={() => (open = !open)}
+      >
+        <Icon svg={slidersIcon} />
+      </button>
+    </div>
   </div>
   {#if session.solver?.status === 'partial' && session.assist !== 'off'}
     <div class="container justify-content-center text-light small">
@@ -97,6 +137,10 @@
   </div>
 </nav>
 
+{#if help}
+  <HelpModal onclose={() => (help = false)} />
+{/if}
+
 <style>
   /* Always one line, whatever the font: if the bar is too narrow the name
      gives way, never the figures. */
@@ -115,7 +159,7 @@
   }
 
   .stat,
-  .bar > button {
+  .actions {
     flex-shrink: 0;
   }
 

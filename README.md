@@ -8,13 +8,14 @@ It is a static page (HTML, CSS and JavaScript only), so it can be hosted anywher
 
 ## Playing
 
-| Action                            | Mouse / keyboard         | Touch      |
-| --------------------------------- | ------------------------ | ---------- |
-| Open a tile                       | Click, or Space on focus | Tap        |
-| Flag or unflag a tile             | Right click, or `F`      | Long press |
-| Open the neighbours of a number   | Double click the number  | Double tap |
-| Ask for a hint (highlighted blue) | Enter                    |            |
+| Action                            | Mouse / keyboard               | Touch            |
+| --------------------------------- | ------------------------------ | ---------------- |
+| Open a tile                       | Click, or Space on focus       | Tap              |
+| Flag or unflag a tile             | Right click, or `F`            | Long press       |
+| Open the neighbours of a number   | Double click the number        | Double tap       |
+| Ask for a hint (highlighted blue) | Enter, or the lightbulb button | Lightbulb button |
 
+- The **?** button in the top bar shows these controls in the game.
 - The first tile you open is never a mine. Its neighbours can be.
 - Double clicking a number only does something when the flags around it match the number.
 - Closed tiles are shaded from black (safe) to red (mine). Tiles next to a number also show the percentage. The figure in the navbar is the chance for any tile that touches no number.

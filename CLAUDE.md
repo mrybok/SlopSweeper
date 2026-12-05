@@ -91,7 +91,9 @@ Things to preserve:
 
 - Nothing reads game state back from the DOM. `Board.svelte` renders from `session.view` and `session.solver`, and handles all input through one delegated set of listeners, identifying tiles by `data-index`.
 - Board sizing is CSS only (container query units on `.area`, `--rows` / `--cols` on `.board`); there is no resize handler and no hard-coded navbar height.
-- Enter requests a hint from a window-level handler in `App.svelte`, except when focus is in a real control. On a focused tile Enter must not open it; Space does, `F` flags.
+- Enter requests a hint from a window-level handler in `App.svelte`, except when focus is in a real control or in the help dialog. On a focused tile Enter must not open it; Space does, `F` flags. The lightbulb button in the navbar is the same hint for mouse and touch.
+- `HelpModal.svelte` ("How to play", the **?** button) is the in-game list of controls. It is a native `<dialog>` opened with `showModal()`. When a control is added or changed, update it, the README's table and the tooltips (`title` attributes) together.
+- The navbar is one line that never wraps: the name is cut short before anything else gives way. A new item in it has to fit at 320 px; `e2e/touch.spec.ts` checks that.
 - Touch: a press of 500 ms flags while still held, and the release must not also open the tile.
 - Icons are inline SVG imported with `?raw` in `icons.ts` (Bootstrap Icons, plus `bomb-solid.svg` for the mine). The bomb is from Font Awesome Free (CC BY 4.0); the comment inside the file is its attribution, so keep it.
 
