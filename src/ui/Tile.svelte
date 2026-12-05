@@ -83,7 +83,7 @@
   {:else if cell === MINE}
     <Icon svg={mineIcon} />
   {:else if rated && onFrontier}
-    {percent}
+    <span class="chance">{percent}</span>
   {/if}
 </button>
 
@@ -106,6 +106,12 @@
     user-select: none;
     -webkit-user-select: none;
     -webkit-touch-callout: none;
+  }
+
+  /* Smaller than the numbers, as in the original, but never unreadable on
+     a crowded board. */
+  .chance {
+    font-size: max(0.6em, min(1em, 12px));
   }
 
   .tile.exploded {

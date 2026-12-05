@@ -1,0 +1,165 @@
+<script lang="ts">
+  import {
+    bestTimeKey,
+    clampConfig,
+    defaultMines,
+    maxMines,
+    MAX_SIZE,
+    MIN_MINES,
+    MIN_SIZE,
+    MODES,
+    presetConfig,
+  } from '../app/modes';
+  import type { PresetId } from '../app/modes';
+  import type { GameSession } from '../app/session.svelte';
+  import type { BoardConfig } from '../core/types';
+
+  interface Props {
+    session: GameSession;
+    /** Called after a preset has started a new game. */
+    onpreset?: () => void;
+  }
+
+  let { session, onpreset }: Props = $props();
+
+  type Mode = PresetId | 'custom';
+
+  const PRESETS: { id: PresetId; label: string }[] = [
+    { id: 'easy', label: 'EASY' },
+    { id: 'normal', label: 'NORMAL' },
+    { id: 'difficult', label: 'DIFFICULT' },
+  ];
+
+  /** The preset the session's board matches, or custom if none does. */
+  function modeOf(): Mode {
+    const key = bestTimeKey(session.config);
+    return (
+      PRESETS.find(({ id }) => bestTimeKey(MODES[id]) === key)?.id ?? 'custom'
+    );
+  }
+
+  // Which button is lit. Kept apart from the board itself, so that custom
+  // stays selected even while its sliders happen to match a preset.
+  let mode = $state<Mode>(modeOf());
+  const initial = currentConfig();
+  let rows = $state(initial.rows);
+  let cols = $state(initial.cols);
+  let mines = $state(initial.mines);
+
+  function currentConfig(): BoardConfig {
+    return session.config;
+  }
+
+  function choosePreset(id: PresetId): void {
+    mode = id;
+    // Difficult lies along the longer side of the window as it is right now.
+    const landscape = window.innerWidth >= window.innerHeight;
+    session.newGame(presetConfig(id, landscape));
+    onpreset?.();
+  }
+
+  /** Shows the sliders, set to the board in play. The game goes on. */
+  function chooseCustom(): void {
+    if (mode === 'custom') return;
+    mode = 'custom';
+    ({ rows, cols, mines } = currentConfig());
+  }
+
+  function start(): void {
+    ({ rows, cols, mines } = clampConfig({ rows, cols, mines }));
+    session.newGame({ rows, cols, mines });
+  }
+
+  function resize(nextRows: number, nextCols: number): void {
+    rows = nextRows;
+    cols = nextCols;
+    mines = defaultMines(nextRows, nextCols);
+    start();
+  }
+
+  function setMines(next: number): void {
+    mines = next;
+    start();
+  }
+
+  const valueOf = (event: Event): number =>
+    Number((event.currentTarget as HTMLInputElement).value);
+</script>
+
+<div class="row g-2">
+  {#each PRESETS as preset (preset.id)}
+    <div class="col-6 col-md-3 d-grid">
+      <button
+        type="button"
+        class={['btn btn-outline-light btn-lg', { active: mode === preset.id }]}
+        aria-pressed={mode === preset.id}
+        onclick={() => choosePreset(preset.id)}
+      >
+        {preset.label}
+      </button>
+    </div>
+  {/each}
+  <div class="col-6 col-md-3 d-grid">
+    <button
+      type="button"
+      class={['btn btn-outline-light btn-lg', { active: mode === 'custom' }]}
+      aria-pressed={mode === 'custom'}
+      onclick={chooseCustom}
+    >
+      CUSTOM
+    </button>
+  </div>
+</div>
+
+{#if mode === 'custom'}
+  <div class="row g-3 mt-0 text-light">
+    <div class="col-4">
+      <div class="d-flex justify-content-between">
+        <label for="rowRange">Rows:</label>
+        <label for="rowRange">{rows}</label>
+      </div>
+      <input
+        id="rowRange"
+        class="form-range"
+        type="range"
+        min={MIN_SIZE}
+        max={MAX_SIZE}
+        step="1"
+        value={rows}
+        oninput={(event) => resize(valueOf(event), cols)}
+      />
+    </div>
+    <div class="col-4">
+      <div class="d-flex justify-content-between">
+        <label for="columnRange">Columns:</label>
+        <label for="columnRange">{cols}</label>
+      </div>
+      <input
+        id="columnRange"
+        class="form-range"
+        type="range"
+        min={MIN_SIZE}
+        max={MAX_SIZE}
+        step="1"
+        value={cols}
+        oninput={(event) => resize(rows, valueOf(event))}
+      />
+    </div>
+    <div class="col-4">
+      <div class="d-flex justify-content-between">
+        <label for="bombRange">Bombs:</label>
+        <label for="bombRange">{mines}</label>
+      </div>
+      <input
+        id="bombRange"
+        class="form-range"
+        type="range"
+        min={MIN_MINES}
+        max={maxMines(rows, cols)}
+        step="1"
+        value={mines}
+        oninput={(event) => setMines(valueOf(event))}
+      />
+    </div>
+  </div>
+{/if}

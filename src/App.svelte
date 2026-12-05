@@ -2,17 +2,11 @@
   import { onDestroy } from 'svelte';
   import { GameSession } from './app/session.svelte';
   import Board from './ui/Board.svelte';
+  import Navbar from './ui/Navbar.svelte';
+  import ResultModal from './ui/ResultModal.svelte';
 
   const session = new GameSession();
   onDestroy(() => session.dispose());
-
-  // What an unexplored tile is worth: the solver's figure once it has one,
-  // the plain ratio before the first move.
-  const residual = $derived.by(() => {
-    if (session.solver !== null) return session.solver.residual;
-    const { rows, cols, mines } = session.config;
-    return mines / (rows * cols);
-  });
 
   function onkeydown(event: KeyboardEvent): void {
     if (event.key !== 'Enter' || event.repeat) return;
@@ -28,25 +22,13 @@
 <svelte:window {onkeydown} />
 
 <div class="page">
-  <nav class="navbar navbar-dark bg-dark border-bottom border-light">
-    <div class="container-fluid text-light">
-      <span class="navbar-brand">WebSweeper</span>
-      <span>{session.timeText}</span>
-      <span>Mines: {session.minesRemaining}</span>
-      <span>
-        {residual === null ? '–' : `${Math.round(residual * 100)}%`}
-      </span>
-      <button
-        type="button"
-        class="btn btn-outline-light btn-sm"
-        onclick={() => session.newGame()}
-      >
-        New game
-      </button>
-    </div>
-  </nav>
+  <Navbar {session} />
   <Board {session} />
 </div>
+
+{#if session.outcome}
+  <ResultModal {session} outcome={session.outcome} />
+{/if}
 
 <style>
   .page {
