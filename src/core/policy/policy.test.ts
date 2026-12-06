@@ -181,6 +181,7 @@ describe('policies', () => {
       'progress-corner',
       'endgame-corner',
       'proven-corner',
+      'trade-corner',
       'certain-corner',
     ]);
   });

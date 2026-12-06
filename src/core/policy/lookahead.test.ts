@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { tileCount } from '../board';
 import { solve, solveCounted } from '../solver';
 import { parseView } from '../solver/testing/ascii';
 import { bruteForce } from '../solver/testing/oracle';
-import { randomPosition } from '../solver/testing/randomView';
 import { CLOSED } from '../types';
 import type { BoardView } from '../types';
 import { POLICIES } from './index';
@@ -17,35 +15,11 @@ import {
 } from './lookahead';
 import type { Score } from './lookahead';
 import { borderTiles, safestTiles } from './safest';
-
-function closedTiles(view: BoardView): number[] {
-  const tiles: number[] = [];
-  for (let tile = 0; tile < tileCount(view); tile++) {
-    if (view.cells[tile] === CLOSED) tiles.push(tile);
-  }
-  return tiles;
-}
-
-/**
- * `progressThenProven` by exhaustion: every number, every layout. The first
- * count alone is `progressLayouts`.
- */
-function provenByOracle(view: BoardView, tile: number): [bigint, bigint] {
-  let progress = 0n;
-  let proven = 0n;
-  for (let shown = 0; shown <= 8; shown++) {
-    const opened = withOpened(view, tile, shown);
-    const { total, mineCounts } = bruteForce(opened);
-    if (total === 0n) continue;
-    const safe = closedTiles(opened).filter(
-      (other) => mineCounts[other] === 0n,
-    ).length;
-    if (safe === 0) continue;
-    progress += total;
-    proven += total * BigInt(safe);
-  }
-  return [progress, proven];
-}
+import {
+  closedTiles,
+  guessPositions,
+  provenByOracle,
+} from './testing/exhaustion';
 
 /** `zeroLayouts` by exhaustion. */
 function zeroByOracle(view: BoardView, tile: number): [bigint] {
@@ -64,32 +38,6 @@ function zeroByOracle(view: BoardView, tile: number): [bigint] {
   }
   if (undecided === 0) return [0n];
   return [bruteForce(withOpened(view, tile, certain)).total];
-}
-
-/** Small positions in which a tile has to be risked. */
-function* guessPositions(): Generator<BoardView> {
-  const sizes: [number, number][] = [
-    [1, 7],
-    [2, 4],
-    [3, 3],
-    [3, 4],
-    [4, 4],
-  ];
-  for (const [rows, cols] of sizes) {
-    for (let mines = 1; mines <= (rows * cols) / 2; mines++) {
-      for (let seed = 0; seed < 25; seed++) {
-        const view = randomPosition(
-          { rows, cols, mines },
-          seed * 7919 + cols,
-          1 + (seed % 5),
-        );
-        const solver = solve(view);
-        if (solver.status !== 'ok' || solver.safe.length > 0) continue;
-        if (closedTiles(view).length === view.mines) continue;
-        yield view;
-      }
-    }
-  }
 }
 
 /** A score whose count always runs out of budget. */
@@ -217,13 +165,18 @@ describe('scores', () => {
       for (const tile of closedTiles(view)) {
         if (solver.probabilities[tile] === 1) continue;
         const byOracle = provenByOracle(view, tile);
-        expect(progressThenProven(view, solver, tile)).toEqual(byOracle);
-        expect(progressLayouts(view, solver, tile)).toEqual([byOracle[0]]);
+        expect(progressThenProven(view, solver, tile)).toEqual([
+          byOracle.progress,
+          byOracle.proven,
+        ]);
+        expect(progressLayouts(view, solver, tile)).toEqual([
+          byOracle.progress,
+        ]);
         expect(zeroLayouts(view, solver, tile)).toEqual(
           zeroByOracle(view, tile),
         );
         checked++;
-        if (byOracle[0] > 0n) withProgress++;
+        if (byOracle.progress > 0n) withProgress++;
       }
     }
     expect(checked).toBeGreaterThan(1000);

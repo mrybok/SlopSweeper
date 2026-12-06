@@ -38,8 +38,10 @@ src/
     solver/     see "Solver" below; solver/testing/ is for tests only
     policy/     what to open when nothing is proven safe; safest.ts ranks the tiles,
                 lookahead.ts scores a tile by what opening it could show,
+                trade.ts weighs a tile's safety against what it could show,
                 endgame.ts searches every line of play once few layouts are left,
-                hint.ts puts the three together for the hint button
+                hint.ts puts safest, lookahead and endgame together for the hint
+                button; policy/testing/ is for tests only
     testing/    layout helpers for engine tests
   app/          state between the core and the UI
     session.svelte.ts   GameSession (runes)
@@ -103,6 +105,8 @@ Things to preserve:
 A `GuessPolicy` chooses the tile to open when the solver proves none safe, the first click included. Policies are registered by name in `POLICIES` (`core/policy/index.ts`); A policy takes its randomness only from `position.random`. `opening(at, then)` there fixes the first click of another policy; the `random-*` entries are `random` after four different first clicks. `endgame-corner` plays as the hint button does and is the one to measure a new heuristic against; name it first in `--policies`, since the comparison is made against the first policy named.
 
 `lookahead(score)` chooses among the equally likely tiles (`lookaheadTiles`) by a `Score` from `lookahead.ts`: a count of the layouts in which the tile is safe and opening it has some outcome (`zeroLayouts`, `progressLayouts`). A score may hold several counts; a later one decides only among tiles equal in all the earlier ones (`progressThenProven`, which `proven-corner` plays by: it measured no gain over `endgame-corner`, so the hint does not use it). Scores are `bigint` layout counts on the same view, so they compare exactly; keep them that way instead of dividing into probabilities. Each number a tile could show costs one solve, which makes these policies several times slower to simulate than the others.
+
+`trade-corner` is the one rule that looks beyond the equally likely tiles (`tradeTiles` in `trade.ts`): every closed tile is worth `SAFETY_WEIGHT` for each layout in which it is safe, plus one for each of those in which opening it proves another tile safe (both from `provenAfter`), and the tile worth the most is taken, with the endgame search on top as in `endgame-corner`. It wins about 0.3 points more expert games than `endgame-corner` and next to nothing more on the smaller boards; the hint does not use it. The comment on `SAFETY_WEIGHT` has what other weights measured. Tiles are tried safest first, and the loop stops at the first that could not be worth as much as the best so far even if it always made progress; `trade.test.ts` checks the result against the oracle over every tile, which is what guards that early stop.
 
 `endgame(otherwise)` plays as another policy until at most `ENDGAME_MAX_LAYOUTS` layouts fit the view, then asks `endgameChoice` (`endgame.ts`) for the tile that wins the most of them with the best play after it. That tile is often not one of `safestTiles`. Things to preserve there:
 

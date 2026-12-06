@@ -1,0 +1,100 @@
+import { neighbours } from '../board';
+import { solveCounted } from '../solver';
+import type { SolverResult } from '../solver';
+import { CLOSED } from '../types';
+import type { BoardView, TileIndex } from '../types';
+import { awayFromNumbers, provenAfter } from './lookahead';
+
+/**
+ * How many times over a layout counts for a tile that is safe in it. A layout
+ * in which opening the tile also proves another tile safe counts once more.
+ * So being safe is nine tenths of what a tile is worth and progress the last
+ * tenth: a tile is passed over for one that is safe in one layout fewer only
+ * if that one makes progress in more than nine layouts more.
+ *
+ * Measured on expert boards: weights of about 6 and of 9 gain alike, 19
+ * gains less, at 4 the gain is no longer clear, and from about 2 down the
+ * rule loses games that the safest tile would have won.
+ */
+export const SAFETY_WEIGHT = 9n;
+
+/** `part / whole` for counts too large to be turned into floats first. */
+export function share(part: bigint, whole: bigint): number {
+  return Number((part << 53n) / whole) / 2 ** 53;
+}
+
+/**
+ * What a tile is worth, as a number of layouts: `safetyWeight` for each
+ * layout in which it is safe, and one more for each of those in which opening
+ * it proves another tile safe. `null` when a count could not be completed.
+ */
+export function tradeWorth(
+  view: BoardView,
+  solver: SolverResult,
+  tile: TileIndex,
+  safetyWeight: bigint = SAFETY_WEIGHT,
+): bigint | null {
+  const after = provenAfter(view, solver, tile);
+  return after === null ? null : safetyWeight * after.safe + after.progress;
+}
+
+/**
+ * The tiles worth the most by `tradeWorth`, ascending. Unlike the other rules
+ * this one looks at every tile and may pass over the safest for one that is a
+ * little less safe and far more likely to tell something. Games with many
+ * layouts left are won slightly more often this way than by the safest tile
+ * with progress only deciding among equals.
+ *
+ * `solver` is the answer for `view`. `null` when it is not complete, when it
+ * proves a tile safe (there is nothing to trade then), or when a count could
+ * not be completed.
+ */
+export function tradeTiles(
+  view: BoardView,
+  solver: SolverResult,
+  safetyWeight: bigint = SAFETY_WEIGHT,
+): TileIndex[] | null {
+  if (solver.status !== 'ok' || solver.safe.length > 0) return null;
+  const layouts = solveCounted(view).layouts;
+  if (layouts === null || layouts === 0n) return null;
+
+  const candidates: { tile: TileIndex; safe: number }[] = [];
+  for (let tile = 0; tile < view.cells.length; tile++) {
+    if (view.cells[tile] !== CLOSED) continue;
+    const safe = 1 - solver.probabilities[tile]!;
+    if (safe > 0) candidates.push({ tile, safe });
+  }
+  // The safest first: a tile is worth no more than if it made progress
+  // whenever it is safe, so the search stops at the first tile that cannot
+  // be worth as much as the best so far.
+  candidates.sort((a, b) => b.safe - a.safe || a.tile - b.tile);
+  const most = (safetyWeight + 1n) * layouts;
+
+  const away = new Map<number, bigint | null>();
+  let best: TileIndex[] = [];
+  let bestWorth = -1n;
+  for (const { tile, safe } of candidates) {
+    // `safe` is a rounded figure; the margin keeps a tile that is exactly as
+    // good as the best from being cut off by the rounding.
+    if (bestWorth > 0n && safe < share(bestWorth, most) - 1e-9) break;
+    const around = neighbours(view, tile).length;
+    const alike = awayFromNumbers(view, solver, tile);
+    let worth: bigint | null;
+    if (alike && away.has(around)) {
+      worth = away.get(around)!;
+    } else {
+      worth = tradeWorth(view, solver, tile, safetyWeight);
+      if (alike) away.set(around, worth);
+    }
+    if (worth === null) return null;
+    if (worth > bestWorth) {
+      best = [tile];
+      bestWorth = worth;
+    } else if (worth === bestWorth) {
+      best.push(tile);
+    }
+  }
+  if (best.length === 0) return null;
+  best.sort((a, b) => a - b);
+  return best;
+}

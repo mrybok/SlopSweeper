@@ -11,6 +11,7 @@ import {
 } from './lookahead';
 import type { Score } from './lookahead';
 import { borderTiles, safestTiles } from './safest';
+import { tradeTiles } from './trade';
 
 /** A position in which nothing is proven safe, so a tile has to be risked. */
 export interface Position {
@@ -59,6 +60,18 @@ function lookahead(score: Score): GuessPolicy {
   return ({ view, solver, random: next }) =>
     randomOf(lookaheadTiles(view, solver, score), next);
 }
+
+/**
+ * The tile worth the most when being safe counts nine times and progress
+ * once (`tradeTiles`), whether or not it is a least likely mine; a random
+ * one of equals. When the solver's answer or a count is incomplete, plays as
+ * `lookahead(progressLayouts)`.
+ */
+const trade: GuessPolicy = ({ view, solver, random: next }) =>
+  randomOf(
+    tradeTiles(view, solver) ?? lookaheadTiles(view, solver, progressLayouts),
+    next,
+  );
 
 /**
  * As `otherwise`, but once few layouts are left (`ENDGAME_MAX_LAYOUTS`), the
@@ -213,6 +226,15 @@ export const POLICIES: ReadonlyMap<string, NamedPolicy> = new Map([
       summary:
         'as endgame-corner, but among tiles equally likely to prove another safe, the one that proves the most tiles safe on average',
       guess: opening(corner, endgame(lookahead(progressThenProven))),
+    },
+  ],
+  // Giving up a little safety for a move that tells more.
+  [
+    'trade-corner',
+    {
+      summary:
+        'as endgame-corner, but while many layouts are left, the tile that is best by its chance of being safe and, for a ninth as much, its chance of proving another safe',
+      guess: opening(corner, endgame(trade)),
     },
   ],
   // What the probabilities are worth: the same play without them.
