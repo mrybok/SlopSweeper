@@ -14,7 +14,10 @@ import { awayFromNumbers, provenAfter } from './lookahead';
  *
  * Measured on expert boards: weights of about 6 and of 9 gain alike, 19
  * gains less, at 4 the gain is no longer clear, and from about 2 down the
- * rule loses games that the safest tile would have won.
+ * rule loses games that the safest tile would have won. That is with only the
+ * first tile protected. When its neighbours are too (`StartRule` `area`) the
+ * weight was not chosen again: 9 still gains, less; 19 gains as much, and
+ * about 6 nothing clear.
  */
 export const SAFETY_WEIGHT = 9n;
 

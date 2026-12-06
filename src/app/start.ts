@@ -6,8 +6,9 @@ import type { StorageLike } from './bestTimes';
  * What the first click of a game is protected from (`StartRule` in the
  * core): a mine under it, or a mine under it or next to it.
  *
- * The default is the rule the game has always had, and the one every figure
- * in the README and in `docs/heuristics.md` was measured under.
+ * The default is the rule the game has always had, and the one the guessing
+ * rules were chosen under. The README and `docs/heuristics.md` give every
+ * figure for both.
  */
 export const DEFAULT_START: StartRule = 'tile';
 

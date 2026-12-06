@@ -105,7 +105,7 @@ describe('imageSize', () => {
   it('reads the size of an SVG and of a PNG', () => {
     expect(imageSize('docs/heuristics/ladder-light.svg')).toEqual({
       width: 760,
-      height: 360,
+      height: 468,
     });
     const png = imageSize('docs/heuristics/app-safety-100-light.png');
     expect(png.width).toBeGreaterThan(100);

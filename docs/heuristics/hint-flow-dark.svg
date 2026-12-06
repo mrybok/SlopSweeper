@@ -1,13 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 354" width="760" height="354" role="img" aria-labelledby="t d" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
 <title id="t">How a hint is chosen</title>
-<desc id="d">Is the board untouched? A corner: the first click most likely to open an area. Does the solver prove a tile safe? That tile: no risk, and what it shows can only help. Are at most 1,000 layouts left? The tile that wins the most layouts: found by trying every line of play. Otherwise The tile with the best score: nine parts safety, one part progress (the slider).</desc>
+<desc id="d">Is the board untouched? A corner: the best first click under the Safe tile rule. Does the solver prove a tile safe? That tile: no risk, and what it shows can only help. Are at most 1,000 layouts left? The tile that wins the most layouts: found by trying every line of play. Otherwise The tile with the best score: nine parts safety, one part progress (the slider).</desc>
 <rect x="0.5" y="0.5" width="759" height="353" rx="12" fill="#141d2f" stroke="#263350"/>
 <defs><marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#40517a"/></marker></defs>
 <rect x="24" y="24" width="290" height="54" rx="10" fill="#101829" stroke="#263350"/>
 <text x="169" y="56" font-size="14" font-weight="600" fill="#e7ecf5" text-anchor="middle">Is the board untouched?</text>
 <rect x="404" y="24" width="332" height="54" rx="10" fill="#141d2f" stroke="#40517a" stroke-width="1.5"/>
 <text x="420" y="47" font-size="14" font-weight="700" fill="#e7ecf5" text-anchor="start">A corner</text>
-<text x="420" y="65" font-size="12" font-weight="400" fill="#93a1b9" text-anchor="start">the first click most likely to open an area</text>
+<text x="420" y="65" font-size="12" font-weight="400" fill="#93a1b9" text-anchor="start">the best first click under the Safe tile rule</text>
 <line x1="318" y1="51" x2="399" y2="51" stroke="#40517a" stroke-width="1.5" marker-end="url(#head)"/>
 <text x="359" y="43" font-size="12" font-weight="400" fill="#93a1b9" text-anchor="middle">yes</text>
 <line x1="169" y1="82" x2="169" y2="103" stroke="#40517a" stroke-width="1.5" marker-end="url(#head)"/>
