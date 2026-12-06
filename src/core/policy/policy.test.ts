@@ -180,6 +180,7 @@ describe('policies', () => {
       'zero-corner',
       'progress-corner',
       'endgame-corner',
+      'proven-corner',
       'certain-corner',
     ]);
   });

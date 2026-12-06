@@ -6,10 +6,13 @@ import type { BoardView, TileIndex } from '../types';
 import { borderTiles, safestTiles } from './safest';
 
 /**
- * What opening a tile would be worth, as a number of mine layouts: of the
+ * What opening a tile would be worth, as numbers of mine layouts: of the
  * layouts that fit `view`, how many have the tile safe and the outcome the
  * score is after. All candidates are scored on the same view, so the counts
  * compare directly and exactly. `null` when a count could not be completed.
+ *
+ * A score may hold several counts. The first decides, and each of the others
+ * only among tiles equal in all the ones before it. Every tile gets as many.
  *
  * `solver` is the complete (`ok`) answer for `view`, with nothing proven safe.
  */
@@ -17,7 +20,15 @@ export type Score = (
   view: BoardView,
   solver: SolverResult,
   tile: TileIndex,
-) => bigint | null;
+) => readonly bigint[] | null;
+
+/** Above zero when `a` is the higher score, below when `b` is. */
+function compareScores(a: readonly bigint[], b: readonly bigint[]): number {
+  for (let i = 0; i < a.length; i++) {
+    if (a[i] !== b[i]) return a[i]! > b[i]! ? 1 : -1;
+  }
+  return 0;
+}
 
 /** `view` with `tile` open and showing `shown`. */
 export function withOpened(
@@ -58,24 +69,52 @@ function shownRange(
  */
 export const zeroLayouts: Score = (view, solver, tile) => {
   const { lowest, undecided } = shownRange(view, solver, tile);
-  if (undecided === 0) return 0n;
-  return solveCounted(withOpened(view, tile, lowest)).layouts;
+  if (undecided === 0) return [0n];
+  const { layouts } = solveCounted(withOpened(view, tile, lowest));
+  return layouts === null ? null : [layouts];
 };
 
 /**
- * The layouts in which opening the tile proves at least one other tile safe,
- * so that the next move is not a guess. Each number the tile could show is
- * tried in turn.
+ * What opening the tile proves, with each number it could show tried in turn:
+ * `progress` is the layouts in which at least one other tile is then proven
+ * safe, and `proven` is the tiles proven safe, added up over the layouts.
  */
-export const progressLayouts: Score = (view, solver, tile) => {
+function provenAfter(
+  view: BoardView,
+  solver: SolverResult,
+  tile: TileIndex,
+): { progress: bigint; proven: bigint } | null {
   const { lowest, undecided } = shownRange(view, solver, tile);
-  let sum = 0n;
+  let progress = 0n;
+  let proven = 0n;
   for (let shown = lowest; shown <= lowest + undecided; shown++) {
     const { result, layouts } = solveCounted(withOpened(view, tile, shown));
     if (layouts === null) return null;
-    if (result.safe.length > 0) sum += layouts;
+    if (result.safe.length === 0) continue;
+    progress += layouts;
+    proven += layouts * BigInt(result.safe.length);
   }
-  return sum;
+  return { progress, proven };
+}
+
+/**
+ * The layouts in which opening the tile proves at least one other tile safe,
+ * so that the next move is not a guess.
+ */
+export const progressLayouts: Score = (view, solver, tile) => {
+  const after = provenAfter(view, solver, tile);
+  return after === null ? null : [after.progress];
+};
+
+/**
+ * As `progressLayouts`, and among tiles equal in that, how many tiles the
+ * opening proves safe, added up over the layouts. Divided by the layouts that
+ * fit the view, that is the number of safe tiles to expect after the move.
+ * It takes no more solves than `progressLayouts` does.
+ */
+export const progressThenProven: Score = (view, solver, tile) => {
+  const after = provenAfter(view, solver, tile);
+  return after === null ? null : [after.progress, after.proven];
 };
 
 /**
@@ -93,15 +132,15 @@ export function bestScored(
   tied: readonly TileIndex[],
   score: Score,
 ): TileIndex[] | null {
-  const untouched = new Map<number, bigint | null>();
+  const untouched = new Map<number, readonly bigint[] | null>();
   let best: TileIndex[] = [];
-  let bestScore = -1n;
+  let bestScore: readonly bigint[] | null = null;
   for (const tile of tied) {
     const around = neighbours(view, tile);
     const alike =
       solver.frontier[tile] === 0 &&
       around.every((next) => solver.frontier[next] === 0);
-    let value: bigint | null;
+    let value: readonly bigint[] | null;
     if (alike && untouched.has(around.length)) {
       value = untouched.get(around.length)!;
     } else {
@@ -109,10 +148,11 @@ export function bestScored(
       if (alike) untouched.set(around.length, value);
     }
     if (value === null) return null;
-    if (value > bestScore) {
+    const order = bestScore === null ? 1 : compareScores(value, bestScore);
+    if (order > 0) {
       best = [tile];
       bestScore = value;
-    } else if (value === bestScore) {
+    } else if (order === 0) {
       best.push(tile);
     }
   }

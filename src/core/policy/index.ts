@@ -3,7 +3,12 @@ import type { SolverResult } from '../solver';
 import { CLOSED } from '../types';
 import type { BoardView, GridSize, TileIndex } from '../types';
 import { endgameChoice } from './endgame';
-import { lookaheadTiles, progressLayouts, zeroLayouts } from './lookahead';
+import {
+  lookaheadTiles,
+  progressLayouts,
+  progressThenProven,
+  zeroLayouts,
+} from './lookahead';
 import type { Score } from './lookahead';
 import { borderTiles, safestTiles } from './safest';
 
@@ -199,6 +204,15 @@ export const POLICIES: ReadonlyMap<string, NamedPolicy> = new Map([
       summary:
         'as progress-corner, but once few layouts are left, the tile that wins the most of them with the best play after it; how the hint button plays',
       guess: opening(corner, endgame(lookahead(progressLayouts))),
+    },
+  ],
+  // A second look at what the first move ahead shows.
+  [
+    'proven-corner',
+    {
+      summary:
+        'as endgame-corner, but among tiles equally likely to prove another safe, the one that proves the most tiles safe on average',
+      guess: opening(corner, endgame(lookahead(progressThenProven))),
     },
   ],
   // What the probabilities are worth: the same play without them.

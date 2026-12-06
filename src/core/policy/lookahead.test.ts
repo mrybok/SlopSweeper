@@ -11,6 +11,7 @@ import {
   bestScored,
   lookaheadTiles,
   progressLayouts,
+  progressThenProven,
   withOpened,
   zeroLayouts,
 } from './lookahead';
@@ -25,22 +26,29 @@ function closedTiles(view: BoardView): number[] {
   return tiles;
 }
 
-/** `progressLayouts` by exhaustion: every number, every layout. */
-function progressByOracle(view: BoardView, tile: number): bigint {
-  let sum = 0n;
+/**
+ * `progressThenProven` by exhaustion: every number, every layout. The first
+ * count alone is `progressLayouts`.
+ */
+function provenByOracle(view: BoardView, tile: number): [bigint, bigint] {
+  let progress = 0n;
+  let proven = 0n;
   for (let shown = 0; shown <= 8; shown++) {
     const opened = withOpened(view, tile, shown);
     const { total, mineCounts } = bruteForce(opened);
     if (total === 0n) continue;
-    if (closedTiles(opened).some((other) => mineCounts[other] === 0n)) {
-      sum += total;
-    }
+    const safe = closedTiles(opened).filter(
+      (other) => mineCounts[other] === 0n,
+    ).length;
+    if (safe === 0) continue;
+    progress += total;
+    proven += total * BigInt(safe);
   }
-  return sum;
+  return [progress, proven];
 }
 
 /** `zeroLayouts` by exhaustion. */
-function zeroByOracle(view: BoardView, tile: number): bigint {
+function zeroByOracle(view: BoardView, tile: number): [bigint] {
   const { total, mineCounts } = bruteForce(view);
   const cols = view.cols;
   let certain = 0;
@@ -54,8 +62,8 @@ function zeroByOracle(view: BoardView, tile: number): bigint {
     if (mineCounts[other] === total) certain++;
     else undecided++;
   }
-  if (undecided === 0) return 0n;
-  return bruteForce(withOpened(view, tile, certain)).total;
+  if (undecided === 0) return [0n];
+  return [bruteForce(withOpened(view, tile, certain)).total];
 }
 
 /** Small positions in which a tile has to be risked. */
@@ -85,14 +93,26 @@ function* guessPositions(): Generator<BoardView> {
 }
 
 /** A score whose count always runs out of budget. */
-const cutShort: Score = (view, _solver, tile) =>
-  solveCounted(withOpened(view, tile, 0), { nodeBudget: 0 }).layouts;
+const cutShort: Score = (view, _solver, tile) => {
+  const cut = solveCounted(withOpened(view, tile, 0), { nodeBudget: 0 });
+  return cut.layouts === null ? null : [cut.layouts];
+};
 
 const neverScored: Score = () => {
   throw new Error('scored a tile');
 };
 
-const favoursTile2: Score = (_view, _solver, tile) => (tile === 2 ? 5n : 1n);
+const favoursTile2: Score = (_view, _solver, tile) =>
+  tile === 2 ? [5n] : [1n];
+
+const firstCountWins: Score = (_view, _solver, tile) =>
+  tile === 2 ? [1n, 9n] : [2n, 1n];
+
+/** Whether `a` is the higher score: the first count that differs decides. */
+function higher(a: readonly bigint[], b: readonly bigint[]): boolean {
+  const at = a.findIndex((count, i) => count !== b[i]);
+  return at !== -1 && a[at]! > b[at]!;
+}
 
 function guess(name: string, view: BoardView, random: number): number {
   return POLICIES.get(name)!.guess({
@@ -145,26 +165,48 @@ describe('scores', () => {
     );
     // Tile 2 needs tile 3 clear, tile 6 needs tile 5 clear; the others need
     // two tiles clear.
-    expect(scores).toEqual([3n, 2n, 2n, 2n, 3n]);
+    expect(scores).toEqual([[3n], [2n], [2n], [2n], [3n]]);
   });
 
   it('zeroLayouts is nothing for a tile whose number is known beforehand', () => {
     // Tile 2 is a mine or it is not, and its only neighbour is open.
     const view = parseView(['.1.'], 1);
-    expect(zeroLayouts(view, solve(view), 2)).toBe(0n);
+    expect(zeroLayouts(view, solve(view), 2)).toEqual([0n]);
   });
 
   it('progressLayouts counts the layouts that prove another tile safe', () => {
     const solver = solve(twoRows);
     // A corner sees only the other three tiles of its group, so it shows 1
     // and says nothing new.
-    expect(progressLayouts(twoRows, solver, 3)).toBe(0n);
-    expect(progressLayouts(twoRows, solver, 7)).toBe(0n);
+    expect(progressLayouts(twoRows, solver, 3)).toEqual([0n]);
+    expect(progressLayouts(twoRows, solver, 7)).toEqual([0n]);
     // Tiles 2 and 6 also see tiles 1 and 5. Showing 1, the 1's mine is on
     // tile 4; showing 2, tile 4 is safe. Either way something is proven, in
     // all 9 layouts in which the tile is safe.
-    expect(progressLayouts(twoRows, solver, 2)).toBe(9n);
-    expect(progressLayouts(twoRows, solver, 6)).toBe(9n);
+    expect(progressLayouts(twoRows, solver, 2)).toEqual([9n]);
+    expect(progressLayouts(twoRows, solver, 6)).toEqual([9n]);
+  });
+
+  it('progressThenProven adds the tiles proven safe, over the layouts', () => {
+    const solver = solve(twoRows);
+    // Tile 2 shows 1 in 3 layouts (the 1's mine is on tile 4, so tiles 1 and
+    // 5 are safe) and 2 in 6 layouts (tile 4 is safe): 3 × 2 + 6 × 1.
+    expect(progressThenProven(twoRows, solver, 2)).toEqual([9n, 12n]);
+    expect(progressThenProven(twoRows, solver, 3)).toEqual([0n, 0n]);
+  });
+
+  it('progressThenProven tells apart tiles that are equal in progress', () => {
+    // Each of tiles 2 to 6 is safe in 4 layouts and proves a tile safe in
+    // all of them.
+    const solver = solve(row);
+    // Tile 3 shows 0 in 2 layouts (tiles 2 and 4 are safe) and 1 in 2
+    // (tiles 5 and 6 are safe): two tiles each time.
+    expect(progressThenProven(row, solver, 3)).toEqual([4n, 8n]);
+    // Tile 2 shows 1 in 3 layouts (tile 3 is safe) and 2 in one (tiles 4, 5
+    // and 6 are safe).
+    expect(progressThenProven(row, solver, 2)).toEqual([4n, 6n]);
+    // Tile 6 shows 0 in 3 layouts (tile 5 is safe) and 1 in one.
+    expect(progressThenProven(row, solver, 6)).toEqual([4n, 6n]);
   });
 
   it('agree with exhaustion on random small positions', () => {
@@ -174,11 +216,14 @@ describe('scores', () => {
       const solver = solve(view);
       for (const tile of closedTiles(view)) {
         if (solver.probabilities[tile] === 1) continue;
-        const progress = progressLayouts(view, solver, tile);
-        expect(progress).toBe(progressByOracle(view, tile));
-        expect(zeroLayouts(view, solver, tile)).toBe(zeroByOracle(view, tile));
+        const byOracle = provenByOracle(view, tile);
+        expect(progressThenProven(view, solver, tile)).toEqual(byOracle);
+        expect(progressLayouts(view, solver, tile)).toEqual([byOracle[0]]);
+        expect(zeroLayouts(view, solver, tile)).toEqual(
+          zeroByOracle(view, tile),
+        );
         checked++;
-        if (progress! > 0n) withProgress++;
+        if (byOracle[0] > 0n) withProgress++;
       }
     }
     expect(checked).toBeGreaterThan(1000);
@@ -201,6 +246,19 @@ describe('bestScored', () => {
     expect(bestScored(view, solver, tied, favoursTile2)).toEqual([2]);
   });
 
+  it('lets a later count decide only among tiles equal in the earlier', () => {
+    const row = parseView(['1......'], 2);
+    const solver = solve(row);
+    const tied = safestTiles(row, solver);
+    expect(tied).toEqual([2, 3, 4, 5, 6]);
+    expect(bestScored(row, solver, tied, progressLayouts)).toEqual(tied);
+    expect(bestScored(row, solver, tied, progressThenProven)).toEqual([
+      3, 4, 5,
+    ]);
+    // Tile 2 has the highest second count, and it does not matter.
+    expect(bestScored(row, solver, tied, firstCountWins)).toEqual([3, 4, 5, 6]);
+  });
+
   it('scores tiles away from the numbers once per number of neighbours', () => {
     // Only the three tiles around the 1 touch a number. Away from them and
     // their neighbours, a corner is like the other corner, a side tile like
@@ -213,7 +271,7 @@ describe('bestScored', () => {
     const tied = safestTiles(view, solver);
     expect(tied).toHaveLength(32);
 
-    for (const score of [zeroLayouts, progressLayouts]) {
+    for (const score of [zeroLayouts, progressLayouts, progressThenProven]) {
       const calls: number[] = [];
       const counting: Score = (v, s, tile) => {
         calls.push(tile);
@@ -225,8 +283,8 @@ describe('bestScored', () => {
       expect(calls).toHaveLength(5 + 3);
 
       const scores = tied.map((tile) => score(view, solver, tile)!);
-      const highest = scores.reduce((a, b) => (a > b ? a : b));
-      expect(best).toEqual(tied.filter((_, i) => scores[i] === highest));
+      const highest = scores.reduce((a, b) => (higher(a, b) ? a : b));
+      expect(best).toEqual(tied.filter((_, i) => !higher(highest, scores[i]!)));
     }
   });
 });
@@ -281,6 +339,7 @@ describe('lookahead policies', () => {
     const untouched = parseView(['.....', '.....', '.....'], 3);
     expect(guess('zero-corner', untouched, 0.99)).toBe(0);
     expect(guess('progress-corner', untouched, 0.99)).toBe(0);
+    expect(guess('proven-corner', untouched, 0.99)).toBe(0);
   });
 
   it('zero-corner takes the tile most likely to show its lowest number', () => {
@@ -297,11 +356,20 @@ describe('lookahead policies', () => {
     expect(guess('border-corner', twoRows, 0)).toBe(3);
   });
 
+  it('proven-corner takes, of those, the tile that proves the most safe', () => {
+    // Tiles 2 to 6 are equal in progress; tiles 3, 4 and 5 prove more.
+    const row = parseView(['1......'], 2);
+    expect(guess('endgame-corner', row, 0)).toBe(2);
+    expect(guess('endgame-corner', row, 0.99)).toBe(6);
+    expect(guess('proven-corner', row, 0)).toBe(3);
+    expect(guess('proven-corner', row, 0.99)).toBe(5);
+  });
+
   it('play by the border rule when the solver ran out of budget', () => {
     const view = parseView(['1...', '....'], 2);
     const partial = solve(view, { nodeBudget: 0 });
     expect(partial.status).toBe('partial');
-    for (const name of ['zero-corner', 'progress-corner']) {
+    for (const name of ['zero-corner', 'progress-corner', 'proven-corner']) {
       const at = { view, solver: partial, random: () => 0 };
       expect(POLICIES.get(name)!.guess(at)).toBe(
         POLICIES.get('border-corner')!.guess(at),
