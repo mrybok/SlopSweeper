@@ -26,7 +26,10 @@ import {
   resetBestTime,
 } from './bestTimes';
 import type { StorageLike } from './bestTimes';
-import { MODES } from './modes';
+import { DEFAULT_MODE, loadBoard, modeOf, saveBoard } from './board';
+import type { BoardMode } from './board';
+import { clampConfig, presetConfig } from './modes';
+import type { PresetId } from './modes';
 import { DEFAULT_SAFETY, loadSafety, saveSafety, toSafety } from './safety';
 import { createSolverClient } from './solverClient';
 import type { SolverClient } from './solverClient';
@@ -68,8 +71,15 @@ function freshSeed(): number {
   return crypto.getRandomValues(new Uint32Array(1))[0]!;
 }
 
+/** Whether the window is at least as wide as it is tall. */
+function windowIsLandscape(): boolean {
+  return (
+    typeof window === 'undefined' || window.innerWidth >= window.innerHeight
+  );
+}
+
 export interface SessionOptions {
-  /** Board of the first game. Defaults to easy. */
+  /** Board of the first game. Defaults to the one remembered in storage. */
   config?: BoardConfig;
   /** Solver help to start with. Defaults to the level remembered in storage. */
   assist?: AssistLevel;
@@ -83,6 +93,11 @@ export interface SessionOptions {
   createGame?: (config: BoardConfig) => GameState;
   /** Source of randomness for hints, in [0, 1). */
   random?: () => number;
+  /**
+   * Whether the screen is wider than tall right now, which decides the way
+   * round the difficult board lies. Defaults to asking the window.
+   */
+  landscape?: () => boolean;
 }
 
 /**
@@ -125,6 +140,12 @@ export class GameSession {
    * in the figures on the tiles and in hints. Set with `setSafety`.
    */
   safety: number = $state(DEFAULT_SAFETY);
+  /**
+   * The board the player chose, by the button it was chosen with. Custom
+   * stays chosen even while its size happens to match a preset. Set with
+   * `playPreset`, `chooseCustom` and `playCustom`.
+   */
+  mode: BoardMode = $state(DEFAULT_MODE);
 
   // `$derived.by` throughout: these read `game`, which the constructor sets.
   readonly view = $derived.by(() => toView(this.game));
@@ -141,6 +162,7 @@ export class GameSession {
   readonly #storage: StorageLike | null;
   readonly #createGame: (config: BoardConfig) => GameState;
   readonly #random: () => number;
+  readonly #landscape: () => boolean;
   /** Bumped whenever earlier solver answers stop being wanted. */
   #generation = 0;
   /** Whether the latest solve of this position asked for `progress` too. */
@@ -173,7 +195,13 @@ export class GameSession {
       options.safety === undefined
         ? loadSafety(this.#storage)
         : toSafety(options.safety);
-    this.game = $state.raw(this.#createGame(options.config ?? MODES.easy));
+    this.#landscape = options.landscape ?? windowIsLandscape;
+    const board =
+      options.config === undefined
+        ? loadBoard(this.#storage, this.#landscape())
+        : { mode: modeOf(options.config), config: options.config };
+    this.mode = board.mode;
+    this.game = $state.raw(this.#createGame(board.config));
   }
 
   /** Starts over, on the same board unless another is given. */
@@ -188,6 +216,40 @@ export class GameSession {
     this.#dropHint();
     this.outcome = null;
     this.assistUsed = this.assist;
+  }
+
+  /**
+   * Starts a game on a preset board, and remembers the choice. The difficult
+   * board lies along the longer side of the screen as it is right now.
+   */
+  playPreset(id: PresetId): void {
+    this.mode = id;
+    this.newGame(presetConfig(id, this.#landscape()));
+    this.#saveBoard();
+  }
+
+  /**
+   * Makes the board in play the player's own, to change from there, and
+   * remembers that. The game goes on.
+   */
+  chooseCustom(): void {
+    if (this.mode === 'custom') return;
+    this.mode = 'custom';
+    this.#saveBoard();
+  }
+
+  /**
+   * Starts a game on a board of the player's own, forced into the custom
+   * limits, and remembers the board.
+   */
+  playCustom(config: BoardConfig): void {
+    this.mode = 'custom';
+    this.newGame(clampConfig(config));
+    this.#saveBoard();
+  }
+
+  #saveBoard(): void {
+    saveBoard({ mode: this.mode, config: this.game.config }, this.#storage);
   }
 
   /**

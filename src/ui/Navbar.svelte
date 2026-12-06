@@ -125,7 +125,7 @@
     </div>
   {/if}
 
-  <!-- Kept mounted while hidden, so the chosen mode and sliders persist. -->
+  <!-- Kept mounted while hidden: the button's `aria-controls` names it. -->
   <div
     id="modes"
     class="panel bg-dark border-bottom border-light"

@@ -1,6 +1,12 @@
 import type { Page } from '@playwright/test';
 import { neighbours } from '../src/core/board';
-import { chord, reveal, toggleFlag, toView } from '../src/core/game';
+import {
+  chord,
+  createGame,
+  reveal,
+  toggleFlag,
+  toView,
+} from '../src/core/game';
 import { hintTiles } from '../src/core/policy/hint';
 import { solve } from '../src/core/solver';
 import {
@@ -194,6 +200,61 @@ test.describe('modes and sizing', () => {
 
     await panel.getByRole('button', { name: 'EASY' }).click();
     await expect(tiles(page)).toHaveCount(81);
+  });
+
+  test('a reload keeps the chosen board and starts a new game on it', async ({
+    page,
+  }) => {
+    const normal = { rows: 16, cols: 16, mines: 40 };
+    await start(page, { assist: 'off' });
+    await hoverPanelOpen(page);
+    await modePanel(page).getByRole('button', { name: 'NORMAL' }).click();
+    await leavePanel(page);
+    await expect(tiles(page)).toHaveCount(256);
+
+    // A game under way: a tile opened, a flag placed, the clock running.
+    await tile(page, 0).click();
+    await tile(page, 255).click({ button: 'right' });
+    await expectBoard(page, toggleFlag(opened(SEED, normal, 0), 255));
+    await expect(time(page)).toHaveText('00:01', { timeout: 3000 });
+
+    await page.reload();
+    await expectBoard(page, createGame(normal, SEED));
+    await expect(time(page)).toHaveText('00:00');
+    await expect(bombsLeft(page)).toHaveText('40');
+    await hoverPanelOpen(page);
+    await expect(
+      modePanel(page).getByRole('button', { name: 'NORMAL' }),
+    ).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  test('a reload keeps a custom board and its sliders', async ({ page }) => {
+    await start(page);
+    await hoverPanelOpen(page);
+    const panel = modePanel(page);
+    const custom = panel.getByRole('button', { name: 'CUSTOM' });
+
+    // Custom is kept even while its size is still that of the easy board.
+    await custom.click();
+    await page.reload();
+    await expect(tiles(page)).toHaveCount(81);
+    await hoverPanelOpen(page);
+    await expect(custom).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#rowRange')).toHaveValue('9');
+
+    await page.locator('#rowRange').fill('5');
+    await page.locator('#columnRange').fill('12');
+    await page.locator('#bombRange').fill('7');
+    await expect(tiles(page)).toHaveCount(5 * 12);
+
+    await page.reload();
+    await expect(tiles(page)).toHaveCount(5 * 12);
+    await expect(bombsLeft(page)).toHaveText('7');
+    await hoverPanelOpen(page);
+    await expect(custom).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#rowRange')).toHaveValue('5');
+    await expect(page.locator('#columnRange')).toHaveValue('12');
+    await expect(page.locator('#bombRange')).toHaveValue('7');
   });
 
   test('the board fits under the navbar with square tiles, also after a resize', async ({

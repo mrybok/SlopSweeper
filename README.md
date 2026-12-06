@@ -25,6 +25,7 @@ It is a static page (HTML, CSS and JavaScript only), so it can be hosted anywher
 - 💡 A hint points at a tile that is provably safe if one exists, otherwise at the tile with the lowest risk by the weights of the slider. Near the end of a game it tries every way the game could go and points at the tile that wins most often, which is sometimes not the one with the lowest figure. Both win more games than the least likely mine alone (see [Benchmarks](#-benchmarks)). The first hint is always a corner.
 - How much the solver shows is up to you: the mode panel has a "Solver help" switch with four levels, each adding to the one before. **Off** is plain Minesweeper, with no hints. **Shading** colours the tiles. **Percentages** adds the figures. **Auto-flag**, the default, also places the flags. The choice is remembered.
 - Easy is 9×9 with 10 mines, Normal 16×16 with 40, Difficult 16×30 with 99 (turned to 30×16 on a tall screen). Custom goes from 2×2 to 30×30.
+- 💾 Your settings are kept in your browser's local storage: the board, the level of solver help and the slider are as you left them when you reload the page or come back. The game itself is not kept, so a reload starts a new one.
 - 🏆 Best times are kept in your browser's local storage, separately for each board and each level of solver help. A game counts under the most help that was switched on at any point during it. A game is lost at 59:59.
 
 ## 🧠 How the solver works

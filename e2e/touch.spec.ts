@@ -124,15 +124,22 @@ test.describe('touch', () => {
     // Difficult stands upright on a screen that is taller than wide.
     await panel.getByRole('button', { name: 'DIFFICULT' }).tap();
     await expect(panel).toBeHidden();
-    await expect(tiles(page)).toHaveCount(480);
-    const first = (await tile(page, 0).boundingBox())!;
-    const endOfRow = (await tile(page, 15).boundingBox())!;
-    const nextRow = (await tile(page, 16).boundingBox())!;
-    expect(endOfRow.y).toBeCloseTo(first.y, 0);
-    expect(nextRow.y).toBeGreaterThan(first.y);
-    expect(endOfRow.x + endOfRow.width).toBeLessThanOrEqual(
-      page.viewportSize()!.width,
-    );
+    const upright = async () => {
+      await expect(tiles(page)).toHaveCount(480);
+      const first = (await tile(page, 0).boundingBox())!;
+      const endOfRow = (await tile(page, 15).boundingBox())!;
+      const nextRow = (await tile(page, 16).boundingBox())!;
+      expect(endOfRow.y).toBeCloseTo(first.y, 0);
+      expect(nextRow.y).toBeGreaterThan(first.y);
+      expect(endOfRow.x + endOfRow.width).toBeLessThanOrEqual(
+        page.viewportSize()!.width,
+      );
+    };
+    await upright();
+
+    // And is there, upright, on the next visit.
+    await page.reload();
+    await upright();
   });
 
   test('the weights slider fits the panel on the narrowest phone', async ({

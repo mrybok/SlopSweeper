@@ -5,20 +5,16 @@
     ASSIST_LEVELS,
   } from '../app/assist';
   import {
-    bestTimeKey,
-    clampConfig,
     defaultMines,
     maxMines,
     MAX_SIZE,
     MIN_MINES,
     MIN_SIZE,
     MODES,
-    presetConfig,
   } from '../app/modes';
   import type { PresetId } from '../app/modes';
   import { DEFAULT_SAFETY, SAFETY_STEP } from '../app/safety';
   import type { GameSession } from '../app/session.svelte';
-  import type { BoardConfig } from '../core/types';
 
   interface Props {
     session: GameSession;
@@ -27,8 +23,6 @@
   }
 
   let { session, onpreset }: Props = $props();
-
-  type Mode = PresetId | 'custom';
 
   const PRESETS: { id: PresetId; label: string }[] = [
     { id: 'easy', label: 'EASY' },
@@ -42,56 +36,28 @@
     return `${rows} × ${cols}, ${mines} mines`;
   }
 
-  /** The preset the session's board matches, or custom if none does. */
-  function modeOf(): Mode {
-    const key = bestTimeKey(session.config);
-    return (
-      PRESETS.find(({ id }) => bestTimeKey(MODES[id]) === key)?.id ?? 'custom'
-    );
-  }
-
-  // Which button is lit. Kept apart from the board itself, so that custom
-  // stays selected even while its sliders happen to match a preset.
-  let mode = $state<Mode>(modeOf());
-  const initial = currentConfig();
-  let rows = $state(initial.rows);
-  let cols = $state(initial.cols);
-  let mines = $state(initial.mines);
-
-  function currentConfig(): BoardConfig {
-    return session.config;
-  }
+  // Which button is lit is the session's to say (`session.mode`), and the
+  // sliders show the board in play: the session remembers both between visits.
+  const mode = $derived(session.mode);
+  const rows = $derived(session.config.rows);
+  const cols = $derived(session.config.cols);
+  const mines = $derived(session.config.mines);
 
   function choosePreset(id: PresetId): void {
-    mode = id;
-    // Difficult lies along the longer side of the window as it is right now.
-    const landscape = window.innerWidth >= window.innerHeight;
-    session.newGame(presetConfig(id, landscape));
+    session.playPreset(id);
     onpreset?.();
   }
 
-  /** Shows the sliders, set to the board in play. The game goes on. */
-  function chooseCustom(): void {
-    if (mode === 'custom') return;
-    mode = 'custom';
-    ({ rows, cols, mines } = currentConfig());
-  }
-
-  function start(): void {
-    ({ rows, cols, mines } = clampConfig({ rows, cols, mines }));
-    session.newGame({ rows, cols, mines });
-  }
-
   function resize(nextRows: number, nextCols: number): void {
-    rows = nextRows;
-    cols = nextCols;
-    mines = defaultMines(nextRows, nextCols);
-    start();
+    session.playCustom({
+      rows: nextRows,
+      cols: nextCols,
+      mines: defaultMines(nextRows, nextCols),
+    });
   }
 
   function setMines(next: number): void {
-    mines = next;
-    start();
+    session.playCustom({ rows, cols, mines: next });
   }
 
   const valueOf = (event: Event): number =>
@@ -118,7 +84,7 @@
       class={['btn btn-outline-light btn-lg', { active: mode === 'custom' }]}
       aria-pressed={mode === 'custom'}
       title="Choose the size and the number of mines"
-      onclick={chooseCustom}
+      onclick={() => session.chooseCustom()}
     >
       CUSTOM
     </button>

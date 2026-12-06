@@ -50,6 +50,7 @@ src/
     solverClient.ts, solver.worker.ts
     solverWork.ts   what the worker answers, apart from it for the tests
     modes.ts, bestTimes.ts, time.ts
+    board.ts    the board the player chose, and remembering it
     assist.ts   levels of solver help, best-time keys
     safety.ts   the player's weight of safety against progress
   ui/           Svelte components, icons, formatting helpers
@@ -95,6 +96,7 @@ Things to preserve:
 
 `GameSession` (`session.svelte.ts`) owns one game: the `GameState`, the latest `SolverResult`, the timer, the hint and the outcome. It is driven entirely by its methods and uses no `$effect`, so tests construct it directly with a fake solver client, clock and storage.
 
+- The player's settings are remembered between visits, each under its own `localStorage` key and each read when the session is built: the board (`websweeper:board:v1`, `board.ts`), the level of help and the weight of safety. Nothing of a game is stored, on purpose: a reload starts a new game. `session.mode` is the button of the mode panel the board was chosen with, and `playPreset`, `chooseCustom` and `playCustom` are the ways to change the board that remember it; `newGame` alone does not. A preset is stored by name only, so the difficult board is turned to fit the screen it is loaded on (`SessionOptions.landscape`), and custom stays custom even while its size is a preset's.
 - A solve is requested after every move that changes the board and leaves the game in progress, never after a flag toggle. `solverClient.ts` runs it in a web worker; a newer request terminates the worker of an unfinished one, and the superseded promise resolves to `null`.
 - The same worker answers hint requests (`client.hint(view, safety)`), which take many solves and, late in a game, a search. A hint request queues behind a solve in flight and never cancels it; a new solve cancels a pending hint, since the position has changed.
 - `session.solver` describes the position before the last move until the new answer arrives, and is kept after the game ends. The UI must not paint probabilities onto tiles that are no longer closed.
@@ -135,6 +137,7 @@ A `GuessPolicy` chooses the tile to open when the solver proves none safe, the f
 - `Tile.svelte` gets its `risk` from `Board.svelte` and prints it on the tiles next to a number; when the risk is weighed against progress (`weighed`) it prints it on every closed tile, since tiles away from the numbers then differ. The top bar's figure stays the plain mine chance.
 - The slider in `ModeControls.svelte` runs from safety alone (left) to progress alone (right), so its own value is the share of progress, `100 - session.safety`. It has to fit a 320 px panel with its two labels; `e2e/touch.spec.ts` checks that.
 - Nothing reads game state back from the DOM. `Board.svelte` renders from `session.view` and `session.solver`, and handles all input through one delegated set of listeners, identifying tiles by `data-index`.
+- `ModeControls.svelte` holds no state of its own: the lit button is `session.mode` and the custom sliders show `session.config`.
 - Board sizing is CSS only (container query units on `.area`, `--rows` / `--cols` on `.board`); there is no resize handler and no hard-coded navbar height.
 - Enter requests a hint from a window-level handler in `App.svelte`, except when focus is in a real control or in the help dialog. On a focused tile Enter must not open it; Space does, `F` flags. The lightbulb button in the navbar is the same hint for mouse and touch.
 - `HelpModal.svelte` ("How to play", the **?** button) is the in-game list of controls. It is a native `<dialog>` opened with `showModal()`. When a control is added or changed, update it, the README's table and the tooltips (`title` attributes) together.
@@ -146,7 +149,7 @@ A `GuessPolicy` chooses the tile to open when the solver proves none safe, the f
 
 Playwright runs the production build in an installed browser (Edge on Windows, Chrome elsewhere and in CI; `E2E_BROWSER` overrides), so there is no browser download. Two projects: `desktop`, and `phone` (an emulated Pixel 7, which runs only `touch.spec.ts`).
 
-- `start` takes the level of help and the weight of safety to begin with. A test that compares the page with plain mine chances starts at `safety: 100`; `GUESS_SEED` gives a position that needs a guess, where the weighed figures differ from them.
+- `start` expects the easy board, which is what a fresh browser context gets. `start` takes the level of help and the weight of safety to begin with. A test that compares the page with plain mine chances starts at `safety: 100`; `GUESS_SEED` gives a position that needs a guess, where the weighed figures differ from them.
 - Boards are made predictable by replacing `crypto.getRandomValues` in the page, which is where the session takes each game's seed from. The tests then replay the same game with the engine imported from `src/core/` and compare the whole board (`expectBoard`), and compare the figures on the page with `solve` run in the test process. If the way the session seeds a game changes, `start` in `e2e/helpers.ts` has to change with it.
 - The seed is found by `findSeed`, not hard-coded, so a change to mine placement picks another suitable board instead of breaking every test.
 - A mouse opens the mode panel by hovering the navbar, and a click on the toggle button would then close it; use `hoverPanelOpen` / `chooseAssist` / `leavePanel`. The open panel covers the top of the board.
