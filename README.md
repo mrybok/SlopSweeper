@@ -195,6 +195,8 @@ Because every policy plays the same boards, only the games that one wins and the
 
 This started as a university project: the game was written in the summer after first year, and the solver was added during second year. `legacy/` holds that version as it was, in plain JavaScript with jQuery and Bootstrap 4. The current code is a later rewrite that keeps the game and the idea of the solver, and replaces the implementation.
 
+🤖 The rewrite was made with [Claude Code](https://claude.com/claude-code): the code, the tests, the benchmarks and the texts of this version were written by Anthropic's Claude Fable 5.2 model at high effort, working to the author's direction.
+
 ## 📄 Licence
 
 The code is released under the [MIT licence](LICENSE).
