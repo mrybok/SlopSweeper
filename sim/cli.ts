@@ -8,7 +8,7 @@ import {
   Worker,
   workerData,
 } from 'node:worker_threads';
-import { POLICIES } from '../src/core/policy';
+import { POLICIES, policyNamed } from '../src/core/policy';
 import type { BoardConfig, StartRule } from '../src/core/types';
 import { parseOptions, USAGE, UsageError } from './options';
 import type { SimOptions } from './options';
@@ -50,7 +50,7 @@ function serve(): void {
     setup.nodeBudget === undefined ? {} : { nodeBudget: setup.nodeBudget };
   // An error thrown here reaches the main thread as the worker's 'error'.
   port.on('message', (task: Task) => {
-    const policy = POLICIES.get(setup.policies[task.policy]!)!.guess;
+    const policy = policyNamed(setup.policies[task.policy]!)!.guess;
     const seed = setup.firstSeed + task.offset;
     port.postMessage(
       playRange(

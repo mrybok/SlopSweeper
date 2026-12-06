@@ -121,6 +121,10 @@ const middle = (length: number): number => Math.floor(length / 2);
 const corner: Opening = () => 0;
 const centreTile: Opening = (size) =>
   indexOf(size, middle(size.rows), middle(size.cols));
+// One tile in from the corner each way: the nearest tile to a corner whose
+// neighbours are all on the board.
+const innerCorner: Opening = (size) =>
+  indexOf(size, Math.min(1, size.rows - 1), Math.min(1, size.cols - 1));
 const leftEdge: Opening = (size) => indexOf(size, middle(size.rows), 0);
 const topEdge: Opening = (size) => indexOf(size, 0, middle(size.cols));
 // The left and right sides are the short ones when the board is wider than it
@@ -136,6 +140,39 @@ function opening(at: Opening, then: GuessPolicy): GuessPolicy {
     const { view } = position;
     const untouched = view.cells.every((cell) => cell === CLOSED);
     return untouched ? at(view) : then(position);
+  };
+}
+
+/** A policy that opens any one tile first: `random-at-3-7`, `trade-at-3-7`. */
+const OPENS_AT = /^(random|trade)-at-(\d+)-(\d+)$/;
+
+/**
+ * The tile a policy named `...-at-R-C` opens first, as its row and column
+ * counted from 0; `null` for any other name. Whether the tile is on the
+ * board is for the caller to check: the name does not know the board.
+ */
+export function openingOf(name: string): { row: number; col: number } | null {
+  const match = OPENS_AT.exec(name);
+  return match === null
+    ? null
+    : { row: Number(match[2]), col: Number(match[3]) };
+}
+
+/**
+ * The policy of a name: one of `POLICIES`, or `random-at-R-C` and
+ * `trade-at-R-C`, which play as `random-corner` and `trade-corner` do after
+ * opening the tile in row R and column C (from 0) first. They are how the
+ * simulator compares every first click, and are not listed.
+ */
+export function policyNamed(name: string): NamedPolicy | undefined {
+  const listed = POLICIES.get(name);
+  if (listed !== undefined) return listed;
+  const at = openingOf(name);
+  if (at === null) return undefined;
+  const then = name.startsWith('random-') ? random : endgame(trade);
+  return {
+    summary: `as ${name.startsWith('random-') ? 'random' : 'trade'}-corner, but the first click is row ${at.row}, column ${at.col}, counted from 0`,
+    guess: opening((size) => indexOf(size, at.row, at.col), then),
   };
 }
 
@@ -195,6 +232,14 @@ export const POLICIES: ReadonlyMap<string, NamedPolicy> = new Map([
       guess: opening(centreTile, random),
     },
   ],
+  [
+    'random-inner-corner',
+    {
+      summary:
+        'as random, but the first click is the tile diagonally next to a corner',
+      guess: opening(innerCorner, random),
+    },
+  ],
   // The choice among equals.
   [
     'border-corner',
@@ -247,6 +292,40 @@ export const POLICIES: ReadonlyMap<string, NamedPolicy> = new Map([
       summary:
         'as endgame-corner, but while many layouts are left, the tile that is best by its chance of being safe and, for a ninth as much, its chance of proving another safe; how the hint button plays',
       guess: opening(corner, endgame(trade)),
+    },
+  ],
+  // The same play after other first clicks, to compare the clicks as the
+  // hint would play on from them.
+  [
+    'trade-short-edge',
+    {
+      summary:
+        'as trade-corner, but the first click is the middle of a short side',
+      guess: opening(shortEdge, endgame(trade)),
+    },
+  ],
+  [
+    'trade-long-edge',
+    {
+      summary:
+        'as trade-corner, but the first click is the middle of a long side',
+      guess: opening(longEdge, endgame(trade)),
+    },
+  ],
+  [
+    'trade-centre',
+    {
+      summary:
+        'as trade-corner, but the first click is the middle of the board',
+      guess: opening(centreTile, endgame(trade)),
+    },
+  ],
+  [
+    'trade-inner-corner',
+    {
+      summary:
+        'as trade-corner, but the first click is the tile diagonally next to a corner',
+      guess: opening(innerCorner, endgame(trade)),
     },
   ],
   // What the probabilities are worth: the same play without them.

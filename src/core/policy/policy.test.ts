@@ -4,7 +4,7 @@ import { solve } from '../solver';
 import { parseView } from '../solver/testing/ascii';
 import { gameFromLayout } from '../testing/layout';
 import type { BoardView } from '../types';
-import { POLICIES } from './index';
+import { openingOf, POLICIES, policyNamed } from './index';
 import type { Position } from './index';
 import { borderTiles, safestTiles } from './safest';
 
@@ -141,11 +141,23 @@ describe('policies', () => {
     expect(guess('random-short-edge', position(wide))).toBe(5);
     expect(guess('random-long-edge', position(wide))).toBe(2);
     expect(guess('random-centre', position(wide))).toBe(7);
+    expect(guess('random-inner-corner', position(wide))).toBe(6);
     // 5 rows by 3 columns: now the top and bottom are.
     const tall = parseView(['...', '...', '...', '...', '...'], 3);
     expect(guess('random-short-edge', position(tall))).toBe(1);
     expect(guess('random-long-edge', position(tall))).toBe(6);
     expect(guess('random-centre', position(tall))).toBe(7);
+    expect(guess('random-inner-corner', position(tall))).toBe(4);
+    // A board with a single row has no tile in from the corner that way.
+    expect(guess('random-inner-corner', position(parseView(['....'], 1)))).toBe(
+      1,
+    );
+    // The hint's own play has the same first clicks to its name.
+    expect(guess('trade-corner', position(wide))).toBe(0);
+    expect(guess('trade-short-edge', position(wide))).toBe(5);
+    expect(guess('trade-long-edge', position(wide))).toBe(2);
+    expect(guess('trade-centre', position(wide))).toBe(7);
+    expect(guess('trade-inner-corner', position(wide))).toBe(6);
     // After the first click the opening no longer matters.
     for (const name of ['corner', 'short-edge', 'long-edge', 'centre']) {
       expect(guess(`random-${name}`, position(ties, 0.5))).toBe(6);
@@ -253,6 +265,20 @@ describe('policies', () => {
     });
   });
 
+  it('open any tile a name gives, without being listed', () => {
+    const wide = parseView(['.....', '.....', '.....'], 3);
+    expect(openingOf('random-at-2-3')).toEqual({ row: 2, col: 3 });
+    expect(openingOf('trade-at-0-12')).toEqual({ row: 0, col: 12 });
+    expect(openingOf('random-corner')).toBeNull();
+    expect(openingOf('first-at-0-0')).toBeNull();
+    expect(policyNamed('random-at-2-3')!.guess(position(wide))).toBe(13);
+    expect(policyNamed('trade-at-1-4')!.guess(position(wide))).toBe(9);
+    expect(policyNamed('trade-corner')).toBe(POLICIES.get('trade-corner'));
+    expect(policyNamed('random-at-2')).toBeUndefined();
+    expect(policyNamed('best')).toBeUndefined();
+    expect(POLICIES.has('random-at-2-3')).toBe(false);
+  });
+
   it('are listed with the baseline first', () => {
     expect([...POLICIES.keys()]).toEqual([
       'first',
@@ -262,12 +288,17 @@ describe('policies', () => {
       'random-short-edge',
       'random-long-edge',
       'random-centre',
+      'random-inner-corner',
       'border-corner',
       'zero-corner',
       'progress-corner',
       'endgame-corner',
       'proven-corner',
       'trade-corner',
+      'trade-short-edge',
+      'trade-long-edge',
+      'trade-centre',
+      'trade-inner-corner',
       'certain-corner',
     ]);
   });

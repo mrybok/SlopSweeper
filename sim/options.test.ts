@@ -102,6 +102,11 @@ describe('parseOptions', () => {
       /unknown policy "best".*first, random, centre/,
     );
     expect(usageError('--policies', 'first,first')).toMatch(/twice/);
+    expect(usageError('--policies', 'random-at-16-0')).toMatch(
+      /not on a 16x30 board/,
+    );
+    expect(usageError('--policies', 'trade-at-0-30')).toMatch(/not on a/);
+    expect(usageError('--policies', 'first-at-0-0')).toMatch(/unknown policy/);
     expect(usageError('--speed', '9')).toMatch(/speed/);
     expect(usageError('extra')).toMatch(/extra/);
   });

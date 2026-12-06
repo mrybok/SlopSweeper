@@ -188,6 +188,7 @@ When nothing is provably safe, something has to be guessed, and how to guess is 
 ```sh
 pnpm sim --board difficult --games 10000 --policies first,centre
 pnpm sim --start area --policies random-corner,random-centre
+pnpm sim --start area --policies trade-corner,trade-at-3-3   # any first click: row 3, column 3, from 0
 pnpm sim --help
 ```
 

@@ -1,6 +1,6 @@
 import { parseArgs } from 'node:util';
 import { createGame } from '../src/core/game';
-import { POLICIES } from '../src/core/policy';
+import { openingOf, POLICIES, policyNamed } from '../src/core/policy';
 import { START_RULES } from '../src/core/types';
 import type { BoardConfig, StartRule } from '../src/core/types';
 
@@ -47,7 +47,8 @@ Plays the same seeded games with each policy and compares their win rates.
   --games <n>            games per policy (default: 2000)
   --seed <n>             seed of the first game (default: 1)
   --policies <a,b,...>   policies to play; the others are compared with the
-                         first (default: all of them)
+                         first (default: all of them). random-at-R-C and
+                         trade-at-R-C open row R, column C (from 0) first
   --threads <n>          worker threads (default: every logical core)
   --budget <n>           the solver's node budget (default: the solver's own)
   --json                 print the results as JSON
@@ -105,13 +106,19 @@ function board(text: string, start: StartRule): BoardConfig {
   return config;
 }
 
-function policies(text: string | undefined): string[] {
+function policies(text: string | undefined, config: BoardConfig): string[] {
   if (text === undefined) return [...POLICIES.keys()];
   const names = text.split(',').map((name) => name.trim());
   for (const name of names) {
-    if (!POLICIES.has(name)) {
+    if (policyNamed(name) === undefined) {
       throw new UsageError(
         `unknown policy "${name}"; there are: ${[...POLICIES.keys()].join(', ')}`,
+      );
+    }
+    const at = openingOf(name);
+    if (at !== null && (at.row >= config.rows || at.col >= config.cols)) {
+      throw new UsageError(
+        `policy "${name}" opens a tile that is not on a ${config.rows}x${config.cols} board`,
       );
     }
   }
@@ -159,14 +166,15 @@ export function parseOptions(
     );
   }
   const start = startRule(values.start);
+  const config = board(values.board, start);
   return {
     kind: 'run',
     options: {
-      config: board(values.board, start),
+      config,
       start,
       games,
       firstSeed,
-      policies: policies(values.policies),
+      policies: policies(values.policies, config),
       threads:
         values.threads === undefined
           ? defaultThreads
