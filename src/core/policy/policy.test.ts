@@ -159,7 +159,14 @@ describe('policies', () => {
     expect(guess('trade-centre', position(wide))).toBe(7);
     expect(guess('trade-inner-corner', position(wide))).toBe(6);
     // So have the other rules, from the middle of the board.
-    for (const rule of ['certain', 'border', 'progress', 'endgame']) {
+    for (const rule of [
+      'certain',
+      'border',
+      'zero',
+      'progress',
+      'endgame',
+      'proven',
+    ]) {
       expect(guess(`${rule}-centre`, position(wide, 0.99))).toBe(7);
       expect(guess(`${rule}-centre`, position(ties, 0.5))).toBe(
         guess(`${rule}-corner`, position(ties, 0.5)),
@@ -309,8 +316,10 @@ describe('policies', () => {
       'certain-corner',
       'certain-centre',
       'border-centre',
+      'zero-centre',
       'progress-centre',
       'endgame-centre',
+      'proven-centre',
     ]);
   });
 });

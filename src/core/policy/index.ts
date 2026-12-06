@@ -359,6 +359,13 @@ export const POLICIES: ReadonlyMap<string, NamedPolicy> = new Map([
     },
   ],
   [
+    'zero-centre',
+    {
+      summary: 'as zero-corner, but the first click is the middle of the board',
+      guess: opening(centreTile, lookahead(zeroLayouts)),
+    },
+  ],
+  [
     'progress-centre',
     {
       summary:
@@ -372,6 +379,14 @@ export const POLICIES: ReadonlyMap<string, NamedPolicy> = new Map([
       summary:
         'as endgame-corner, but the first click is the middle of the board',
       guess: opening(centreTile, endgame(lookahead(progressLayouts))),
+    },
+  ],
+  [
+    'proven-centre',
+    {
+      summary:
+        'as proven-corner, but the first click is the middle of the board',
+      guess: opening(centreTile, endgame(lookahead(progressThenProven))),
     },
   ],
 ]);
