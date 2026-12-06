@@ -16,6 +16,7 @@
     presetConfig,
   } from '../app/modes';
   import type { PresetId } from '../app/modes';
+  import { DEFAULT_SAFETY, SAFETY_STEP } from '../app/safety';
   import type { GameSession } from '../app/session.svelte';
   import type { BoardConfig } from '../core/types';
 
@@ -149,6 +150,34 @@
   </div>
 </div>
 
+<!-- The slider runs from safety alone on the left to progress alone on the
+     right, so its value is the share of progress. -->
+<div class="d-flex flex-wrap align-items-center gap-2 mt-2 text-light">
+  <label for="safetyRange" class="text-nowrap">
+    Safety {session.safety}%
+  </label>
+  <input
+    id="safetyRange"
+    class="form-range weights"
+    type="range"
+    min="0"
+    max="100"
+    step={SAFETY_STEP}
+    list="safetyDefault"
+    value={100 - session.safety}
+    disabled={session.assist === 'off'}
+    aria-valuetext="Safety {session.safety}%, progress {100 - session.safety}%"
+    title="What the tiles show and hints go by: how much a tile's chance of being safe counts against its chance of proving another tile safe. {DEFAULT_SAFETY}% safety wins the most games; 100% shows the plain chance of a mine."
+    oninput={(event) => session.setSafety(100 - valueOf(event))}
+  />
+  <datalist id="safetyDefault">
+    <option value={100 - DEFAULT_SAFETY}></option>
+  </datalist>
+  <label for="safetyRange" class="text-nowrap">
+    Progress {100 - session.safety}%
+  </label>
+</div>
+
 {#if mode === 'custom'}
   <div class="row g-3 mt-0 text-light">
     <div class="col-4">
@@ -201,3 +230,11 @@
     </div>
   </div>
 {/if}
+
+<style>
+  /* Between its two labels, taking what they leave. */
+  .weights {
+    flex: 1 1 8rem;
+    width: auto;
+  }
+</style>

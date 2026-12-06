@@ -9,11 +9,17 @@
     col: number;
     /** The tile as the player sees it: 0–8, `CLOSED`, `FLAGGED` or `MINE`. */
     cell: number;
-    /** P(mine); `NaN` when unknown or not to be shown. */
-    probability: number;
+    /**
+     * The figure the tile is shaded by, from 0 (open it) to 1: the chance of
+     * a mine, or that chance weighed against progress (`riskFigure`). `NaN`
+     * when unknown or not to be shown.
+     */
+    risk: number;
+    /** Whether `risk` is weighed against progress, not the plain chance. */
+    weighed: boolean;
     /** Whether the tile touches an open number. */
     onFrontier: boolean;
-    /** Whether the probability is given as a figure, not only as a shade. */
+    /** Whether the risk is given as a figure, not only as a shade. */
     showPercent: boolean;
     hint: boolean;
     /** The mine that ended the game. */
@@ -25,7 +31,8 @@
     row,
     col,
     cell,
-    probability,
+    risk,
+    weighed,
     onFrontier,
     showPercent,
     hint,
@@ -44,14 +51,17 @@
     '#20c997',
   ];
 
-  // A closed, unflagged tile with a known probability is shaded by it.
-  const rated = $derived(cell === CLOSED && !Number.isNaN(probability));
-  const percent = $derived(Math.round(probability * 100));
+  // A closed, unflagged tile with a known risk is shaded by it.
+  const rated = $derived(cell === CLOSED && !Number.isNaN(risk));
+  const percent = $derived(Math.round(risk * 100));
+  // The plain chance is the same for every tile away from the numbers, and
+  // the top bar has it. Weighed against progress, those tiles differ.
+  const figure = $derived(rated && showPercent && (onFrontier || weighed));
   const background = $derived(
     cell === CLOSED && hint
       ? 'rgb(0, 0, 255)'
       : rated
-        ? `rgb(${Math.round(probability * 255)}, 0, 0)`
+        ? `rgb(${Math.round(risk * 255)}, 0, 0)`
         : null,
   );
   // After a loss the mines are laid open, as the numbers are.
@@ -63,9 +73,10 @@
     if (cell === MINE) return `${where}, mine`;
     if (cell === 0) return `${where}, open, empty`;
     if (cell > 0) return `${where}, open, ${cell}`;
-    return rated && showPercent
-      ? `${where}, closed, ${percent}% mine`
-      : `${where}, closed`;
+    if (!rated || !showPercent) return `${where}, closed`;
+    return weighed
+      ? `${where}, closed, risk ${percent}%`
+      : `${where}, closed, ${percent}% mine`;
   });
 </script>
 
@@ -87,7 +98,7 @@
     <Icon svg={flagIcon} />
   {:else if cell === MINE}
     <Icon svg={mineIcon} />
-  {:else if rated && onFrontier && showPercent}
+  {:else if figure}
     <span class="chance">{percent}</span>
   {/if}
 </button>

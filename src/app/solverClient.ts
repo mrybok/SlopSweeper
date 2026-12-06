@@ -2,19 +2,36 @@ import type { SolverResult } from '../core/solver';
 import type { BoardView, TileIndex } from '../core/types';
 
 /** `solve` asks for the probabilities of a view, `hint` for its hint tiles. */
-export interface WorkerRequest {
-  readonly id: number;
-  readonly kind: 'solve' | 'hint';
-  readonly view: BoardView;
-}
-
-export type WorkerResponse =
+export type WorkerRequest =
   | {
       readonly id: number;
       readonly kind: 'solve';
-      readonly result: SolverResult;
+      readonly view: BoardView;
+      /** Whether the progress chances are wanted as well. */
+      readonly progress: boolean;
     }
+  | {
+      readonly id: number;
+      readonly kind: 'hint';
+      readonly view: BoardView;
+      /** How much being safe counts against progress, in percent. */
+      readonly safety: number;
+    };
+
+export type WorkerResponse =
+  | ({ readonly id: number; readonly kind: 'solve' } & Solved)
   | { readonly id: number; readonly kind: 'hint'; readonly tiles: TileIndex[] };
+
+/** The answer to a solve. */
+export interface Solved {
+  readonly result: SolverResult;
+  /**
+   * Per tile, the chance that it is safe and that opening it proves another
+   * tile safe (`progressChances`). `null` when not asked for, and when there
+   * is nothing to weigh or it could not be worked out.
+   */
+  readonly progress: Float64Array | null;
+}
 
 /** The part of `Worker` the client uses, so tests can supply a fake. */
 export interface WorkerLike {
@@ -32,18 +49,20 @@ export type WorkerFactory = (handlers: WorkerHandlers) => WorkerLike;
 
 export interface SolverClient {
   /**
-   * Solves off the main thread. Only the latest request counts: a request
-   * that is overtaken by a newer one, cancelled, or whose worker fails
-   * resolves to `null`.
+   * Solves off the main thread, and works out the progress chances as well
+   * if `progress` says so, which takes far longer. Only the latest request
+   * counts: a request that is overtaken by a newer one, cancelled, or whose
+   * worker fails resolves to `null`.
    */
-  solve(view: BoardView): Promise<SolverResult | null>;
+  solve(view: BoardView, progress: boolean): Promise<Solved | null>;
   /**
-   * The tiles a hint may point at in `view` (`hintTiles`), worked out off the
-   * main thread. It waits its turn behind a solve in flight and leaves that
-   * solve alone. Resolves to `null` when overtaken by a newer hint request or
-   * by a solve, when cancelled, or when the worker fails.
+   * The tiles a hint may point at in `view` (`hintTiles`) when being safe
+   * counts `safety` percent, worked out off the main thread. It waits its
+   * turn behind a solve in flight and leaves that solve alone. Resolves to
+   * `null` when overtaken by a newer hint request or by a solve, when
+   * cancelled, or when the worker fails.
    */
-  hint(view: BoardView): Promise<TileIndex[] | null>;
+  hint(view: BoardView, safety: number): Promise<TileIndex[] | null>;
   /** Abandons the requests in flight, if any. */
   cancel(): void;
   /** Cancels and refuses further requests. */
@@ -68,7 +87,7 @@ export function createSolverClient(
   let worker: WorkerLike | null = null;
   let pendingSolve: {
     id: number;
-    resolve: (result: SolverResult | null) => void;
+    resolve: (solved: Solved | null) => void;
   } | null = null;
   let pendingHint: {
     id: number;
@@ -102,7 +121,7 @@ export function createSolverClient(
           if (pendingSolve === null || response.id !== pendingSolve.id) return;
           const { resolve } = pendingSolve;
           pendingSolve = null;
-          resolve(response.result);
+          resolve({ result: response.result, progress: response.progress });
         } else {
           if (pendingHint === null || response.id !== pendingHint.id) return;
           const { resolve } = pendingHint;
@@ -118,7 +137,7 @@ export function createSolverClient(
     });
 
   return {
-    solve(view) {
+    solve(view, progress) {
       if (disposed) return Promise.resolve(null);
       cancel();
       worker ??= startWorker();
@@ -128,10 +147,10 @@ export function createSolverClient(
         pendingSolve = { id, resolve };
         // A worker, not a window: there is no target origin to give.
         // oxlint-disable-next-line unicorn/require-post-message-target-origin
-        target.postMessage({ id, kind: 'solve', view });
+        target.postMessage({ id, kind: 'solve', view, progress });
       });
     },
-    hint(view) {
+    hint(view, safety) {
       if (disposed) return Promise.resolve(null);
       // The worker still works through an overtaken hint, since killing it
       // would lose a solve in flight; its answer is then ignored.
@@ -143,7 +162,7 @@ export function createSolverClient(
       return new Promise((resolve) => {
         pendingHint = { id, resolve };
         // oxlint-disable-next-line unicorn/require-post-message-target-origin
-        target.postMessage({ id, kind: 'hint', view });
+        target.postMessage({ id, kind: 'hint', view, safety });
       });
     },
     cancel,

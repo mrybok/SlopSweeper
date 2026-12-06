@@ -27,6 +27,7 @@ import {
 } from './bestTimes';
 import type { StorageLike } from './bestTimes';
 import { MODES } from './modes';
+import { DEFAULT_SAFETY, loadSafety, saveSafety, toSafety } from './safety';
 import { createSolverClient } from './solverClient';
 import type { SolverClient } from './solverClient';
 import { formatTime, TIME_LIMIT_MS } from './time';
@@ -72,9 +73,11 @@ export interface SessionOptions {
   config?: BoardConfig;
   /** Solver help to start with. Defaults to the level remembered in storage. */
   assist?: AssistLevel;
+  /** Weight of safety to start with. Defaults to the one remembered in storage. */
+  safety?: number;
   solverClient?: SolverClient;
   clock?: Clock;
-  /** Where best times and the assist level are kept; `null` keeps nothing. */
+  /** Where best times and the player's settings are kept; `null` keeps nothing. */
   storage?: StorageLike | null;
   /** Builds each new game. Defaults to a randomly seeded `createGame`. */
   createGame?: (config: BoardConfig) => GameState;
@@ -96,6 +99,13 @@ export class GameSession {
    * before the last move.
    */
   solver: SolverResult | null = $state.raw(null);
+  /**
+   * For the position `solver` describes: per tile, the chance that it is safe
+   * and that opening it proves another tile safe. `null` when it was not
+   * asked for (help off, or safety at 100), when a tile is proven safe, and
+   * when it could not be worked out. Arrives with `solver`, in one answer.
+   */
+  progress: Float64Array | null = $state.raw(null);
   /** True while a solve is in flight. */
   solving = $state(false);
   elapsedMs = $state(0);
@@ -110,6 +120,11 @@ export class GameSession {
   assist: AssistLevel = $state(DEFAULT_ASSIST);
   /** The highest level that has been on during the current game. */
   assistUsed: AssistLevel = $state(DEFAULT_ASSIST);
+  /**
+   * How much being safe counts against progress, in percent (`safety.ts`):
+   * in the figures on the tiles and in hints. Set with `setSafety`.
+   */
+  safety: number = $state(DEFAULT_SAFETY);
 
   // `$derived.by` throughout: these read `game`, which the constructor sets.
   readonly view = $derived.by(() => toView(this.game));
@@ -128,6 +143,10 @@ export class GameSession {
   readonly #random: () => number;
   /** Bumped whenever earlier solver answers stop being wanted. */
   #generation = 0;
+  /** Whether the latest solve of this position asked for `progress` too. */
+  #progressAsked = false;
+  /** Whether the position has had an answer from the solver yet. */
+  #answered = false;
   /**
    * Bumped whenever the tiles a hint may point at change: a move, a flag, a
    * new game. An answer asked for under an earlier number is dropped.
@@ -150,6 +169,10 @@ export class GameSession {
     this.#random = options.random ?? Math.random;
     this.assist = options.assist ?? loadAssist(this.#storage);
     this.assistUsed = this.assist;
+    this.safety =
+      options.safety === undefined
+        ? loadSafety(this.#storage)
+        : toSafety(options.safety);
     this.game = $state.raw(this.#createGame(options.config ?? MODES.easy));
   }
 
@@ -159,6 +182,8 @@ export class GameSession {
     this.#abandonSolve();
     this.game = this.#createGame(config);
     this.solver = null;
+    this.progress = null;
+    this.#progressAsked = false;
     this.elapsedMs = 0;
     this.#dropHint();
     this.outcome = null;
@@ -185,6 +210,22 @@ export class GameSession {
       }
     }
     if (level === 'off') this.#dropHint();
+    this.#askForProgress();
+  }
+
+  /**
+   * Changes how much being safe counts against progress, in percent, and
+   * remembers the choice. The figures on the tiles follow at once, and so
+   * does the next hint.
+   */
+  setSafety(percent: number): void {
+    const safety = toSafety(percent);
+    if (safety === this.safety) return;
+    this.safety = safety;
+    saveSafety(safety, this.#storage);
+    // A hint that is showing was chosen by the old weight.
+    this.#dropHint();
+    this.#askForProgress();
   }
 
   reveal(index: TileIndex): void {
@@ -207,8 +248,8 @@ export class GameSession {
 
   /**
    * Suggests a tile to open: one the solver has proven safe if there is one,
-   * otherwise the tile that is best by its chance of being safe and, for a
-   * ninth as much, its chance of proving another tile safe; a random one of
+   * otherwise the tile that is best by its chance of being safe and its
+   * chance of proving another tile safe, weighed by `safety`; a random one of
    * equals. Near the end of a game it is the tile that wins most often with
    * the best play after it. Either may be a tile that is not a least likely
    * mine (`hintTiles` has the rule in full). Before the first move it is a
@@ -233,7 +274,7 @@ export class GameSession {
     if (this.#hintAsked) return;
     this.#hintAsked = true;
     const position = this.#hintPosition;
-    void this.#client.hint(this.view).then((tiles) => {
+    void this.#client.hint(this.view, this.safety).then((tiles) => {
       if (position !== this.#hintPosition) return;
       this.#hintAsked = false;
       // `null`: the worker failed. The next request asks again.
@@ -274,18 +315,46 @@ export class GameSession {
     else this.#finish();
   }
 
-  #requestSolve(): void {
+  /**
+   * `again`: the position has been solved before and only its progress
+   * chances are new. Nothing is flagged then: the mines were flagged the
+   * first time, and a flag the player has taken off since stays off.
+   */
+  #requestSolve(again = false): void {
     const generation = ++this.#generation;
     this.solving = true;
-    void this.#client.solve(this.view).then((result) => {
+    if (!again) this.#answered = false;
+    this.#progressAsked = this.#wantsProgress();
+    void this.#client.solve(this.view, this.#progressAsked).then((solved) => {
       // `null` means overtaken or cancelled; so does an old generation.
-      if (result === null || generation !== this.#generation) return;
+      if (solved === null || generation !== this.#generation) return;
       this.solving = false;
-      this.solver = result;
-      if (assistAtLeast(this.assist, 'auto-flag')) {
-        this.#flagProvenMines(result);
+      this.#answered = true;
+      this.solver = solved.result;
+      this.progress = solved.progress;
+      if (!again && assistAtLeast(this.assist, 'auto-flag')) {
+        this.#flagProvenMines(solved.result);
       }
     });
+  }
+
+  /**
+   * Whether the tiles show anything that needs the progress chances. They
+   * cost many solves, so they are not worked out for nothing.
+   */
+  #wantsProgress(): boolean {
+    return this.assist !== 'off' && this.safety < 100;
+  }
+
+  /**
+   * Solves the position again when its progress chances have become wanted
+   * since it was solved: help was switched on, or safety moved off 100.
+   */
+  #askForProgress(): void {
+    if (this.game.status !== 'playing') return;
+    if (this.#progressAsked || !this.#wantsProgress()) return;
+    // An answer still on its way is overtaken, and its flags come with this.
+    this.#requestSolve(this.#answered);
   }
 
   #abandonSolve(): void {

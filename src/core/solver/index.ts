@@ -55,6 +55,11 @@ export interface SolveOptions {
    * the result is `partial`. Defaults to `DEFAULT_NODE_BUDGET`.
    */
   readonly nodeBudget?: number;
+  /**
+   * A budget to draw on in place of `nodeBudget`, for several solves that
+   * are to share one: what a solve spends is gone for the next.
+   */
+  readonly budget?: { remaining: number };
 }
 
 /**
@@ -165,7 +170,9 @@ export function solveCounted(
   for (const tile of front.mines) probabilities[tile] = 1;
 
   const components = splitComponents(front.constraints);
-  const budget = { remaining: options.nodeBudget ?? DEFAULT_NODE_BUDGET };
+  const budget = options.budget ?? {
+    remaining: options.nodeBudget ?? DEFAULT_NODE_BUDGET,
+  };
   // Smallest first: if the budget runs out, it runs out on the largest
   // components, and the ones before them are already counted.
   const smallestFirst = components.map((_, c) => c);

@@ -1,6 +1,6 @@
 # 💣 WebSweeper
 
-Minesweeper in the browser with a solver looking over your shoulder: after every move, each closed tile shows the exact probability that it hides a mine.
+Minesweeper in the browser with a solver looking over your shoulder: after every move it works out the exact probability that each closed tile hides a mine, and shows how risky each one is to open.
 
 ![A game in progress: closed tiles are shaded and labelled with their mine probability](docs/screenshot.jpg)
 
@@ -18,9 +18,11 @@ It is a static page (HTML, CSS and JavaScript only), so it can be hosted anywher
 - ❓ The **?** button in the top bar shows these controls in the game.
 - 🍀 The first tile you open is never a mine. Its neighbours can be.
 - Double clicking a number only does something when the flags around it match the number.
-- Closed tiles are shaded from black (safe) to red (mine). Tiles next to a number also show the percentage. The figure in the navbar is the chance for any tile that touches no number.
+- Closed tiles are shaded by their risk, from black to red, and show it as a percentage: the lower, the better the tile. The risk weighs a tile's chance of being a mine against its chance of proving another tile safe, which would make the move after it a certain one.
+- ⚖️ A slider in the mode panel sets the weights, from safety alone to progress alone. It starts at 90% safety, which wins the most games (see [Benchmarks](#-benchmarks)). At 100% the risk is the plain chance of a mine, shown on the tiles next to a number. While some tile is provably safe there is nothing to weigh, and the figures are the plain chances at any setting. The choice is remembered.
+- The figure in the navbar is always the chance of a mine for any tile that touches no number.
 - 🚩 Tiles the solver proves to be mines are flagged for you.
-- 💡 A hint points at a tile that is provably safe if one exists. Otherwise it weighs how likely each tile is to be safe against how likely it is to prove another tile safe, with safety counting nine times as much. Near the end of a game it tries every way the game could go and points at the tile that wins most often. Either way, the hint is sometimes not the tile with the lowest percentage. Both win more games (see [Benchmarks](#-benchmarks)). The first hint is always a corner.
+- 💡 A hint points at a tile that is provably safe if one exists, otherwise at the tile with the lowest risk by the weights of the slider. Near the end of a game it tries every way the game could go and points at the tile that wins most often, which is sometimes not the one with the lowest figure. Both win more games than the least likely mine alone (see [Benchmarks](#-benchmarks)). The first hint is always a corner.
 - How much the solver shows is up to you: the mode panel has a "Solver help" switch with four levels, each adding to the one before. **Off** is plain Minesweeper, with no hints. **Shading** colours the tiles. **Percentages** adds the figures. **Auto-flag**, the default, also places the flags. The choice is remembered.
 - Easy is 9×9 with 10 mines, Normal 16×16 with 40, Difficult 16×30 with 99 (turned to 30×16 on a tall screen). Custom goes from 2×2 to 30×30.
 - 🏆 Best times are kept in your browser's local storage, separately for each board and each level of solver help. A game counts under the most help that was switched on at any point during it. A game is lost at 59:59.
@@ -111,7 +113,7 @@ Until the search takes over, every player above guesses a least likely mine and 
 - The weight was chosen on the first 30,000 boards. On the 100,000 boards played after it was fixed, the gain is the same: 0.3 points (0.2 to 0.5).
 - More weight on progress does worse. At four parts safety to one the gain is no longer clear, and at seven parts to three the player loses 0.4 points (0.0 to 0.8) over 30,000 boards.
 - Smaller boards leave less to gain: 0.05 points (−0.03 to +0.12) on intermediate boards and 0.07 points (0.03 to 0.11) on beginner ones, over 100,000 boards each.
-- This is how the hint plays, and the player behind the win rates quoted under [How the solver works](#-how-the-solver-works).
+- This is how the hint plays with the slider where it starts, and the player behind the win rates quoted under [How the solver works](#-how-the-solver-works).
 
 To repeat the runs:
 

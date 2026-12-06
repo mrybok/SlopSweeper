@@ -25,17 +25,21 @@ export function share(part: bigint, whole: bigint): number {
 
 /**
  * What a tile is worth, as a number of layouts: `safetyWeight` for each
- * layout in which it is safe, and one more for each of those in which opening
- * it proves another tile safe. `null` when a count could not be completed.
+ * layout in which it is safe, and `progressWeight` more for each of those in
+ * which opening it proves another tile safe. Only the ratio of the two
+ * weights matters. `null` when a count could not be completed.
  */
 export function tradeWorth(
   view: BoardView,
   solver: SolverResult,
   tile: TileIndex,
   safetyWeight: bigint = SAFETY_WEIGHT,
+  progressWeight: bigint = 1n,
 ): bigint | null {
   const after = provenAfter(view, solver, tile);
-  return after === null ? null : safetyWeight * after.safe + after.progress;
+  return after === null
+    ? null
+    : safetyWeight * after.safe + progressWeight * after.progress;
 }
 
 /**
@@ -45,6 +49,11 @@ export function tradeWorth(
  * layouts left are won slightly more often this way than by the safest tile
  * with progress only deciding among equals.
  *
+ * With no weight on safety at all, the safer of two tiles worth the same is
+ * still the one taken: safety then counts for less than any progress, not
+ * for nothing. Otherwise a tile that tells nothing would be as good as any
+ * other, a likely mine included.
+ *
  * `solver` is the answer for `view`. `null` when it is not complete, when it
  * proves a tile safe (there is nothing to trade then), or when a count could
  * not be completed.
@@ -53,6 +62,7 @@ export function tradeTiles(
   view: BoardView,
   solver: SolverResult,
   safetyWeight: bigint = SAFETY_WEIGHT,
+  progressWeight: bigint = 1n,
 ): TileIndex[] | null {
   if (solver.status !== 'ok' || solver.safe.length > 0) return null;
   const layouts = solveCounted(view).layouts;
@@ -68,29 +78,40 @@ export function tradeTiles(
   // whenever it is safe, so the search stops at the first tile that cannot
   // be worth as much as the best so far.
   candidates.sort((a, b) => b.safe - a.safe || a.tile - b.tile);
-  const most = (safetyWeight + 1n) * layouts;
+  const most = (safetyWeight + progressWeight) * layouts;
+  const safetyBreaksTies = safetyWeight === 0n;
 
-  const away = new Map<number, bigint | null>();
+  type After = NonNullable<ReturnType<typeof provenAfter>>;
+  const away = new Map<number, After | null>();
   let best: TileIndex[] = [];
   let bestWorth = -1n;
+  let bestSafe = -1n;
   for (const { tile, safe } of candidates) {
     // `safe` is a rounded figure; the margin keeps a tile that is exactly as
     // good as the best from being cut off by the rounding.
     if (bestWorth > 0n && safe < share(bestWorth, most) - 1e-9) break;
     const around = neighbours(view, tile).length;
     const alike = awayFromNumbers(view, solver, tile);
-    let worth: bigint | null;
+    let after: After | null;
     if (alike && away.has(around)) {
-      worth = away.get(around)!;
+      after = away.get(around)!;
     } else {
-      worth = tradeWorth(view, solver, tile, safetyWeight);
-      if (alike) away.set(around, worth);
+      after = provenAfter(view, solver, tile);
+      if (alike) away.set(around, after);
     }
-    if (worth === null) return null;
-    if (worth > bestWorth) {
+    if (after === null) return null;
+    const worth = safetyWeight * after.safe + progressWeight * after.progress;
+    const better =
+      worth > bestWorth ||
+      (worth === bestWorth && safetyBreaksTies && after.safe > bestSafe);
+    if (better) {
       best = [tile];
       bestWorth = worth;
-    } else if (worth === bestWorth) {
+      bestSafe = after.safe;
+    } else if (
+      worth === bestWorth &&
+      (!safetyBreaksTies || after.safe === bestSafe)
+    ) {
       best.push(tile);
     }
   }

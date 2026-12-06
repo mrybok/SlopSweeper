@@ -81,22 +81,32 @@
         </li>
         <li>
           A hint turns one tile blue: a tile that is certainly safe if there is
-          one. Otherwise it weighs how likely each tile is to be safe against
-          how likely it is to prove another tile safe, so that the next move is
-          not a guess; being safe counts nine times as much. Near the end of a
-          game it tries every way the game could go and points at the tile that
-          wins most often. Either way, the hint is sometimes not the tile with
-          the lowest percentage. The first hint is always a corner.
+          one, otherwise the tile with the lowest risk (see below). Near the end
+          of a game it tries every way the game could go and points at the tile
+          that wins most often, which is sometimes not the one with the lowest
+          figure. The first hint is always a corner.
         </li>
       </ul>
 
       <h6>The solver</h6>
       <p>
         After every move the solver works out, from the numbers you can see, the
-        exact chance that each closed tile is a mine. Tiles are shaded from
-        black (safe) to red (mine), and tiles next to a number show the chance
-        as a percentage. The percentage in the top bar is the chance for any
-        tile that touches no number.
+        exact chance that each closed tile is a mine. When you have to guess, it
+        also works out how likely each tile is to prove another tile safe, so
+        that the move after it is not a guess.
+      </p>
+      <p>
+        A tile's risk weighs the two: the lower, the better the tile. Tiles are
+        shaded by it from black to red and show it as a percentage. The slider
+        under <em>Solver help</em> sets the weights, for the figures and for hints.
+        It starts at 90% safety, which wins the most games. At 100% the risk is the
+        plain chance of a mine, shown on the tiles next to a number. While some tile
+        is certainly safe there is nothing to weigh, and the figures are the plain
+        chances too.
+      </p>
+      <p>
+        The percentage in the top bar is always the chance of a mine on a tile
+        that touches no number.
       </p>
       <p class="mb-1">
         <Icon svg={slidersIcon} /> opens the game modes, where

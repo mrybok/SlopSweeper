@@ -1,6 +1,6 @@
 import { neighbours } from '../board';
 import { solveCounted } from '../solver';
-import type { SolverResult } from '../solver';
+import type { SolveOptions, SolverResult } from '../solver';
 import { CLOSED, FLAGGED } from '../types';
 import type { BoardView, TileIndex } from '../types';
 import { borderTiles, safestTiles } from './safest';
@@ -79,19 +79,23 @@ export const zeroLayouts: Score = (view, solver, tile) => {
  * turn: `safe` is the layouts in which the tile is safe, `progress` those of
  * them in which at least one other tile is then proven safe, and `proven` is
  * the tiles proven safe, added up over the layouts. `null` when a count
- * could not be completed.
+ * could not be completed. `options` are those of each solve.
  */
 export function provenAfter(
   view: BoardView,
   solver: SolverResult,
   tile: TileIndex,
+  options: SolveOptions = {},
 ): { safe: bigint; progress: bigint; proven: bigint } | null {
   const { lowest, undecided } = shownRange(view, solver, tile);
   let safe = 0n;
   let progress = 0n;
   let proven = 0n;
   for (let shown = lowest; shown <= lowest + undecided; shown++) {
-    const { result, layouts } = solveCounted(withOpened(view, tile, shown));
+    const { result, layouts } = solveCounted(
+      withOpened(view, tile, shown),
+      options,
+    );
     if (layouts === null) return null;
     safe += layouts;
     if (result.safe.length === 0) continue;

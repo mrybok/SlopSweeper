@@ -1,6 +1,7 @@
 <script lang="ts">
   import { assistAtLeast } from '../app/assist';
   import type { GameSession } from '../app/session.svelte';
+  import { riskFigure } from '../core/policy/risk';
   import Tile from './Tile.svelte';
 
   let { session }: { session: GameSession } = $props();
@@ -24,6 +25,19 @@
       : null,
   );
   const showPercent = $derived(assistAtLeast(session.assist, 'percentages'));
+  // The progress chances of the same position, when there are any to weigh
+  // against the mine chances. With safety at 100 they count for nothing.
+  const progress = $derived(
+    solver !== null && session.safety < 100 ? session.progress : null,
+  );
+
+  /** What the tile is shaded by and shows: the lower, the better to open. */
+  function risk(index: number): number {
+    const mine = solver?.probabilities[index] ?? Number.NaN;
+    return progress === null
+      ? mine
+      : riskFigure(mine, progress[index]!, session.safety);
+  }
 
   let pressTimer: ReturnType<typeof setTimeout> | undefined;
   /** Set when a long press has flagged, so the tap that ends it opens nothing. */
@@ -123,7 +137,8 @@
         row={Math.floor(index / view.cols)}
         col={index % view.cols}
         cell={view.cells[index]!}
-        probability={solver?.probabilities[index] ?? Number.NaN}
+        risk={risk(index)}
+        weighed={progress !== null}
         onFrontier={solver?.frontier[index] === 1}
         {showPercent}
         hint={session.hint === index}

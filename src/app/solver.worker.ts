@@ -1,13 +1,6 @@
-import { hintTiles } from '../core/policy/hint';
-import { solve } from '../core/solver';
-import type { WorkerRequest, WorkerResponse } from './solverClient';
+import type { WorkerRequest } from './solverClient';
+import { answer } from './solverWork';
 
 addEventListener('message', (event: MessageEvent<WorkerRequest>) => {
-  const { id, kind, view } = event.data;
-  const result = solve(view);
-  const response: WorkerResponse =
-    kind === 'hint'
-      ? { id, kind, tiles: hintTiles(view, result) }
-      : { id, kind, result };
-  postMessage(response);
+  postMessage(answer(event.data));
 });

@@ -30,6 +30,7 @@ export const EASY: BoardConfig = { rows: 9, cols: 9, mines: 10 };
 export const FIRST: TileIndex = 40;
 
 export const ASSIST_STORAGE_KEY = 'websweeper:assist:v1';
+export const SAFETY_STORAGE_KEY = 'websweeper:safety:v1';
 export const BEST_TIMES_STORAGE_KEY = 'websweeper:bestTimes:v1';
 
 export type Assist = 'off' | 'shading' | 'percentages' | 'auto-flag';
@@ -61,6 +62,15 @@ export const SEED = findSeed((game, solver) => {
   return solver.status === 'ok' && solver.mines.length >= 2 && uncertain >= 5;
 });
 
+/**
+ * A seed whose opening proves no tile safe, so that the next move is a guess
+ * and progress has something to say.
+ */
+export const GUESS_SEED = findSeed((game, solver) => {
+  const uncertain = solver.probabilities.filter((p) => p > 0 && p < 1).length;
+  return solver.status === 'ok' && solver.safe.length === 0 && uncertain >= 5;
+});
+
 export function minesOf(game: GameState): TileIndex[] {
   return [...game.mineMask.keys()].filter((at) => game.mineMask[at] === 1);
 }
@@ -88,11 +98,15 @@ export function chordable(game: GameState): TileIndex {
 
 /**
  * Opens the app with every new game using `seed`, and with the given level
- * of solver help remembered from an earlier visit.
+ * of solver help and weight of safety remembered from an earlier visit.
  */
 export async function start(
   page: Page,
-  { seed = SEED, assist }: { seed?: number; assist?: Assist } = {},
+  {
+    seed = SEED,
+    assist,
+    safety,
+  }: { seed?: number; assist?: Assist; safety?: number } = {},
 ): Promise<void> {
   await page.addInitScript(
     (init) => {
@@ -110,8 +124,20 @@ export async function start(
       ) {
         localStorage.setItem(init.key, init.assist);
       }
+      if (
+        init.safety !== undefined &&
+        localStorage.getItem(init.safetyKey) === null
+      ) {
+        localStorage.setItem(init.safetyKey, String(init.safety));
+      }
     },
-    { seed, assist, key: ASSIST_STORAGE_KEY },
+    {
+      seed,
+      assist,
+      key: ASSIST_STORAGE_KEY,
+      safety,
+      safetyKey: SAFETY_STORAGE_KEY,
+    },
   );
   await page.goto('./');
   await expect(tiles(page)).toHaveCount(EASY.rows * EASY.cols);
@@ -141,9 +167,12 @@ export async function expectBoard(page: Page, game: GameState): Promise<void> {
       const labels = await tiles(page).evaluateAll((elements) =>
         elements.map((element) => element.getAttribute('aria-label') ?? ''),
       );
-      // "Row 1, column 2, closed, 37% mine" → "closed"
+      // "Row 1, column 2, closed, 37% mine" → "closed", and so for
+      // "closed, risk 37%".
       return labels.map((label) =>
-        label.replace(/^Row \d+, column \d+, /, '').replace(/, \d+% mine$/, ''),
+        label
+          .replace(/^Row \d+, column \d+, /, '')
+          .replace(/, (\d+% mine|risk \d+%)$/, ''),
       );
     })
     .toEqual(expected);
@@ -181,6 +210,20 @@ export async function chooseAssist(page: Page, label: string): Promise<void> {
   const button = modePanel(page).getByRole('button', { name: label });
   await button.click();
   await expect(button).toHaveAttribute('aria-pressed', 'true');
+  await leavePanel(page);
+}
+
+/** The slider that weighs safety against progress, in the mode panel. */
+export function safetySlider(page: Page): Locator {
+  return modePanel(page).locator('#safetyRange');
+}
+
+/** Sets how much safety counts, in percent, with the slider. */
+export async function setSafety(page: Page, safety: number): Promise<void> {
+  await hoverPanelOpen(page);
+  // The slider's own value is the share of progress.
+  await safetySlider(page).fill(String(100 - safety));
+  await expect(modePanel(page).getByText(`Safety ${safety}%`)).toBeVisible();
   await leavePanel(page);
 }
 

@@ -1,18 +1,26 @@
 import type { Page } from '@playwright/test';
 import { toView } from '../src/core/game';
+import { hintTiles } from '../src/core/policy/hint';
+import { progressChances } from '../src/core/policy/progress';
+import { riskFigure } from '../src/core/policy/risk';
 import { solve } from '../src/core/solver';
 import { CLOSED } from '../src/core/types';
 import {
   chooseAssist,
   expect,
   expectBoard,
+  findSeed,
   FIRST,
   flagged,
+  GUESS_SEED,
   hoverPanelOpen,
+  leavePanel,
   modePanel,
   opened,
   resultModal,
+  safetySlider,
   SEED,
+  setSafety,
   start,
   storedBestTimes,
   test,
@@ -53,7 +61,7 @@ test.describe('solver help', () => {
   test('percentages: the page shows the figures the solver computes', async ({
     page,
   }) => {
-    await start(page, { assist: 'percentages' });
+    await start(page, { assist: 'percentages', safety: 100 });
     await tile(page, FIRST).click();
     await expectBoard(page, game);
 
@@ -98,7 +106,7 @@ test.describe('solver help', () => {
   });
 
   test('shading: colours without figures', async ({ page }) => {
-    await start(page, { assist: 'shading' });
+    await start(page, { assist: 'shading', safety: 100 });
     await tile(page, FIRST).click();
     await expect.poll(() => shades(page)).toEqual(expectedShades);
 
@@ -111,7 +119,7 @@ test.describe('solver help', () => {
   test('the level can be changed during a game and is remembered', async ({
     page,
   }) => {
-    await start(page, { assist: 'off' });
+    await start(page, { assist: 'off', safety: 100 });
     await tile(page, FIRST).click();
     await expectBoard(page, game);
 
@@ -133,6 +141,160 @@ test.describe('solver help', () => {
     await expect(
       modePanel(page).getByRole('button', { name: 'Shading' }),
     ).toHaveAttribute('aria-pressed', 'true');
+  });
+});
+
+test.describe('safety against progress', () => {
+  // A position in which the next move is a guess.
+  const guessGame = opened(GUESS_SEED);
+  const guessView = toView(guessGame);
+  const guessSolver = solve(guessView);
+  const chances = progressChances(guessView, guessSolver)!;
+  const guessClosed = [...guessView.cells.keys()].filter(
+    (i) => guessView.cells[i] === CLOSED,
+  );
+  const risk = (i: number, safety: number): number =>
+    riskFigure(guessSolver.probabilities[i]!, chances[i]!, safety);
+  const riskShades = (safety: number) =>
+    Object.fromEntries(
+      guessClosed.map((i) => [
+        i,
+        `rgb(${Math.round(risk(i, safety) * 255)}, 0, 0)`,
+      ]),
+    );
+
+  /** Every closed tile shows the weighed figure, on the frontier or not. */
+  async function expectWeighed(page: Page, safety: number): Promise<void> {
+    await expect.poll(() => shades(page)).toEqual(riskShades(safety));
+    for (const i of guessClosed) {
+      const percent = Math.round(risk(i, safety) * 100);
+      await expect(tile(page, i)).toHaveAttribute(
+        'aria-label',
+        new RegExp(`, closed, risk ${percent}%$`),
+      );
+      await expect(tile(page, i)).toHaveText(String(percent));
+    }
+  }
+
+  test('the tiles weigh the mine chance 90 to 10 against progress', async ({
+    page,
+  }) => {
+    await start(page, { seed: GUESS_SEED, assist: 'percentages' });
+    await tile(page, FIRST).click();
+    await expectBoard(page, guessGame);
+
+    await expectWeighed(page, 90);
+    // Some figure differs from the plain chance, or there is nothing to see.
+    expect(
+      guessClosed.some(
+        (i) =>
+          Math.round(risk(i, 90) * 100) !==
+          Math.round(guessSolver.probabilities[i]! * 100),
+      ),
+    ).toBe(true);
+    // The top bar still has the plain chance of a mine.
+    await expect(residual(page)).toHaveText(
+      `${(guessSolver.residual! * 100).toFixed(1)}%`,
+    );
+  });
+
+  test('when a tile is proven safe, the figures are the plain chances', async ({
+    page,
+  }) => {
+    // Nothing is weighed then: the safe tile is the one to open.
+    expect(solver.safe.length).toBeGreaterThan(0);
+    await start(page, { assist: 'percentages' });
+    await tile(page, FIRST).click();
+    await expectBoard(page, game);
+    await expect.poll(() => shades(page)).toEqual(expectedShades);
+    await expect(page.locator('[aria-label*="risk"]')).toHaveCount(0);
+  });
+
+  test('the slider sets the weights, and they are remembered', async ({
+    page,
+  }) => {
+    await start(page, { seed: GUESS_SEED, assist: 'percentages' });
+    await hoverPanelOpen(page);
+    await expect(safetySlider(page)).toHaveValue('10');
+    await expect(modePanel(page).getByText('Safety 90%')).toBeVisible();
+    await expect(modePanel(page).getByText('Progress 10%')).toBeVisible();
+    await leavePanel(page);
+    await tile(page, FIRST).click();
+    await expectWeighed(page, 90);
+
+    // Safety alone: the chance of a mine, as a figure next to the numbers.
+    await setSafety(page, 100);
+    for (const i of guessClosed) {
+      const percent = Math.round(guessSolver.probabilities[i]! * 100);
+      await expect(tile(page, i)).toHaveAttribute(
+        'aria-label',
+        new RegExp(`, closed, ${percent}% mine$`),
+      );
+      await expect(tile(page, i)).toHaveText(
+        guessSolver.frontier[i] === 1 ? String(percent) : '',
+      );
+    }
+
+    // Progress alone, worked out for the position already on the board.
+    await setSafety(page, 0);
+    await expectWeighed(page, 0);
+    await setSafety(page, 35);
+    await expectWeighed(page, 35);
+
+    await page.reload();
+    await hoverPanelOpen(page);
+    await expect(safetySlider(page)).toHaveValue('65');
+    await expect(modePanel(page).getByText('Safety 35%')).toBeVisible();
+    await leavePanel(page);
+    await tile(page, FIRST).click();
+    await expectWeighed(page, 35);
+  });
+
+  test('shading follows the weights without figures', async ({ page }) => {
+    await start(page, { seed: GUESS_SEED, assist: 'shading', safety: 50 });
+    await tile(page, FIRST).click();
+    await expect.poll(() => shades(page)).toEqual(riskShades(50));
+    await expect(page.locator('.chance')).toHaveCount(0);
+    await expect(page.locator('[aria-label*="risk"]')).toHaveCount(0);
+  });
+
+  test('a hint goes by the weights', async ({ page }) => {
+    // A position in which safety alone and progress alone name other tiles.
+    const seed = findSeed((state, solved) => {
+      if (solved.status !== 'ok' || solved.safe.length > 0) return false;
+      const seen = toView(state);
+      const safest = hintTiles(seen, solved, 100);
+      return hintTiles(seen, solved, 0).every((i) => !safest.includes(i));
+    });
+    const position = toView(opened(seed));
+    const hinted = page.locator('[data-index][style*="rgb(0, 0, 255)"]');
+    const hintedIndex = async () =>
+      Number(await hinted.getAttribute('data-index'));
+
+    await start(page, { seed, assist: 'percentages', safety: 100 });
+    await tile(page, FIRST).click();
+    await page.getByRole('button', { name: 'Hint' }).click();
+    await expect(hinted).toHaveCount(1);
+    expect(hintTiles(position, solve(position), 100)).toContain(
+      await hintedIndex(),
+    );
+
+    // The hint showing was chosen by the old weights.
+    await setSafety(page, 0);
+    await expect(hinted).toHaveCount(0);
+    await page.getByRole('button', { name: 'Hint' }).click();
+    await expect(hinted).toHaveCount(1);
+    expect(hintTiles(position, solve(position), 0)).toContain(
+      await hintedIndex(),
+    );
+  });
+
+  test('there is nothing to set while solver help is off', async ({ page }) => {
+    await start(page, { assist: 'off' });
+    await hoverPanelOpen(page);
+    await expect(safetySlider(page)).toBeDisabled();
+    await modePanel(page).getByRole('button', { name: 'Shading' }).click();
+    await expect(safetySlider(page)).toBeEnabled();
   });
 });
 

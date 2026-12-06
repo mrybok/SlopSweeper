@@ -7,7 +7,8 @@ import { bestTimeKey } from './modes';
  * the ones before it.
  *
  * - `off`: plain Minesweeper. Nothing from the solver, hints included.
- * - `shading`: closed tiles are shaded by their mine probability.
+ * - `shading`: closed tiles are shaded by their risk: the chance of a mine,
+ *   weighed against progress as the player has set it (`safety.ts`).
  * - `percentages`: the figures as well, on the tiles and in the navbar.
  * - `auto-flag`: tiles proven to be mines are flagged for the player.
  */
@@ -33,8 +34,8 @@ export const ASSIST_LABELS: Readonly<Record<AssistLevel, string>> = {
 /** One line on what each level gives, for tooltips and the help text. */
 export const ASSIST_DESCRIPTIONS: Readonly<Record<AssistLevel, string>> = {
   off: 'Plain Minesweeper: nothing from the solver, and no hints.',
-  shading: 'Closed tiles are shaded from black (safe) to red (mine).',
-  percentages: 'Shading, plus the chance of a mine as a figure.',
+  shading: 'Closed tiles are shaded by their risk, from black to red.',
+  percentages: 'Shading, plus the risk as a figure.',
   'auto-flag': 'Percentages, plus a flag on every tile proven to be a mine.',
 };
 

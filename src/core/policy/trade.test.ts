@@ -152,6 +152,79 @@ describe('tradeTiles', () => {
   });
 });
 
+describe('tradeTiles with a weight on each', () => {
+  it('goes by the ratio of the two alone', () => {
+    let checked = 0;
+    for (const view of guessPositions()) {
+      const solver = solve(view);
+      expect(tradeTiles(view, solver, 90n, 10n)).toEqual(
+        tradeTiles(view, solver),
+      );
+      expect(tradeTiles(view, solver, 6n, 3n)).toEqual(
+        tradeTiles(view, solver, 2n),
+      );
+      checked++;
+    }
+    expect(checked).toBeGreaterThan(150);
+  });
+
+  it('counts progress as often as it is told', () => {
+    const solver = solve(corners);
+    // Tile 6: safe in 6, progress in 3. Tile 2: safe in 5, progress in 5.
+    expect(tradeWorth(corners, solver, 6, 1n, 3n)).toBe(6n + 3n * 3n);
+    expect(tradeWorth(corners, solver, 2, 1n, 3n)).toBe(5n + 3n * 5n);
+    expect(tradeTiles(corners, solver, 1n, 3n)).toEqual([2]);
+  });
+
+  it('with no weight on progress, takes the tiles safe in the most layouts', () => {
+    let checked = 0;
+    for (const view of guessPositions()) {
+      const where = formatView(view).join('/');
+      const tiles = closedTiles(view);
+      const safe = tiles.map((tile) => provenByOracle(view, tile).safe);
+      const most = safe.reduce((a, b) => (a > b ? a : b));
+      expect(tradeTiles(view, solve(view), 1n, 0n), where).toEqual(
+        tiles.filter((_, i) => safe[i] === most),
+      );
+      checked++;
+    }
+    expect(checked).toBeGreaterThan(150);
+  });
+
+  it('with no weight on safety, takes the tile that tells the most, and of equals the safest', () => {
+    let checked = 0;
+    let nothingTold = 0;
+    let safetyDecided = 0;
+    for (const view of guessPositions()) {
+      const where = formatView(view).join('/');
+      const solver = solve(view);
+      const tiles = closedTiles(view).filter(
+        (tile) => solver.probabilities[tile] !== 1,
+      );
+      const counts = tiles.map((tile) => provenByOracle(view, tile));
+      const most = counts
+        .map(({ progress }) => progress)
+        .reduce((a, b) => (a > b ? a : b));
+      const telling = counts.filter(({ progress }) => progress === most);
+      const safest = telling
+        .map(({ safe }) => safe)
+        .reduce((a, b) => (a > b ? a : b));
+      expect(tradeTiles(view, solver, 0n, 1n), where).toEqual(
+        tiles.filter(
+          (_, i) => counts[i]!.progress === most && counts[i]!.safe === safest,
+        ),
+      );
+      if (most === 0n) nothingTold++;
+      if (telling.some(({ safe }) => safe !== safest)) safetyDecided++;
+      checked++;
+    }
+    expect(checked).toBeGreaterThan(150);
+    // Both cases the rule is there for have to occur.
+    expect(nothingTold).toBeGreaterThan(0);
+    expect(safetyDecided).toBeGreaterThan(0);
+  });
+});
+
 describe('trade-corner', () => {
   it('opens a corner first', () => {
     const untouched = parseView(['.....', '.....', '.....'], 3);

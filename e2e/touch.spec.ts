@@ -135,6 +135,36 @@ test.describe('touch', () => {
     );
   });
 
+  test('the weights slider fits the panel on the narrowest phone', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await start(page);
+    await page.getByRole('button', { name: 'Game modes' }).tap();
+    const panel = modePanel(page);
+    await expect(panel).toBeVisible();
+
+    const slider = panel.locator('#safetyRange');
+    for (const part of [
+      slider,
+      panel.getByText('Safety 90%'),
+      panel.getByText('Progress 10%'),
+    ]) {
+      const box = (await part.boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(320);
+    }
+    // Wide enough to drag.
+    expect((await slider.boundingBox())!.width).toBeGreaterThan(100);
+    expect(
+      await page.evaluate(
+        () =>
+          document.documentElement.scrollWidth <=
+          document.documentElement.clientWidth,
+      ),
+    ).toBe(true);
+  });
+
   test('the navbar stays on one line on a phone, whatever the font', async ({
     page,
   }) => {

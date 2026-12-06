@@ -3,7 +3,8 @@ import { solve, solveCounted } from '../solver';
 import { parseView } from '../solver/testing/ascii';
 import { randomPosition } from '../solver/testing/randomView';
 import { ENDGAME_MAX_LAYOUTS, endgameChoice } from './endgame';
-import { hintTiles } from './hint';
+import { HINT_SAFETY, hintTiles } from './hint';
+import { lookaheadTiles, progressLayouts } from './lookahead';
 import { borderTiles, safestTiles } from './safest';
 import { tradeTiles } from './trade';
 
@@ -60,6 +61,45 @@ describe('hintTiles', () => {
     const solver = solve(view);
     expect(safestTiles(view, solver)).toEqual([0, 1, 2, 4, 6]);
     expect(hintTiles(view, solver)).toEqual([3]);
+  });
+
+  it('weighs safety 90 to 10 unless told otherwise', () => {
+    expect(HINT_SAFETY).toBe(90);
+    for (let seed = 0; seed < 60; seed++) {
+      const view = randomPosition({ rows: 7, cols: 7, mines: 12 }, seed, 4);
+      const solver = solve(view);
+      expect(hintTiles(view, solver, 90)).toEqual(hintTiles(view, solver));
+    }
+  });
+
+  it('goes by the weight it is given, while many layouts are left', () => {
+    let checked = 0;
+    let differ = 0;
+    for (let seed = 0; seed < 150; seed++) {
+      const view = randomPosition({ rows: 7, cols: 7, mines: 12 }, seed, 4);
+      const solver = solve(view);
+      if (solver.status !== 'ok' || solver.safe.length > 0) continue;
+      if (solveCounted(view).layouts! <= BigInt(ENDGAME_MAX_LAYOUTS)) continue;
+      for (const safety of [0, 50, 95]) {
+        expect(hintTiles(view, solver, safety)).toEqual(
+          tradeTiles(view, solver, BigInt(safety), BigInt(100 - safety)),
+        );
+      }
+      // With nothing on progress it still decides among the safest tiles.
+      const safest = lookaheadTiles(view, solver, progressLayouts);
+      expect(hintTiles(view, solver, 100)).toEqual(safest);
+      if (String(hintTiles(view, solver, 0)) !== String(safest)) differ++;
+      checked++;
+    }
+    expect(checked).toBeGreaterThan(20);
+    expect(differ).toBeGreaterThan(5);
+  });
+
+  it('leaves the choice to the search once few layouts are left, whatever the weight', () => {
+    const view = parseView(['....', '.2..'], 3);
+    for (const safety of [0, 50, 90, 100]) {
+      expect(hintTiles(view, solve(view), safety)).toEqual([3]);
+    }
   });
 
   it('leaves out flagged tiles', () => {
