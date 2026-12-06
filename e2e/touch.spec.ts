@@ -11,11 +11,13 @@ import {
   minesOf,
   modePanel,
   opened,
+  SAFE_SEED,
   SEED,
   start,
   test,
   tile,
   tiles,
+  TIME_NOT_KEPT,
 } from './helpers';
 
 /**
@@ -208,5 +210,30 @@ test.describe('touch', () => {
         ' letter-spacing: 0.2em !important; }',
     });
     await oneLine();
+  });
+
+  test('the mark of a game the solver opened tiles in fits the navbar too', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await start(page, { seed: SAFE_SEED });
+    await tile(page, FIRST).tap();
+    await expect(page.locator('.chance').first()).toBeVisible();
+    await page.keyboard.press('0');
+    const mark = page.getByTitle(TIME_NOT_KEPT);
+    await expect(mark).toContainText('😛');
+
+    const centres: number[] = [];
+    for (const part of [
+      mark,
+      page.getByTitle('Bombs left'),
+      page.getByRole('button', { name: 'Game modes' }),
+    ]) {
+      const box = (await part.boundingBox())!;
+      centres.push(box.y + box.height / 2);
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(320);
+    }
+    expect(Math.max(...centres) - Math.min(...centres)).toBeLessThan(4);
   });
 });

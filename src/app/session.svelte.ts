@@ -50,6 +50,11 @@ export interface Outcome {
    */
   readonly bestMs: number | null;
   readonly isNewBest: boolean;
+  /**
+   * Whether the solver opened tiles for the player during the game
+   * (`openSafe`). The time of such a game is not kept.
+   */
+  readonly cheated: boolean;
 }
 
 /** Time source, replaceable in tests. */
@@ -146,6 +151,11 @@ export class GameSession {
    * `playPreset`, `chooseCustom` and `playCustom`.
    */
   mode: BoardMode = $state(DEFAULT_MODE);
+  /**
+   * Whether the solver has opened tiles for the player in the current game
+   * (`openSafe`). The time of such a game is not kept.
+   */
+  cheated = $state(false);
 
   // `$derived.by` throughout: these read `game`, which the constructor sets.
   readonly view = $derived.by(() => toView(this.game));
@@ -216,6 +226,7 @@ export class GameSession {
     this.#dropHint();
     this.outcome = null;
     this.assistUsed = this.assist;
+    this.cheated = false;
   }
 
   /**
@@ -296,6 +307,29 @@ export class GameSession {
 
   chord(index: TileIndex): void {
     this.#move(chord(this.game, index));
+  }
+
+  /**
+   * Opens every closed tile the solver has proven safe, as one move: what
+   * the player could do by hand, done for them. A game in which it opened
+   * anything is marked (`cheated`) and its time is not kept. A flagged tile
+   * stays closed, as it does under a click. With solver help off it does
+   * nothing.
+   *
+   * The tiles are those of `solver`, which may describe the position before
+   * the last move; a tile proven safe then is safe still.
+   */
+  openSafe(): void {
+    if (this.assist === 'off' || this.game.status !== 'playing') return;
+    if (this.solver === null) return;
+    const cells = this.view.cells;
+    let game = this.game;
+    for (const tile of this.solver.safe) {
+      if (cells[tile] === CLOSED) game = reveal(game, tile);
+    }
+    if (game === this.game) return;
+    this.cheated = true;
+    this.#move(game);
   }
 
   /** Flags never change what the solver says, so no solve follows. */
@@ -483,17 +517,27 @@ export class GameSession {
     this.#dropHint();
 
     const assist = this.assistUsed;
+    const { cheated } = this;
     const key = timeKey(this.game.config, assist);
-    if (this.game.status === 'won') {
+    const { status } = this.game;
+    if (status === 'won' && !cheated) {
       const { best, isNewBest } = recordTime(key, timeMs, this.#storage);
-      this.outcome = { status: 'won', timeMs, assist, bestMs: best, isNewBest };
+      this.outcome = {
+        status,
+        timeMs,
+        assist,
+        bestMs: best,
+        isNewBest,
+        cheated,
+      };
     } else {
       this.outcome = {
-        status: 'lost',
+        status: status === 'won' ? 'won' : 'lost',
         timeMs,
         assist,
         bestMs: getBestTime(key, this.#storage),
         isNewBest: false,
+        cheated,
       };
     }
   }

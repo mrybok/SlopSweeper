@@ -1,7 +1,7 @@
 <script lang="ts">
   import { assistAtLeast } from '../app/assist';
   import type { GameSession } from '../app/session.svelte';
-  import { GAVE_UP, residualText } from './format';
+  import { GAVE_UP, residualText, TIME_NOT_KEPT } from './format';
   import HelpModal from './HelpModal.svelte';
   import Icon from './Icon.svelte';
   import {
@@ -77,8 +77,12 @@
         {residualText(session.solver)}
       </span>
     {/if}
-    <span class="stat" title="Time">
-      <Icon svg={clockIcon} />
+    <span class="stat" title={session.cheated ? TIME_NOT_KEPT : 'Time'}>
+      {#if session.cheated}
+        <span aria-hidden="true">😛</span>
+      {:else}
+        <Icon svg={clockIcon} />
+      {/if}
       <span class="figure">{session.timeText}</span>
     </span>
     <span class="stat" title="Bombs left">

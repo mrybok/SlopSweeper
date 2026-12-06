@@ -60,7 +60,7 @@
           </tr>
           <tr>
             <th scope="row">Open around a number</th>
-            <td>Double click</td>
+            <td>Double click, or <kbd>Space</kbd> on the number</td>
             <td>Double tap</td>
           </tr>
           <tr>
@@ -70,10 +70,53 @@
           </tr>
         </tbody>
       </table>
+
+      <h6>Keyboard</h6>
+      <table class="table table-sm align-middle">
+        <tbody>
+          <tr>
+            <th scope="row">Move from tile to tile</th>
+            <td>Arrow keys</td>
+          </tr>
+          <tr>
+            <th scope="row">Start or end of the row</th>
+            <td><kbd>Home</kbd>, <kbd>End</kbd></td>
+          </tr>
+          <tr>
+            <th scope="row">Top or bottom of the column</th>
+            <td><kbd>Page Up</kbd>, <kbd>Page Down</kbd></td>
+          </tr>
+          <tr>
+            <th scope="row">Corners</th>
+            <td>
+              <kbd>U</kbd> <kbd>I</kbd> the top two, <kbd>J</kbd> <kbd>K</kbd>
+              the bottom two
+            </td>
+          </tr>
+          <tr>
+            <th scope="row">Go to the hinted tile</th>
+            <td><kbd>H</kbd></td>
+          </tr>
+          <tr>
+            <th scope="row">Open all tiles that are certainly safe 😛</th>
+            <td><kbd>0</kbd></td>
+          </tr>
+          <tr>
+            <th scope="row">New game</th>
+            <td><kbd>Shift</kbd> + <kbd>N</kbd></td>
+          </tr>
+        </tbody>
+      </table>
       <ul class="small">
         <li>
-          <kbd>Space</kbd> and <kbd>F</kbd> act on the tile that has the focus;
-          <kbd>Tab</kbd> moves it.
+          <kbd>Space</kbd> and <kbd>F</kbd> act on the tile that has the focus.
+          The keys above move it, starting from the top left; <kbd>Tab</kbd> comes
+          back to the tile it was on.
+        </li>
+        <li>
+          <kbd>0</kbd> has the solver play every certain move for you, so a game it
+          was used in is marked 😛 and its time is not kept. It needs solver help
+          to be on.
         </li>
         <li>
           Opening around a number works once the flags next to it match the
@@ -123,7 +166,8 @@
       <p class="mb-0">
         Your best time is kept in this browser for each board and each level of
         solver help. A game counts under the most help that was on at any point
-        during it, and is lost at 59:59.
+        during it, and is lost at 59:59. A game in which <kbd>0</kbd> opened tiles
+        for you does not count.
       </p>
     </div>
   </div>

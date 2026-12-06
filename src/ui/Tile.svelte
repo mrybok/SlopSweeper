@@ -22,6 +22,8 @@
     /** Whether the risk is given as a figure, not only as a shade. */
     showPercent: boolean;
     hint: boolean;
+    /** Whether the keyboard is on this tile: the board's one stop for Tab. */
+    current: boolean;
     /** The mine that ended the game. */
     exploded: boolean;
   }
@@ -36,6 +38,7 @@
     onFrontier,
     showPercent,
     hint,
+    current,
     exploded,
   }: Props = $props();
 
@@ -88,6 +91,7 @@
     { exploded },
   ]}
   data-index={index}
+  tabindex={current ? 0 : -1}
   aria-label={label}
   style:background-color={background}
   style:color={cell > 0 ? NUMBER_COLOURS[cell] : null}
@@ -124,10 +128,14 @@
     -webkit-touch-callout: none;
   }
 
-  /* Lift the focused tile so its focus ring is not hidden by its neighbours. */
+  /* Where the keyboard is: a ring that shows on a black tile, a red one and
+     an open one alike, lifted so that the neighbours do not hide it. */
   .tile:focus-visible {
     position: relative;
     z-index: 1;
+    outline: 3px solid #ffc107;
+    outline-offset: -3px;
+    box-shadow: inset 0 0 0 4px #212529;
   }
 
   /* Smaller than the numbers, as in the original, but never unreadable on

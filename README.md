@@ -8,12 +8,27 @@ It is a static page (HTML, CSS and JavaScript only), so it can be hosted anywher
 
 ## 🎮 Playing
 
-| Action                            | Mouse / keyboard               | Touch            |
-| --------------------------------- | ------------------------------ | ---------------- |
-| Open a tile                       | Click, or Space on focus       | Tap              |
-| Flag or unflag a tile             | Right click, or `F`            | Long press       |
-| Open the neighbours of a number   | Double click the number        | Double tap       |
-| Ask for a hint (highlighted blue) | Enter, or the lightbulb button | Lightbulb button |
+| Action                            | Mouse / keyboard                        | Touch            |
+| --------------------------------- | --------------------------------------- | ---------------- |
+| Open a tile                       | Click, or Space on focus                | Tap              |
+| Flag or unflag a tile             | Right click, or `F`                     | Long press       |
+| Open the neighbours of a number   | Double click the number, or Space on it | Double tap       |
+| Ask for a hint (highlighted blue) | Enter, or the lightbulb button          | Lightbulb button |
+
+The whole game can be played from the keyboard:
+
+| Action                                | Key                                         |
+| ------------------------------------- | ------------------------------------------- |
+| Move from tile to tile                | Arrow keys                                  |
+| Start or end of the row               | Home, End                                   |
+| Top or bottom of the column           | Page Up, Page Down                          |
+| Corners                               | `U` `I` the top two, `J` `K` the bottom two |
+| Go to the hinted tile                 | `H`                                         |
+| Open every tile that is provably safe | `0`                                         |
+| New game                              | Shift + `N`                                 |
+
+- ⌨️ The keys start from the top left tile. Tab comes back to the tile the keyboard was last on.
+- 😛 `0` has the solver play every certain move for you. A game it was used in is marked 😛 and its time is not kept. It needs solver help to be on.
 
 - ❓ The **?** button in the top bar shows these controls in the game.
 - 🍀 The first tile you open is never a mine. Its neighbours can be.

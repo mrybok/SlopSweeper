@@ -3,6 +3,7 @@
   import { modeName } from '../app/modes';
   import type { GameSession, Outcome } from '../app/session.svelte';
   import { formatTime } from '../app/time';
+  import { TIME_NOT_KEPT } from './format';
   import Icon from './Icon.svelte';
   import { sadIcon, starIcon, trophyIcon } from './icons';
 
@@ -58,6 +59,9 @@
       >
         {#if outcome.isNewBest}
           <h5 class="text-center"><Icon svg={starIcon} /> New best time</h5>
+        {/if}
+        {#if won && outcome.cheated}
+          <h5 class="text-center">😛 {TIME_NOT_KEPT}</h5>
         {/if}
         <div class="row">
           <h5 class="col-6">Mode:</h5>

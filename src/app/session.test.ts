@@ -620,6 +620,7 @@ describe('GameSession timer and outcome', () => {
       assist: 'auto-flag',
       bestMs: 12_300,
       isNewBest: true,
+      cheated: false,
     });
     expect(session.elapsedMs).toBe(12_300);
     expect(getBestTime('3x3x2', storage)).toBe(12_300);
@@ -660,6 +661,7 @@ describe('GameSession timer and outcome', () => {
       assist: 'auto-flag',
       bestMs: 9000,
       isNewBest: false,
+      cheated: false,
     });
     expect(getBestTime('3x3x2', storage)).toBe(9000);
     expect(session.view.cells[2]).toBe(MINE);
@@ -740,6 +742,110 @@ describe('GameSession timer and outcome', () => {
     calls[0]!.resolve(solve(calls[0]!.view));
     await settle();
     expect(session.solver).toBeNull();
+  });
+});
+
+// After opening tile 5 (a 2, with both mines beside it) tiles 3, 7 and 11
+// are provably safe. With those open, tile 1 is.
+const SAFE_APART = ['*.*.', '....', '....'];
+
+describe('GameSession opening what is proven safe', () => {
+  it('opens every tile proven safe as one move, and marks the game', async () => {
+    const { calls, client } = manualClient();
+    const { session } = setup(SAFE_APART, client);
+    session.reveal(5);
+    calls[0]!.resolve(solve(calls[0]!.view));
+    await settle();
+    expect(session.solver!.safe).toEqual([3, 7, 11]);
+    expect(session.cheated).toBe(false);
+
+    session.openSafe();
+    const cells = session.view.cells;
+    expect([cells[3], cells[7], cells[11]]).toEqual([1, 1, 0]);
+    expect(cells[1]).toBe(CLOSED);
+    expect(session.status).toBe('playing');
+    expect(session.cheated).toBe(true);
+    // One move, so one solve.
+    expect(calls).toHaveLength(2);
+
+    // Until that solve answers, the old answer has nothing left to open.
+    const game = session.game;
+    session.openSafe();
+    expect(session.game).toBe(game);
+    expect(calls).toHaveLength(2);
+
+    calls[1]!.resolve(solve(calls[1]!.view));
+    await settle();
+    session.openSafe();
+    expect(session.view.cells[1]).toBe(2);
+  });
+
+  it('leaves a flagged tile closed, as a click does', async () => {
+    const { session } = setup(SAFE_APART);
+    session.reveal(5);
+    await settle();
+    session.toggleFlag(7);
+    session.openSafe();
+    const cells = session.view.cells;
+    expect([cells[3], cells[7], cells[11]]).toEqual([1, FLAGGED, 0]);
+  });
+
+  it('does nothing, and marks nothing, when no tile is proven safe', async () => {
+    const { session } = setup(UNCERTAIN);
+    session.openSafe();
+    expect(session.status).toBe('ready');
+    session.reveal(1);
+    session.reveal(3);
+    await settle();
+    expect(session.solver!.safe).toEqual([]);
+    const game = session.game;
+    session.openSafe();
+    expect(session.game).toBe(game);
+    expect(session.cheated).toBe(false);
+  });
+
+  it('does nothing with solver help off', async () => {
+    const { session } = setup(SAFE_APART, instantClient, { assist: 'off' });
+    session.reveal(5);
+    await settle();
+    const game = session.game;
+    session.openSafe();
+    expect(session.game).toBe(game);
+    expect(session.cheated).toBe(false);
+  });
+
+  it('keeps no time for a game it opened tiles in', async () => {
+    const { session, advance, storage } = setup(TWO_MINES);
+    recordTime('3x3x2', 50_000, storage);
+    session.reveal(7);
+    await settle();
+    advance(12_300);
+    session.openSafe();
+    expect(session.status).toBe('won');
+    expect(session.outcome).toEqual({
+      status: 'won',
+      timeMs: 12_300,
+      assist: 'auto-flag',
+      bestMs: 50_000,
+      isNewBest: false,
+      cheated: true,
+    });
+    expect(getBestTime('3x3x2', storage)).toBe(50_000);
+  });
+
+  it('says so of a lost game too, and starts the next game unmarked', async () => {
+    const { session } = setup(SAFE_APART);
+    session.reveal(5);
+    await settle();
+    session.openSafe();
+    session.reveal(0);
+    expect(session.outcome).toMatchObject({ status: 'lost', cheated: true });
+
+    session.newGame();
+    expect(session.cheated).toBe(false);
+    session.reveal(5);
+    session.reveal(0);
+    expect(session.outcome).toMatchObject({ status: 'lost', cheated: false });
   });
 });
 

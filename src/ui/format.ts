@@ -4,6 +4,9 @@ import type { SolverResult } from '../core/solver';
 export const GAVE_UP =
   'Too many combinations. Some tiles could not be worked out. 😓';
 
+/** Said of a game in which the solver opened tiles for the player. */
+export const TIME_NOT_KEPT = 'Time not kept: the solver opened tiles for you';
+
 /** A probability as a percentage with one decimal, like `12.5%`. */
 export function formatPercent(probability: number): string {
   return `${(probability * 100).toFixed(1)}%`;

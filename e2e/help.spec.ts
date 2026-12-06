@@ -38,6 +38,11 @@ test.describe('how to play', () => {
       'Double tap',
       'Enter',
       'Tab',
+      'Arrow keys',
+      'Home',
+      'Page Down',
+      'Shift',
+      'time is not kept',
       'Auto-flag',
       'Best times',
     ]) {
@@ -89,6 +94,10 @@ test.describe('how to play', () => {
       .getByText('Open every tile')
       .click();
     await page.keyboard.press('Enter');
+    await page.keyboard.press('0');
+    await page.keyboard.press('k');
+    await page.keyboard.press('Shift+N');
+    await expect(tile(page, 80)).not.toBeFocused();
     await page.keyboard.press('Escape');
     await expect(page.locator(hinted)).toHaveCount(0);
     await expectBoard(page, game);

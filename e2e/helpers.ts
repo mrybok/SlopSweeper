@@ -71,6 +71,12 @@ export const GUESS_SEED = findSeed((game, solver) => {
   return solver.status === 'ok' && solver.safe.length === 0 && uncertain >= 5;
 });
 
+/** A seed whose opening proves some tiles safe and leaves a game to play. */
+export const SAFE_SEED = findSeed((_, solver) => solver.safe.length >= 2);
+
+/** What the top bar and the result say of a game the solver opened tiles in. */
+export const TIME_NOT_KEPT = 'Time not kept: the solver opened tiles for you';
+
 export function minesOf(game: GameState): TileIndex[] {
   return [...game.mineMask.keys()].filter((at) => game.mineMask[at] === 1);
 }
