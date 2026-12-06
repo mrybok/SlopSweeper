@@ -121,7 +121,9 @@
             <td><kbd>H</kbd></td>
           </tr>
           <tr>
-            <th scope="row">Have the solver make the next move 😛</th>
+            <th scope="row">
+              {@render e('🤖')} Have the solver make the next move 😛
+            </th>
             <td><kbd>0</kbd></td>
           </tr>
           <tr>
