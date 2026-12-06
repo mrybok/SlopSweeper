@@ -59,6 +59,7 @@ src/
                 to the tile it moves the keyboard to
   App.svelte, main.ts, app.css
 e2e/            Playwright tests; may import from src/core/ only
+docs/           the README's screenshots, and heuristics.md with its figures
 sim/            the policy simulator (Node); may import from src/core/ only
 ```
 
@@ -136,6 +137,14 @@ A `GuessPolicy` chooses the tile to open when the solver proves none safe, the f
 - The report counts the guesses left to chance ("Tied/game") and the tiles such a guess was picked among ("Tiles/tie"). A policy reports each random pick through `position.picked`, which `randomOf` in `core/policy/index.ts` calls; make a new policy's random choices through `randomOf` so that they are counted. It draws from `position.random` once per pick whether or not anybody listens, a pick among one tile included, so counting changes no game. `playGame` counts a pick only when it was among more than one tile and the tile opened is the tile picked: where the endgame search takes another tile than the rule under it picked, chance settled nothing. A policy that makes no random choice (`first`) has no ties by this count, however many tiles were equal.
 - `pool.ts` takes its workers through an interface and is tested with fakes; the real threads are exercised only by `sim:smoke`.
 - Throughput does not grow in step with the thread count: the solver allocates heavily, and separate processes do no better than threads, so the pool is not what limits it. Fewer threads than logical cores can be slightly faster; try `--threads` before changing the pool.
+
+## The page on the guessing rules (`docs/heuristics.md`)
+
+`docs/heuristics.md` goes through every guessing rule: how it works, what it gained in the simulator, the likely reason, and the rules that gained nothing. The README's "Benchmarks" has the same figures in short; when a rule, a weight or a measured figure changes, change both.
+
+- Its pictures are in `docs/heuristics/`, each in a light and a dark version, shown through `<picture>` as the README's screenshots are. The diagrams are SVG, the two views of the game are screenshots.
+- The positions in the diagrams are real ones (an easy game from a seed, a 4×4 game for the endgame), and every figure in them was computed with `solveCounted`, `provenAfter`, `tradeTiles` and `endgameChoice`, not worked out by hand. The script that drew them is not in the repository. A diagram whose numbers no longer hold (another weight, another way of placing mines) has to be computed again, not edited.
+- Headings there that are linked to have an emoji without a variation selector (✅, not ⚖️): GitHub leaves the selector in the anchor, and the link breaks.
 
 ## UI (`src/ui/`)
 

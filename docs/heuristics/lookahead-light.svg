@@ -1,0 +1,147 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 344" width="760" height="344" role="img" aria-labelledby="t d" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
+<title id="t">Two equally likely tiles, one move ahead</title>
+<desc id="d">Tiles A and B are both a mine in 4.8% of layouts. Opening A proves another tile safe in 70.0% of layouts, opening B in 11.1%.</desc>
+<rect x="0.5" y="0.5" width="759" height="343" rx="12" fill="#ffffff" stroke="#d2dae5"/>
+<text x="24" y="34" font-size="13" font-weight="600" fill="#131a26" text-anchor="start">Chance of a mine, in percent</text>
+<rect x="24" y="50" width="270" height="270" rx="6" fill="#f6f8fb"/>
+<line x1="24" y1="80" x2="294" y2="80" stroke="#d9e0ea" stroke-width="1"/>
+<line x1="24" y1="110" x2="294" y2="110" stroke="#d9e0ea" stroke-width="1"/>
+<line x1="24" y1="140" x2="294" y2="140" stroke="#d9e0ea" stroke-width="1"/>
+<line x1="24" y1="170" x2="294" y2="170" stroke="#d9e0ea" stroke-width="1"/>
+<line x1="24" y1="200" x2="294" y2="200" stroke="#d9e0ea" stroke-width="1"/>
+<line x1="24" y1="230" x2="294" y2="230" stroke="#d9e0ea" stroke-width="1"/>
+<line x1="24" y1="260" x2="294" y2="260" stroke="#d9e0ea" stroke-width="1"/>
+<line x1="24" y1="290" x2="294" y2="290" stroke="#d9e0ea" stroke-width="1"/>
+<line x1="54" y1="50" x2="54" y2="320" stroke="#d9e0ea" stroke-width="1"/>
+<line x1="84" y1="50" x2="84" y2="320" stroke="#d9e0ea" stroke-width="1"/>
+<line x1="114" y1="50" x2="114" y2="320" stroke="#d9e0ea" stroke-width="1"/>
+<line x1="144" y1="50" x2="144" y2="320" stroke="#d9e0ea" stroke-width="1"/>
+<line x1="174" y1="50" x2="174" y2="320" stroke="#d9e0ea" stroke-width="1"/>
+<line x1="204" y1="50" x2="204" y2="320" stroke="#d9e0ea" stroke-width="1"/>
+<line x1="234" y1="50" x2="234" y2="320" stroke="#d9e0ea" stroke-width="1"/>
+<line x1="264" y1="50" x2="264" y2="320" stroke="#d9e0ea" stroke-width="1"/>
+<text x="99" y="70.7" font-size="16.8" font-weight="800" fill="#1d64e0" text-anchor="middle">1</text>
+<rect x="115.5" y="51.5" width="27" height="27" rx="5.3999999999999995" fill="#a64d94"/>
+<text x="129" y="68.9" font-size="13.2" font-weight="700" fill="#ffffff" text-anchor="middle">55</text>
+<rect x="145.5" y="51.5" width="27" height="27" rx="5.3999999999999995" fill="#666b9d"/>
+<rect x="175.5" y="51.5" width="27" height="27" rx="5.3999999999999995" fill="#666b9d"/>
+<rect x="205.5" y="51.5" width="27" height="27" rx="5.3999999999999995" fill="#666b9d"/>
+<rect x="235.5" y="51.5" width="27" height="27" rx="5.3999999999999995" fill="#666b9d"/>
+<rect x="265.5" y="51.5" width="27" height="27" rx="5.3999999999999995" fill="#666b9d"/>
+<text x="39" y="100.7" font-size="16.8" font-weight="800" fill="#1d64e0" text-anchor="middle">1</text>
+<text x="69" y="100.7" font-size="16.8" font-weight="800" fill="#1d64e0" text-anchor="middle">1</text>
+<text x="99" y="100.7" font-size="16.8" font-weight="800" fill="#1d64e0" text-anchor="middle">1</text>
+<rect x="115.5" y="81.5" width="27" height="27" rx="5.3999999999999995" fill="#99549d"/>
+<text x="129" y="98.9" font-size="13.2" font-weight="700" fill="#ffffff" text-anchor="middle">45</text>
+<rect x="145.5" y="81.5" width="27" height="27" rx="5.3999999999999995" fill="#8a5ba3"/>
+<text x="159" y="98.9" font-size="13.2" font-weight="700" fill="#ffffff" text-anchor="middle">35</text>
+<rect x="175.5" y="81.5" width="27" height="27" rx="5.3999999999999995" fill="#666b9d"/>
+<rect x="205.5" y="81.5" width="27" height="27" rx="5.3999999999999995" fill="#666b9d"/>
+<rect x="235.5" y="81.5" width="27" height="27" rx="5.3999999999999995" fill="#666b9d"/>
+<rect x="265.5" y="81.5" width="27" height="27" rx="5.3999999999999995" fill="#666b9d"/>
+<rect x="25.5" y="111.5" width="27" height="27" rx="5.3999999999999995" fill="#d42a3a"/>
+<text x="39" y="128.9" font-size="10.799999999999999" font-weight="700" fill="#ffffff" text-anchor="middle">100</text>
+<text x="69" y="130.7" font-size="16.8" font-weight="800" fill="#13803c" text-anchor="middle">2</text>
+<text x="99" y="130.7" font-size="16.8" font-weight="800" fill="#1d64e0" text-anchor="middle">1</text>
+<text x="129" y="130.7" font-size="16.8" font-weight="800" fill="#13803c" text-anchor="middle">2</text>
+<rect x="145.5" y="111.5" width="27" height="27" rx="5.3999999999999995" fill="#8a5ba3"/>
+<text x="159" y="128.9" font-size="13.2" font-weight="700" fill="#ffffff" text-anchor="middle">35</text>
+<rect x="175.5" y="111.5" width="27" height="27" rx="5.3999999999999995" fill="#666b9d"/>
+<rect x="205.5" y="111.5" width="27" height="27" rx="5.3999999999999995" fill="#666b9d"/>
+<rect x="235.5" y="111.5" width="27" height="27" rx="5.3999999999999995" fill="#666b9d"/>
+<rect x="265.5" y="111.5" width="27" height="27" rx="5.3999999999999995" fill="#666b9d"/>
+<rect x="25.5" y="141.5" width="27" height="27" rx="5.3999999999999995" fill="#a05099"/>
+<text x="39" y="158.9" font-size="13.2" font-weight="700" fill="#ffffff" text-anchor="middle">50</text>
+<rect x="55.5" y="141.5" width="27" height="27" rx="5.3999999999999995" fill="#606d97"/>
+<text x="69" y="158.9" font-size="13.2" font-weight="700" fill="#ffffff" text-anchor="middle">5</text>
+<rect x="85.5" y="141.5" width="27" height="27" rx="5.3999999999999995" fill="#99549d"/>
+<text x="99" y="158.9" font-size="13.2" font-weight="700" fill="#ffffff" text-anchor="middle">45</text>
+<rect x="115.5" y="141.5" width="27" height="27" rx="5.3999999999999995" fill="#606d97"/>
+<text x="129" y="158.9" font-size="13.2" font-weight="700" fill="#ffffff" text-anchor="middle">5</text>
+<rect x="145.5" y="141.5" width="27" height="27" rx="5.3999999999999995" fill="#8a5ba3"/>
+<text x="159" y="158.9" font-size="13.2" font-weight="700" fill="#ffffff" text-anchor="middle">35</text>
+<rect x="175.5" y="141.5" width="27" height="27" rx="5.3999999999999995" fill="#666b9d"/>
+<rect x="205.5" y="141.5" width="27" height="27" rx="5.3999999999999995" fill="#666b9d"/>
+<rect x="235.5" y="141.5" width="27" height="27" rx="5.3999999999999995" fill="#666b9d"/>
+<rect x="265.5" y="141.5" width="27" height="27" rx="5.3999999999999995" fill="#666b9d"/>
+<rect x="25.5" y="171.5" width="27" height="27" rx="5.3999999999999995" fill="#666b9d"/>
+<rect x="55.5" y="171.5" width="27" height="27" rx="5.3999999999999995" fill="#666b9d"/>
+<rect x="85.5" y="171.5" width="27" height="27" rx="5.3999999999999995" fill="#666b9d"/>
+<rect x="115.5" y="171.5" width="27" height="27" rx="5.3999999999999995" fill="#666b9d"/>
+<rect x="145.5" y="171.5" width="27" height="27" rx="5.3999999999999995" fill="#666b9d"/>
+<rect x="175.5" y="171.5" width="27" height="27" rx="5.3999999999999995" fill="#666b9d"/>
+<rect x="205.5" y="171.5" width="27" height="27" rx="5.3999999999999995" fill="#666b9d"/>
+<rect x="235.5" y="171.5" width="27" height="27" rx="5.3999999999999995" fill="#666b9d"/>
+<rect x="265.5" y="171.5" width="27" height="27" rx="5.3999999999999995" fill="#666b9d"/>
+<rect x="25.5" y="201.5" width="27" height="27" rx="5.3999999999999995" fill="#666b9d"/>
+<rect x="55.5" y="201.5" width="27" height="27" rx="5.3999999999999995" fill="#666b9d"/>
+<rect x="85.5" y="201.5" width="27" height="27" rx="5.3999999999999995" fill="#666b9d"/>
+<rect x="115.5" y="201.5" width="27" height="27" rx="5.3999999999999995" fill="#666b9d"/>
+<rect x="145.5" y="201.5" width="27" height="27" rx="5.3999999999999995" fill="#666b9d"/>
+<rect x="175.5" y="201.5" width="27" height="27" rx="5.3999999999999995" fill="#666b9d"/>
+<rect x="205.5" y="201.5" width="27" height="27" rx="5.3999999999999995" fill="#666b9d"/>
+<rect x="235.5" y="201.5" width="27" height="27" rx="5.3999999999999995" fill="#666b9d"/>
+<rect x="265.5" y="201.5" width="27" height="27" rx="5.3999999999999995" fill="#666b9d"/>
+<rect x="25.5" y="231.5" width="27" height="27" rx="5.3999999999999995" fill="#666b9d"/>
+<rect x="55.5" y="231.5" width="27" height="27" rx="5.3999999999999995" fill="#666b9d"/>
+<rect x="85.5" y="231.5" width="27" height="27" rx="5.3999999999999995" fill="#666b9d"/>
+<rect x="115.5" y="231.5" width="27" height="27" rx="5.3999999999999995" fill="#666b9d"/>
+<rect x="145.5" y="231.5" width="27" height="27" rx="5.3999999999999995" fill="#666b9d"/>
+<rect x="175.5" y="231.5" width="27" height="27" rx="5.3999999999999995" fill="#666b9d"/>
+<rect x="205.5" y="231.5" width="27" height="27" rx="5.3999999999999995" fill="#666b9d"/>
+<rect x="235.5" y="231.5" width="27" height="27" rx="5.3999999999999995" fill="#666b9d"/>
+<rect x="265.5" y="231.5" width="27" height="27" rx="5.3999999999999995" fill="#666b9d"/>
+<rect x="25.5" y="261.5" width="27" height="27" rx="5.3999999999999995" fill="#666b9d"/>
+<rect x="55.5" y="261.5" width="27" height="27" rx="5.3999999999999995" fill="#666b9d"/>
+<rect x="85.5" y="261.5" width="27" height="27" rx="5.3999999999999995" fill="#666b9d"/>
+<rect x="115.5" y="261.5" width="27" height="27" rx="5.3999999999999995" fill="#666b9d"/>
+<rect x="145.5" y="261.5" width="27" height="27" rx="5.3999999999999995" fill="#666b9d"/>
+<rect x="175.5" y="261.5" width="27" height="27" rx="5.3999999999999995" fill="#666b9d"/>
+<rect x="205.5" y="261.5" width="27" height="27" rx="5.3999999999999995" fill="#666b9d"/>
+<rect x="235.5" y="261.5" width="27" height="27" rx="5.3999999999999995" fill="#666b9d"/>
+<rect x="265.5" y="261.5" width="27" height="27" rx="5.3999999999999995" fill="#666b9d"/>
+<rect x="25.5" y="291.5" width="27" height="27" rx="5.3999999999999995" fill="#666b9d"/>
+<rect x="55.5" y="291.5" width="27" height="27" rx="5.3999999999999995" fill="#666b9d"/>
+<rect x="85.5" y="291.5" width="27" height="27" rx="5.3999999999999995" fill="#666b9d"/>
+<rect x="115.5" y="291.5" width="27" height="27" rx="5.3999999999999995" fill="#666b9d"/>
+<rect x="145.5" y="291.5" width="27" height="27" rx="5.3999999999999995" fill="#666b9d"/>
+<rect x="175.5" y="291.5" width="27" height="27" rx="5.3999999999999995" fill="#666b9d"/>
+<rect x="205.5" y="291.5" width="27" height="27" rx="5.3999999999999995" fill="#666b9d"/>
+<rect x="235.5" y="291.5" width="27" height="27" rx="5.3999999999999995" fill="#666b9d"/>
+<rect x="265.5" y="291.5" width="27" height="27" rx="5.3999999999999995" fill="#666b9d"/>
+<rect x="55.5" y="141.5" width="27" height="27" rx="5.3999999999999995" fill="none" stroke="#131a26" stroke-width="2.5"/>
+<circle cx="56.5" cy="142.5" r="9" fill="#131a26" stroke="#ffffff" stroke-width="2"/><text x="56.5" y="146.28" font-size="11.25" font-weight="700" fill="#ffffff" text-anchor="middle">A</text>
+<rect x="115.5" y="141.5" width="27" height="27" rx="5.3999999999999995" fill="none" stroke="#131a26" stroke-width="2.5"/>
+<circle cx="116.5" cy="142.5" r="9" fill="#131a26" stroke="#ffffff" stroke-width="2"/><text x="116.5" y="146.28" font-size="11.25" font-weight="700" fill="#ffffff" text-anchor="middle">B</text>
+<text x="326" y="34" font-size="13" font-weight="600" fill="#131a26" text-anchor="start">What opening the tile leads to, over all layouts</text>
+<circle cx="335" cy="66" r="9" fill="#131a26" stroke="#ffffff" stroke-width="2"/><text x="335" y="69.78" font-size="11.25" font-weight="700" fill="#ffffff" text-anchor="middle">A</text>
+<text x="352" y="71"><tspan font-size="14" font-weight="700" fill="#131a26">Tile A</tspan><tspan dx="7" font-size="13" font-weight="400" fill="#5a687d">4.8% mine</tspan></text>
+<rect x="326" y="84" width="282.93" height="26" rx="4" fill="#257de0"/>
+<text x="467.47" y="101.2" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">shows 2</text>
+<rect x="610.93" y="84" width="93.41" height="26" rx="4" fill="#c9d2df"/>
+<text x="657.64" y="101.2" font-size="12" font-weight="600" fill="#131a26" text-anchor="middle">shows 3</text>
+<rect x="706.34" y="84" width="8.41" height="26" rx="4" fill="#c9d2df"/>
+<rect x="716.75" y="84" width="19.25" height="26" rx="4" fill="#d42a3a"/>
+<text x="326" y="130" font-size="12.5" font-weight="400" fill="#5a687d" text-anchor="start">Shows a 2 in 70.0% of the layouts, and the three tiles</text>
+<text x="326" y="147" font-size="12.5" font-weight="400" fill="#5a687d" text-anchor="start">below it are then proven safe.</text>
+<circle cx="335" cy="180" r="9" fill="#131a26" stroke="#ffffff" stroke-width="2"/><text x="335" y="183.78" font-size="11.25" font-weight="700" fill="#ffffff" text-anchor="middle">B</text>
+<text x="352" y="185"><tspan font-size="14" font-weight="700" fill="#131a26">Tile B</tspan><tspan dx="7" font-size="13" font-weight="400" fill="#5a687d">4.8% mine</tspan></text>
+<rect x="326" y="198" width="44.22" height="26" rx="4" fill="#257de0"/>
+<text x="348.11" y="215.2" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">0</text>
+<rect x="372.22" y="198" width="157.21" height="26" rx="4" fill="#c9d2df"/>
+<text x="450.82" y="215.2" font-size="12" font-weight="600" fill="#131a26" text-anchor="middle">shows 1</text>
+<rect x="531.43" y="198" width="141.58" height="26" rx="4" fill="#c9d2df"/>
+<text x="602.22" y="215.2" font-size="12" font-weight="600" fill="#131a26" text-anchor="middle">shows 2</text>
+<rect x="675.01" y="198" width="35.06" height="26" rx="4" fill="#c9d2df"/>
+<text x="692.54" y="215.2" font-size="12" font-weight="600" fill="#131a26" text-anchor="middle">3</text>
+<rect x="712.07" y="198" width="2.87" height="26" rx="1.4372846066986529" fill="#c9d2df"/>
+<rect x="716.95" y="198" width="19.05" height="26" rx="4" fill="#d42a3a"/>
+<text x="326" y="244" font-size="12.5" font-weight="400" fill="#5a687d" text-anchor="start">Proves another tile safe in 11.1% of the layouts,</text>
+<text x="326" y="261" font-size="12.5" font-weight="400" fill="#5a687d" text-anchor="start">nearly all of them the ones in which it shows a 0.</text>
+<rect x="326" y="283" width="10" height="10" rx="2" fill="#257de0"/>
+<text x="342" y="292" font-size="12" font-weight="400" fill="#5a687d" text-anchor="start">safe, and another tile is then proven safe</text>
+<rect x="326" y="302" width="10" height="10" rx="2" fill="#c9d2df"/>
+<text x="342" y="311" font-size="12" font-weight="400" fill="#5a687d" text-anchor="start">safe, but the next move is still a guess</text>
+<rect x="326" y="321" width="10" height="10" rx="2" fill="#d42a3a"/>
+<text x="342" y="330" font-size="12" font-weight="400" fill="#5a687d" text-anchor="start">a mine: the game is lost</text>
+</svg>

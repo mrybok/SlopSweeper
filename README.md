@@ -64,9 +64,11 @@ All counts are exact integers (`bigint`); a tile is reported as certain only whe
 
 The solver is checked against a brute-force enumerator on thousands of small positions and plays a few hundred full games in the test suite. On expert boards a solve takes well under a millisecond. Playing its own hints (open what is proven safe, otherwise the tile that is best by its chance of being safe and, for a ninth as much, its chance of proving another tile safe, and near the end the tile that wins most often when every line of play is tried) it wins 40.7% of expert games, 78.3% of intermediate and 91.7% of beginner ones (200,000 expert games, 100,000 of each of the others).
 
+What it does when it has to guess, rule by rule and with pictures, is in [How the solver guesses](docs/heuristics.md).
+
 ## 📊 Benchmarks
 
-Measured with the simulator (`pnpm sim`, described under [Development](#-comparing-guessing-policies)) on the expert board, 16×30 with 99 mines, over 100,000 seeded games per row (200,000 in the last table). In every row the player first opens each tile the solver proves safe; the rows differ only in what is done when there is none. Intervals are 95%.
+Measured with the simulator (`pnpm sim`, described under [Development](#-comparing-guessing-policies)) on the expert board, 16×30 with 99 mines, over 100,000 seeded games per row (200,000 in the last table). In every row the player first opens each tile the solver proves safe; the rows differ only in what is done when there is none. Intervals are 95%. [How the solver guesses](docs/heuristics.md) goes through the same rules at length: how each one works, the likely reason it helps, and the rules that were tried and gained nothing.
 
 ### 🎯 Where to click first
 
