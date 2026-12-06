@@ -291,7 +291,7 @@ At 100% the hint (in yellow) is tile A. At 90% every closed tile has a figure of
 
 **Why it likely works, and why only a little.** Safety and progress are not the same kind of thing. The risk of a move is paid at once and in full: a mine ends the game. Progress is a promise: it spares the next guess, but that guess might have been a safe enough one, and another may follow anyway. So a point of progress is worth far less than a point of safety; by these measurements, around a ninth. The trade only pays where a tile is _nearly_ as safe and tells _much_ more, as B above, and such positions are not common.
 
-One more design was tried first and dropped: among tiles within a band of the safest, take the one with the best chance of surviving this move and the next. Over 400 games it guessed more often (4.84 a game against 4.16) and won no more.
+One more design was tried first and dropped: among tiles within a band of the safest, take the one with the best chance of surviving this move and the next (the way of JSMinesweeper, and the filter "U" of Tu et al.; see [Sources](#-sources)). Over 400 games it guessed more often (4.84 a game against 4.16) and won no more.
 
 ## 💡 Putting it together: the hint
 
@@ -336,6 +336,7 @@ Under the same rules (only the first click is protected, and it is a corner), on
 - Tu et al. apply rules one after another as filters, each keeping the tiles best by one measure: the least likely mine, then the chance of a safe next move (the rule of [one move ahead](#-one-move-ahead)), then the number of tiles proven safe (the rule that [gained nothing](#-how-many-tiles-it-proves-no-gain) here), then the entropy of the number shown.
 - JSMinesweeper scores tiles near the safest by progress and by the chance of surviving the next move, and it looks for forced coin flips to take early. Its figure comes without a sample size.
 - Figures under a guaranteed opening (around 54% for the best solvers) are a different game.
+- All of these are listed under [Sources](#-sources), with what each one gave this solver.
 
 ## 🧪 Not tried
 
@@ -358,3 +359,30 @@ pnpm sim --games 200000 --policies endgame-corner,trade-corner
 ```
 
 The board is the expert one unless `--board` says otherwise, and the difference is always taken against the first policy named. `pnpm sim --help` lists the rest. The counts behind single sentences (where guesses land, how often the search changes the move, where games are lost) were made with one-off scripts that are not in the repository, and so were the players that are no longer in the code, and the runs at other weights and limits.
+
+## 📖 Sources
+
+The code here was written for this project. What the work below gave it is ideas to try and figures to measure against. Most of the rules are not new: the first click in a corner, looking one move ahead, the search near the end and the trade have each been described before by someone on this list. The rule of the fewest neighbours came out of this project's own runs.
+
+**Papers**
+
+- Jinzheng Tu, Tianhong Li, Shiteng Chen, Chong Zu and Zhaoquan Gu, [_Exploring Efficient Strategies for Minesweeper_](https://minesweepergame.com/math/exploring-efficient-strategies-for-minesweeper-2017.pdf), Workshops of the Thirty-First AAAI Conference on Artificial Intelligence (AAAI-17), 2017.
+  - The closest thing to this page, under the same rules: the first click is safe and nothing more, and it is a corner. It argues for the corner, and defines the "filters" that the rules here are measured against: the least likely mine ("P"), the chance of a safe next move ("S", [one move ahead](#-one-move-ahead) here), the number of tiles proven safe ("E", which [gained nothing](#-how-many-tiles-it-proves-no-gain) here), the entropy of the number shown ("Q", not tried) and the chance of surviving two moves ("U", tried and dropped). Its search once at most 256 layouts are left is the idea of the [search near the end](#-near-the-end-trying-everything).
+  - How it was read: the text of the PDF, in which the formulas and one table came out garbled. The definitions of the filters, the table of win rates and the conclusion were readable.
+- O. Buffet, W. Lin and O. Teytaud, [_Combining UCT and Constraint Satisfaction Problems for Minesweeper_](https://www.slideshare.net/slideshow/mines-ics2/16490247) (slides; their subtitle is "Optimistic Heuristics & Application to MineSweeper").
+  - Tree search by sampling on top of exact probabilities. What was taken from it is one point: the safest tile is not always the right one. Known here through a summary of the slides and through the account Tu et al. give of it, not from the slides themselves.
+- Liu, Huang, Gao, Khalid and Iida, [_A Solver of Single-Agent Stochastic Puzzle: A Case Study with Minesweeper_](https://aminer.org/pub/62721fb55aee126c0f8707c4/a-solver-of-single-agent-stochastic-puzzle-a-case-study-with-minesweeper), Knowledge-Based Systems, 2022.
+  - Only the abstract was seen. It reports 45.6% on the expert board. Its figures for the smaller boards are close to those of solvers that play with a guaranteed opening, so it probably plays under that rule; this is an inference, not something the abstract says. Nothing here is taken from it, and its figure is not in the comparison above.
+
+**Programs**
+
+- David Hill, [JSMinesweeper](https://github.com/DavidNHill/JSMinesweeper): a Minesweeper player, solver and analyser in JavaScript.
+  - The source of the idea to [trade a little safety for progress](#-trading-a-little-safety-for-progress): it scores the tiles near the safest by progress and by the chance of surviving the next move, and its README says that this was shown by experiment to beat the safest tile. It also plays out every line with 750 or fewer layouts left, does not pick a tile that can tell nothing while another move exists, and looks for forced coin flips to take early (see [Not tried](#-not-tried)). The "about 41%" in the comparison is from its README.
+  - How it was read: the README in full, and the part of its code that weighs a guess.
+- David Hill, [Minesweeper](https://github.com/DavidNHill/Minesweeper): his earlier solver, in Java.
+  - Its README has an example of the same kind as the [4×4 position](#-near-the-end-trying-everything) above: eight tiles that are 75% safe, and a search that takes one at 67% because it wins more games. It searches below 4,000 layouts, and among similar tiles it prefers the one whose number could clear more. The README was read in full.
+- Ed Logg, [MineSweeper](https://github.com/EdLogg/MineSweeper): a solver measured under a guaranteed opening, so its win rates do not compare with the ones here.
+  - The source of the two ideas for sealed-off areas under [Not tried](#-not-tried): guess at once an area that nothing outside can inform, and search such an area on its own. Its README also reports that thresholds between 95% and 96.5% of the best probability, for which tiles may compete with the safest, all won alike within the margin of error: a finding like the flat part of the [curve of weights](#-why-nine-to-one) here.
+  - How it was read: the first two thirds of the README word for word, the rest through a summary.
+
+All were read on 5 December 2026.
