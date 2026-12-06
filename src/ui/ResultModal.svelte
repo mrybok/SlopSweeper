@@ -4,7 +4,7 @@
   import { winRate } from '../app/results';
   import type { GameSession, Outcome } from '../app/session.svelte';
   import { formatTime } from '../app/time';
-  import { tallyText, TIME_NOT_KEPT } from './format';
+  import { NOT_COUNTED, tallyText } from './format';
   import Icon from './Icon.svelte';
   import { sadIcon, starIcon, trophyIcon, viewIcon } from './icons';
 
@@ -19,8 +19,11 @@
   const won = $derived(outcome.status === 'won');
   const config = $derived(session.config);
   const title = $derived(won ? 'You won' : 'Game over');
-  /** The share of this board's games at this level that were won. */
+  /** The share won of the games this one is counted with. */
   const rate = $derived(winRate(outcome.tally));
+
+  /** Games with a hint and games without are kept apart. */
+  const withHints = $derived(outcome.hinted ? 'with hints' : 'without hints');
 
   /**
    * Whether the result has been put aside to look at the board, which it
@@ -69,8 +72,8 @@
       {#if outcome.isNewBest}
         <p class="badge"><Icon svg={starIcon} /> New best time</p>
       {/if}
-      {#if won && outcome.cheated}
-        <p class="remark">😛 {TIME_NOT_KEPT}</p>
+      {#if outcome.cheated}
+        <p class="remark">😛 {NOT_COUNTED}</p>
       {/if}
 
       <dl class="facts">
@@ -81,6 +84,8 @@
         </dd>
         <dt>Solver help</dt>
         <dd>{ASSIST_LABELS[outcome.assist]}</dd>
+        <dt>Hints</dt>
+        <dd>{outcome.hinted ? 'Used' : 'Not used'}</dd>
         <dt>Best time</dt>
         <dd>
           <span class="figure">
@@ -90,7 +95,7 @@
             type="button"
             class="btn small"
             aria-label="Reset best time"
-            title="Forgets the best time for this board and level of solver help"
+            title="Forgets the best time for this board and level of solver help, {withHints}"
             disabled={outcome.bestMs === null}
             onclick={() => session.resetBestTime()}
           >
@@ -104,7 +109,7 @@
             type="button"
             class="btn small"
             aria-label="Reset games won"
-            title="Forgets the games won and lost on this board at this level of solver help"
+            title="Forgets the games won and lost on this board at this level of solver help, {withHints}"
             disabled={rate === null}
             onclick={() => session.resetTally()}
           >

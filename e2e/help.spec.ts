@@ -42,7 +42,7 @@ test.describe('how to play', () => {
       'Home',
       'Page Down',
       'Shift',
-      'time is not kept',
+      'is not counted',
       'Auto-flag',
       'Best times',
     ]) {

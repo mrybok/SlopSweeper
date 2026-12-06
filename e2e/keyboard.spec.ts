@@ -7,6 +7,7 @@ import {
   toggleFlag,
   toView,
 } from '../src/core/game';
+import { hintTiles } from '../src/core/policy/hint';
 import { solve } from '../src/core/solver';
 import {
   chordable,
@@ -17,6 +18,7 @@ import {
   GUESS_SEED,
   HINTED,
   minesOf,
+  NOT_COUNTED,
   opened,
   openPanel,
   resultModal,
@@ -25,9 +27,9 @@ import {
   SEED,
   start,
   storedBestTimes,
+  storedResults,
   test,
   tile,
-  TIME_NOT_KEPT as NOT_KEPT,
   win,
 } from './helpers';
 
@@ -168,7 +170,7 @@ test.describe('playing with the keyboard', () => {
     await expectBoard(page, after);
   });
 
-  test('0 opens every tile proven safe, and the time of that game is not kept', async ({
+  test('0 opens every tile proven safe, and that game is not counted', async ({
     page,
   }) => {
     await start(page, { seed: SAFE_SEED, assist: 'percentages' });
@@ -181,28 +183,79 @@ test.describe('playing with the keyboard', () => {
     for (const safe of solve(toView(game)).safe) game = reveal(game, safe);
     expect(game).not.toBe(opened(SAFE_SEED));
     await expectBoard(page, game);
-    await expect(page.getByTitle(NOT_KEPT)).toContainText('😛');
+    await expect(page.getByTitle(NOT_COUNTED)).toContainText('😛');
     await expect(page.getByTitle('Time', { exact: true })).toHaveCount(0);
 
     await win(page, game);
     await expect(resultModal(page)).toContainText('You won');
-    await expect(resultModal(page)).toContainText(NOT_KEPT);
+    await expect(resultModal(page)).toContainText(NOT_COUNTED);
     await expect(resultModal(page)).not.toContainText('New best time');
+    // Neither its time nor the win.
     expect(await storedBestTimes(page)).toEqual({});
+    expect(await storedResults(page)).toEqual({});
 
     // The next game is an honest one again.
     await resultModal(page).getByRole('button', { name: 'Play again' }).click();
     await expect(page.getByTitle('Time', { exact: true })).toBeVisible();
-    await expect(page.getByTitle(NOT_KEPT)).toHaveCount(0);
+    await expect(page.getByTitle(NOT_COUNTED)).toHaveCount(0);
   });
 
-  test('0 does nothing when no tile is proven safe', async ({ page }) => {
-    await start(page, { seed: GUESS_SEED });
+  test('0 shows a hint when no tile is proven safe, and then opens it', async ({
+    page,
+  }) => {
+    // Without the flags, which the engine's account of the game has none of.
+    await start(page, { seed: GUESS_SEED, assist: 'percentages' });
     await tile(page, FIRST).click();
+    const game = opened(GUESS_SEED);
     await expect(page.locator('.chance').first()).toBeVisible();
+
     await press(page, '0');
-    await expectBoard(page, opened(GUESS_SEED));
-    await expect(page.getByTitle(NOT_KEPT)).toHaveCount(0);
+    await expect(page.locator(HINTED)).toHaveCount(1);
+    const hinted = Number(
+      await page.locator(HINTED).getAttribute('data-index'),
+    );
+    expect(hintTiles(toView(game), solve(toView(game)))).toContain(hinted);
+    // Nothing is opened yet, and the game is marked already.
+    await expectBoard(page, game);
+    await expect(page.getByTitle(NOT_COUNTED)).toContainText('😛');
+
+    // The hinted tile is a guess: the engine says how it turns out.
+    await press(page, '0');
+    const after = reveal(game, hinted);
+    await expectBoard(page, after);
+    await expect(page.locator(HINTED)).toHaveCount(0);
+    if (after.status === 'lost') {
+      await expect(resultModal(page)).toContainText('Game over');
+      await expect(resultModal(page)).toContainText(NOT_COUNTED);
+    }
+    expect(await storedResults(page)).toEqual({});
+  });
+
+  test('0 plays a whole game from the first move, and none of it is counted', async ({
+    page,
+  }) => {
+    await start(page);
+    await press(page, '0');
+    await expect(page.locator(HINTED)).toHaveCount(1);
+    // The first hint is a corner.
+    expect([0, 8, 72, 80]).toContain(
+      Number(await page.locator(HINTED).getAttribute('data-index')),
+    );
+    await expect(page.getByTitle(NOT_COUNTED)).toContainText('😛');
+
+    // Each press is one step: tiles opened, a hint shown, or the hint opened.
+    // A press while the worker is still at it does nothing.
+    const modal = resultModal(page);
+    for (let presses = 0; presses < 400; presses++) {
+      if (await modal.isVisible()) break;
+      await press(page, '0');
+      await page.waitForTimeout(40);
+    }
+    await expect(modal).toBeVisible();
+    await expect(modal).toContainText(NOT_COUNTED);
+    await expect(modal).not.toContainText('New best time');
+    expect(await storedBestTimes(page)).toEqual({});
+    expect(await storedResults(page)).toEqual({});
   });
 
   test('0 does nothing with solver help off', async ({ page }) => {
@@ -212,7 +265,7 @@ test.describe('playing with the keyboard', () => {
     await press(page, '0');
     await page.waitForTimeout(300);
     await expectBoard(page, opened(SAFE_SEED));
-    await expect(page.getByTitle(NOT_KEPT)).toHaveCount(0);
+    await expect(page.getByTitle(NOT_COUNTED)).toHaveCount(0);
   });
 
   test('H goes to the hinted tile', async ({ page }) => {

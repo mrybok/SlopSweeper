@@ -75,8 +75,8 @@ export const GUESS_SEED = findSeed((game, solver) => {
 /** A seed whose opening proves some tiles safe and leaves a game to play. */
 export const SAFE_SEED = findSeed((_, solver) => solver.safe.length >= 2);
 
-/** What the top bar and the result say of a game the solver opened tiles in. */
-export const TIME_NOT_KEPT = 'Time not kept: the solver opened tiles for you';
+/** What the top bar and the result say of a game the solver played in. */
+export const NOT_COUNTED = 'Not counted: the solver played for you';
 
 export function minesOf(game: GameState): TileIndex[] {
   return [...game.mineMask.keys()].filter((at) => game.mineMask[at] === 1);
@@ -292,7 +292,7 @@ export async function storedBestTimes(
   );
 }
 
-/** The games won and lost that the page has kept, by board and level. */
+/** The games won and lost that the page has kept, by what they count under. */
 export async function storedResults(
   page: Page,
 ): Promise<Record<string, { won: number; lost: number }>> {

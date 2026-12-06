@@ -57,13 +57,20 @@ export function higherAssist(a: AssistLevel, b: AssistLevel): AssistLevel {
 }
 
 /**
- * The key a best time is kept under: one per board and level. Times at full
- * assistance use the bare board key, which is what every time recorded before
- * levels existed was played with and stored as.
+ * The key a best time is kept under: one per board, per level, and per games
+ * played with a hint or without (`hinted`). Times at full assistance use the
+ * bare board key, which is what every time recorded before levels existed
+ * was played with and stored as; games without a hint add nothing to the
+ * key, for the same reason.
  */
-export function timeKey(config: BoardConfig, level: AssistLevel): string {
+export function timeKey(
+  config: BoardConfig,
+  level: AssistLevel,
+  hinted = false,
+): string {
   const board = bestTimeKey(config);
-  return level === DEFAULT_ASSIST ? board : `${board}:${level}`;
+  const key = level === DEFAULT_ASSIST ? board : `${board}:${level}`;
+  return hinted ? `${key}+hint` : key;
 }
 
 /** Where the chosen level is remembered between visits. */

@@ -30,7 +30,7 @@ import { DEFAULT_MODE, loadBoard, modeOf, saveBoard } from './board';
 import type { BoardMode } from './board';
 import { clampConfig, presetConfig } from './modes';
 import type { PresetId } from './modes';
-import { NO_GAMES, recordResult, resetTally } from './results';
+import { getTally, NO_GAMES, recordResult, resetTally } from './results';
 import type { Tally } from './results';
 import { DEFAULT_SAFETY, loadSafety, saveSafety, toSafety } from './safety';
 import { DEFAULT_THEME, loadTheme, saveTheme } from './theme';
@@ -44,23 +44,28 @@ export interface Outcome {
   /** How long the game took. */
   readonly timeMs: number;
   /**
-   * The most solver help that was on at any point of the game. Best times are
-   * kept per board and per level, and the game counts under this one.
+   * The most solver help that was on at any point of the game. Best times
+   * and games won are kept per board, per level and per `hinted`, and the
+   * game counts under this level.
    */
   readonly assist: AssistLevel;
+  /** Whether a hint was shown at any point of the game. */
+  readonly hinted: boolean;
   /**
-   * Best time for this board at that level, this game included; `null` if
-   * there is none.
+   * Best time for this board at that level, with hints or without as this
+   * game was, this game included; `null` if there is none.
    */
   readonly bestMs: number | null;
   readonly isNewBest: boolean;
   /**
-   * The games won and lost on this board at that level, this game included.
+   * The games won and lost on this board at that level, with hints or
+   * without as this game was, this game included unless it was `cheated`.
    */
   readonly tally: Tally;
   /**
-   * Whether the solver opened tiles for the player during the game
-   * (`openSafe`). The time of such a game is not kept.
+   * Whether the player had the solver play during the game (`autoMove`).
+   * Such a game counts for nothing: no time is kept, and it is neither won
+   * nor lost in the count.
    */
   readonly cheated: boolean;
 }
@@ -139,7 +144,7 @@ export class GameSession {
   /** True while a solve is in flight. */
   solving = $state(false);
   elapsedMs = $state(0);
-  /** A tile suggested by `requestHint`, until the next move. */
+  /** A tile suggested by `requestHint` or `autoMove`, until the next move. */
   hint: TileIndex | null = $state(null);
   /** Set when the game ends. */
   outcome: Outcome | null = $state.raw(null);
@@ -167,8 +172,13 @@ export class GameSession {
    */
   mode: BoardMode = $state(DEFAULT_MODE);
   /**
-   * Whether the solver has opened tiles for the player in the current game
-   * (`openSafe`). The time of such a game is not kept.
+   * Whether a hint has been shown in the current game. Games with a hint
+   * have best times and a count of their own.
+   */
+  hinted = $state(false);
+  /**
+   * Whether the player has had the solver play in the current game
+   * (`autoMove`). Such a game counts for nothing.
    */
   cheated = $state(false);
 
@@ -242,6 +252,7 @@ export class GameSession {
     this.#dropHint();
     this.outcome = null;
     this.assistUsed = this.assist;
+    this.hinted = false;
     this.cheated = false;
   }
 
@@ -288,10 +299,11 @@ export class GameSession {
     this.assist = level;
     saveAssist(level, this.#storage);
     const { status } = this.game;
-    if (status === 'ready') {
-      // Nothing has been shown yet.
+    if (status === 'ready' && !this.hinted) {
+      // Nothing has been shown yet. Once a hint has, the level it was shown
+      // at stands, or a game with a hint could count as one with help off.
       this.assistUsed = level;
-    } else if (status === 'playing') {
+    } else if (status === 'ready' || status === 'playing') {
       this.assistUsed = higherAssist(this.assistUsed, level);
       // A mine proven for an earlier position is still a mine.
       if (level === 'auto-flag' && this.solver !== null) {
@@ -332,26 +344,46 @@ export class GameSession {
   }
 
   /**
-   * Opens every closed tile the solver has proven safe, as one move: what
-   * the player could do by hand, done for them. A game in which it opened
-   * anything is marked (`cheated`) and its time is not kept. A flagged tile
-   * stays closed, as it does under a click. With solver help off it does
-   * nothing.
+   * The solver's next move, made for the player (the `0` key). Called again
+   * and again it plays the whole game:
    *
-   * The tiles are those of `solver`, which may describe the position before
-   * the last move; a tile proven safe then is safe still.
+   * - while the solver has proven closed tiles safe, it opens them all, as
+   *   one move;
+   * - otherwise, with a hint showing, it opens the hinted tile, which may be
+   *   a mine;
+   * - otherwise it asks for a hint, as `requestHint` does, and the next call
+   *   opens it.
+   *
+   * A game it was called in is marked (`cheated`) and counts for nothing,
+   * whatever it found to do. A flagged tile stays closed, as it does under a
+   * click. With solver help off it does nothing, and marks nothing.
+   *
+   * The safe tiles are those of `solver`, which may describe the position
+   * before the last move; a tile proven safe then is safe still. When that
+   * answer has nothing left to open and the next is on its way, a hint is
+   * asked for all the same: it is worked out for the position as it is, and
+   * is a safe tile if there is one.
    */
-  openSafe(): void {
-    if (this.assist === 'off' || this.game.status !== 'playing') return;
-    if (this.solver === null) return;
+  autoMove(): void {
+    const { status } = this.game;
+    if (status !== 'ready' && status !== 'playing') return;
+    if (this.assist === 'off') return;
+    this.cheated = true;
     const cells = this.view.cells;
     let game = this.game;
-    for (const tile of this.solver.safe) {
+    for (const tile of this.solver?.safe ?? []) {
       if (cells[tile] === CLOSED) game = reveal(game, tile);
     }
-    if (game === this.game) return;
-    this.cheated = true;
-    this.#move(game);
+    // A hinted tile that was flagged since stays closed; another is picked.
+    if (
+      game === this.game &&
+      this.hint !== null &&
+      cells[this.hint] === CLOSED
+    ) {
+      game = reveal(game, this.hint);
+    }
+    if (game === this.game) this.requestHint();
+    else this.#move(game);
   }
 
   /** Flags never change what the solver says, so no solve follows. */
@@ -403,27 +435,35 @@ export class GameSession {
   }
 
   /**
-   * Forgets the best time of the current board at the level the finished
-   * game counted under, or the current game's level if none has finished.
+   * Forgets the best time the finished game was measured against: that of
+   * its board, its level of help, and games with hints or without as it
+   * was. The current game's, if none has finished.
    */
   resetBestTime(): void {
-    const level = this.outcome?.assist ?? this.assistUsed;
-    resetBestTime(timeKey(this.game.config, level), this.#storage);
+    resetBestTime(this.#recordKey(), this.#storage);
     if (this.outcome !== null) {
       this.outcome = { ...this.outcome, bestMs: null, isNewBest: false };
     }
   }
 
   /**
-   * Forgets the games won and lost on the current board at the level the
-   * finished game counted under, that game included.
+   * Forgets the games won and lost that the finished game was counted with
+   * (the same board, level of help and use of hints), that game included.
    */
   resetTally(): void {
-    const level = this.outcome?.assist ?? this.assistUsed;
-    resetTally(timeKey(this.game.config, level), this.#storage);
+    resetTally(this.#recordKey(), this.#storage);
     if (this.outcome !== null) {
       this.outcome = { ...this.outcome, tally: NO_GAMES };
     }
+  }
+
+  /** What the finished game is kept under, or else the game in play. */
+  #recordKey(): string {
+    return timeKey(
+      this.game.config,
+      this.outcome?.assist ?? this.assistUsed,
+      this.outcome?.hinted ?? this.hinted,
+    );
   }
 
   /** Stops the timer and the solver worker. The session is not usable after. */
@@ -498,6 +538,7 @@ export class GameSession {
     const cells = this.view.cells;
     const closed = tiles.filter((tile) => cells[tile] === CLOSED);
     this.hint = closed[Math.floor(this.#random() * closed.length)] ?? null;
+    if (this.hint !== null) this.hinted = true;
   }
 
   /** Drops what is known or on its way about the hint of an earlier position. */
@@ -551,33 +592,27 @@ export class GameSession {
     this.#dropHint();
 
     const assist = this.assistUsed;
-    const { cheated } = this;
-    const key = timeKey(this.game.config, assist);
-    const { status } = this.game;
-    // Every game that ends is counted, one the solver opened tiles in too:
-    // that changes how fast a game is played, not whether it is won.
-    const tally = recordResult(key, status === 'won', this.#storage);
-    if (status === 'won' && !cheated) {
-      const { best, isNewBest } = recordTime(key, timeMs, this.#storage);
-      this.outcome = {
-        status,
-        timeMs,
-        assist,
-        bestMs: best,
-        isNewBest,
-        tally,
-        cheated,
-      };
-    } else {
-      this.outcome = {
-        status: status === 'won' ? 'won' : 'lost',
-        timeMs,
-        assist,
-        bestMs: getBestTime(key, this.#storage),
-        isNewBest: false,
-        tally,
-        cheated,
-      };
-    }
+    const { hinted, cheated } = this;
+    const key = timeKey(this.game.config, assist, hinted);
+    const won = this.game.status === 'won';
+    // A game the solver played in is neither won nor lost: the count and the
+    // best time it is shown beside are those of the games played by hand.
+    const tally = cheated
+      ? getTally(key, this.#storage)
+      : recordResult(key, won, this.#storage);
+    const { best, isNewBest } =
+      won && !cheated
+        ? recordTime(key, timeMs, this.#storage)
+        : { best: getBestTime(key, this.#storage), isNewBest: false };
+    this.outcome = {
+      status: won ? 'won' : 'lost',
+      timeMs,
+      assist,
+      hinted,
+      bestMs: best,
+      isNewBest,
+      tally,
+      cheated,
+    };
   }
 }

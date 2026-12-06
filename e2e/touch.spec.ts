@@ -10,6 +10,7 @@ import {
   FIRST,
   HINTED,
   minesOf,
+  NOT_COUNTED,
   opened,
   SAFE_SEED,
   SEED,
@@ -18,7 +19,6 @@ import {
   test,
   tile,
   tiles,
-  TIME_NOT_KEPT,
 } from './helpers';
 
 /**
@@ -257,7 +257,7 @@ test.describe('touch', () => {
     await oneLine();
   });
 
-  test('the mark of a game the solver opened tiles in fits the top bar too', async ({
+  test('the mark of a game the solver played in fits the top bar too', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 320, height: 568 });
@@ -265,7 +265,7 @@ test.describe('touch', () => {
     await tile(page, FIRST).tap();
     await expect(page.locator('.chance').first()).toBeVisible();
     await page.keyboard.press('0');
-    const mark = page.getByTitle(TIME_NOT_KEPT);
+    const mark = page.getByTitle(NOT_COUNTED);
     await expect(mark).toContainText('😛');
 
     const centres: number[] = [];

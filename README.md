@@ -20,18 +20,18 @@ It is a static page (HTML, CSS and JavaScript only), so it can be hosted anywher
 
 The whole game can be played from the keyboard:
 
-| Action                                | Key                                         |
-| ------------------------------------- | ------------------------------------------- |
-| Move from tile to tile                | Arrow keys                                  |
-| Start or end of the row               | Home, End                                   |
-| Top or bottom of the column           | Page Up, Page Down                          |
-| Corners                               | `U` `I` the top two, `J` `K` the bottom two |
-| Go to the hinted tile                 | `H`                                         |
-| Open every tile that is provably safe | `0`                                         |
-| New game                              | Shift + `N`, or the button in the settings  |
+| Action                             | Key                                         |
+| ---------------------------------- | ------------------------------------------- |
+| Move from tile to tile             | Arrow keys                                  |
+| Start or end of the row            | Home, End                                   |
+| Top or bottom of the column        | Page Up, Page Down                          |
+| Corners                            | `U` `I` the top two, `J` `K` the bottom two |
+| Go to the hinted tile              | `H`                                         |
+| Have the solver make the next move | `0`                                         |
+| New game                           | Shift + `N`, or the button in the settings  |
 
 - ⌨️ The keys start from the top left tile. Tab comes back to the tile the keyboard was last on.
-- 😛 `0` has the solver play every certain move for you. A game it was used in is marked 😛 and its time is not kept. It needs solver help to be on.
+- 😛 `0` has the solver play for you. It opens every tile that is provably safe. When there is none it shows a hint, and pressed again it opens the hinted tile, which may be a mine. Pressed again and again it plays the whole game. A game it was pressed in is marked 😛 and is not counted: no time, no win, no loss. It needs solver help to be on.
 
 - ❓ The **?** button in the top bar shows these controls in the game.
 - 🍀 The first tile you open is never a mine. Its neighbours can be.
@@ -48,8 +48,8 @@ The whole game can be played from the keyboard:
 - 🌗 The page is light or dark as your device is set, or held to one of the two in the settings.
 - 👀 When a game is over, "View board" puts the result aside so that you can look at the board.
 - 💾 Your settings are kept in your browser's local storage: the board, the level of solver help, the slider and the theme are as you left them when you reload the page or come back. The game itself is not kept, so a reload starts a new one.
-- 🏆 Best times are kept in your browser's local storage, separately for each board and each level of solver help. A game counts under the most help that was switched on at any point during it. A game is lost at 59:59.
-- 📊 The games you won and lost are counted the same way, per board and level of solver help, and the result of a game shows them: "12 of 20 · 60%". A game left for a new one is not counted.
+- 🏆 Best times are kept in your browser's local storage, separately for each board, each level of solver help, and for games played with a hint and games played without. A game counts under the most help that was switched on at any point during it, and as a game with hints once a hint has shown. A game is lost at 59:59.
+- 📊 The games you won and lost are counted the same way, per board, level of solver help and use of hints, and the result of a game shows them: "12 of 20 · 60%". A game left for a new one is not counted, and neither is a game in which `0` was pressed.
 
 ## 🧠 How the solver works
 

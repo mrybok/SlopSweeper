@@ -26,6 +26,7 @@ import {
   SEED,
   settingsPanel,
   start,
+  storedBestTimes,
   storedResults,
   test,
   tile,
@@ -209,6 +210,48 @@ test.describe('the end of a game', () => {
     await expect(modal).not.toContainText('0 of 1');
     expect(await storedResults(page)).toEqual({
       '9x9x10:off': { won: 1, lost: 2 },
+    });
+  });
+
+  test('a game with a hint is counted apart from a game without', async ({
+    page,
+  }) => {
+    await start(page);
+    const game = opened(SEED);
+    const modal = resultModal(page);
+
+    await tile(page, FIRST).click();
+    await page.keyboard.press('Enter');
+    await expect(page.locator(HINTED)).toHaveCount(1);
+    await win(page, game);
+    await expect(modal).toContainText('You won');
+    await expect(modal.getByText('Hints').locator('+ dd')).toHaveText('Used');
+    await expect(modal).toContainText('1 of 1 · 100%');
+    await expect(modal).toContainText('New best time');
+
+    // The same board without a hint: its first game and its first time.
+    await modal.getByRole('button', { name: 'Play again' }).click();
+    await tile(page, FIRST).click();
+    await win(page, game);
+    await expect(modal).toContainText('You won');
+    await expect(modal.getByText('Hints').locator('+ dd')).toHaveText(
+      'Not used',
+    );
+    await expect(modal).toContainText('1 of 1 · 100%');
+    await expect(modal).toContainText('New best time');
+    expect(await storedResults(page)).toEqual({
+      '9x9x10': { won: 1, lost: 0 },
+      '9x9x10+hint': { won: 1, lost: 0 },
+    });
+    expect(await storedBestTimes(page)).toEqual({
+      '9x9x10': expect.any(Number),
+      '9x9x10+hint': expect.any(Number),
+    });
+
+    // Reset forgets the games without a hint only.
+    await modal.getByRole('button', { name: 'Reset games won' }).click();
+    expect(await storedResults(page)).toEqual({
+      '9x9x10+hint': { won: 1, lost: 0 },
     });
   });
 

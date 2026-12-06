@@ -119,7 +119,7 @@
             <td><kbd>H</kbd></td>
           </tr>
           <tr>
-            <th scope="row">Open all tiles that are certainly safe 😛</th>
+            <th scope="row">Have the solver make the next move 😛</th>
             <td><kbd>0</kbd></td>
           </tr>
           <tr>
@@ -137,9 +137,11 @@
           back to the tile it was on.
         </li>
         <li>
-          <kbd>0</kbd> has the solver play every certain move for you, so a game it
-          was used in is marked 😛 and its time is not kept. It needs solver help
-          to be on.
+          <kbd>0</kbd> has the solver play for you. It opens every tile that is
+          certainly safe. When there is none it shows a hint, and pressed again
+          it opens the hinted tile, which may be a mine {@render e('🎲')}. A
+          game it was pressed in is marked 😛 and is not counted. It needs
+          solver help to be on.
         </li>
         <li>
           Opening around a number works once the flags next to it match the
@@ -196,12 +198,13 @@
       <h3>{@render e('⏱️')} Best times and games won</h3>
       <p>
         Your best time is kept in this browser for each board and each level of
-        solver help, and so are the games you won and lost there
+        solver help, apart for games played with a hint and games played
+        without, and so are the games you won and lost there
         {@render e('📊')}; the result of a game shows both. A game counts under
-        the most help that was on at any point during it, and is lost at 59:59
-        {@render e('⏰')}. A game in which <kbd>0</kbd> opened tiles for you counts
-        as won or lost, but its time does not count. A game you leave for a new one
-        is not counted at all.
+        the most help that was on at any point during it, as a game with hints
+        once a hint has shown, and is lost at 59:59 {@render e('⏰')}. A game in
+        which <kbd>0</kbd> was pressed is not counted at all: no time, no win, no
+        loss. Neither is a game you leave for a new one.
       </p>
     </div>
   </div>

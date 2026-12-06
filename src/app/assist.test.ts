@@ -84,6 +84,14 @@ describe('timeKey', () => {
     expect(timeKey(MODES.easy, 'percentages')).toBe('9x9x10:percentages');
   });
 
+  it('gives games with a hint a key of their own, at every level', () => {
+    expect(timeKey(MODES.easy, 'auto-flag', true)).toBe('9x9x10+hint');
+    expect(timeKey(MODES.easy, 'shading', true)).toBe('9x9x10:shading+hint');
+    // Without one, the key is what it was before hints were told apart.
+    expect(timeKey(MODES.easy, 'auto-flag', false)).toBe('9x9x10');
+    expect(timeKey(MODES.easy, 'shading', false)).toBe('9x9x10:shading');
+  });
+
   it('does not depend on which way round the board is', () => {
     expect(timeKey({ rows: 30, cols: 16, mines: 99 }, 'off')).toBe(
       timeKey({ rows: 16, cols: 30, mines: 99 }, 'off'),

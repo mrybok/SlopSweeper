@@ -3,13 +3,14 @@ import type { StorageLike } from './bestTimes';
 
 /**
  * How many games the player has won and lost, kept in one `localStorage`
- * entry as a JSON object of `timeKey → { won, lost }`: per board and per
- * level of solver help, as the best times are. Only that entry is ever
- * touched: the origin may be shared with other pages.
+ * entry as a JSON object of `timeKey → { won, lost }`: per board, per level
+ * of solver help and per games with a hint or without, as the best times
+ * are. Only that entry is ever touched: the origin may be shared with other
+ * pages.
  */
 export const RESULTS_STORAGE_KEY = 'websweeper:results:v1';
 
-/** Games finished on one board at one level of solver help. */
+/** Games finished on one board at one level of solver help, with or without hints. */
 export interface Tally {
   readonly won: number;
   readonly lost: number;
@@ -88,7 +89,7 @@ export function recordResult(
   return tally;
 }
 
-/** Forgets the games of one board and level and leaves the others alone. */
+/** Forgets the games kept under one key and leaves the others alone. */
 export function resetTally(
   key: string,
   storage: StorageLike | null = browserStorage(),

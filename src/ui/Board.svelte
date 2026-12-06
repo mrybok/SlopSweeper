@@ -175,7 +175,7 @@
     // Once the game is over its result is in front of the board.
     if (session.outcome !== null) return;
     if (key === '0') {
-      if (!event.repeat) session.openSafe();
+      if (!event.repeat) session.autoMove();
       return;
     }
     if (key === 'h') {

@@ -7,8 +7,8 @@ export const GAVE_UP_TITLE = 'The solver gave up 😓';
 export const GAVE_UP =
   'Too many combinations: some tiles could not be worked out.';
 
-/** Said of a game in which the solver opened tiles for the player. */
-export const TIME_NOT_KEPT = 'Time not kept: the solver opened tiles for you';
+/** Said of a game in which the player had the solver play (the `0` key). */
+export const NOT_COUNTED = 'Not counted: the solver played for you';
 
 /**
  * A risk as the styles take it, in `--risk`: three decimals, which is finer

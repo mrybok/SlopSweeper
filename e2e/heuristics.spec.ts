@@ -5,6 +5,7 @@ import {
   FIRST,
   HINTED,
   minesOf,
+  NOT_COUNTED,
   opened,
   openPanel,
   SAFE_SEED,
@@ -14,7 +15,6 @@ import {
   test,
   tile,
   tiles,
-  TIME_NOT_KEPT,
 } from './helpers';
 
 // The text on how the solver guesses (`docs/heuristics.md`) is a page of the
@@ -97,7 +97,7 @@ test.describe('the text on how the solver guesses', () => {
     await inBar(page, 'Back to the game').click();
     await expectBoard(page, game);
     await expect(page.locator(HINTED)).toHaveCount(0);
-    await expect(page.getByTitle(TIME_NOT_KEPT)).toHaveCount(0);
+    await expect(page.getByTitle(NOT_COUNTED)).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Hint' })).toBeEnabled();
   });
 

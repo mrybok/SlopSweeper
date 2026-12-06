@@ -10,7 +10,7 @@ import type { BoardView, TileIndex } from '../core/types';
 import { ASSIST_STORAGE_KEY } from './assist';
 import { getBestTime, recordTime } from './bestTimes';
 import { BOARD_STORAGE_KEY } from './board';
-import { getTally, recordResult } from './results';
+import { getTally, recordResult, RESULTS_STORAGE_KEY } from './results';
 import { SAFETY_STORAGE_KEY } from './safety';
 import { THEME_STORAGE_KEY } from './theme';
 import type { StorageLike } from './bestTimes';
@@ -620,6 +620,7 @@ describe('GameSession timer and outcome', () => {
       status: 'won',
       timeMs: 12_300,
       assist: 'auto-flag',
+      hinted: false,
       bestMs: 12_300,
       isNewBest: true,
       tally: { won: 1, lost: 0 },
@@ -662,6 +663,7 @@ describe('GameSession timer and outcome', () => {
       status: 'lost',
       timeMs: 4000,
       assist: 'auto-flag',
+      hinted: false,
       bestMs: 9000,
       isNewBest: false,
       tally: { won: 0, lost: 1 },
@@ -753,9 +755,9 @@ describe('GameSession timer and outcome', () => {
 // are provably safe. With those open, tile 1 is.
 const SAFE_APART = ['*.*.', '....', '....'];
 
-describe('GameSession opening what is proven safe', () => {
+describe('GameSession having the solver play', () => {
   it('opens every tile proven safe as one move, and marks the game', async () => {
-    const { calls, client } = manualClient();
+    const { calls, hints, client } = manualClient();
     const { session } = setup(SAFE_APART, client);
     session.reveal(5);
     calls[0]!.resolve(solve(calls[0]!.view));
@@ -763,25 +765,31 @@ describe('GameSession opening what is proven safe', () => {
     expect(session.solver!.safe).toEqual([3, 7, 11]);
     expect(session.cheated).toBe(false);
 
-    session.openSafe();
+    session.autoMove();
     const cells = session.view.cells;
     expect([cells[3], cells[7], cells[11]]).toEqual([1, 1, 0]);
     expect(cells[1]).toBe(CLOSED);
     expect(session.status).toBe('playing');
     expect(session.cheated).toBe(true);
-    // One move, so one solve.
+    // One move, so one solve, and no hint was needed.
     expect(calls).toHaveLength(2);
+    expect(hints).toHaveLength(0);
 
-    // Until that solve answers, the old answer has nothing left to open.
+    // Until that solve answers, the old answer has nothing left to open, so
+    // a hint is asked for, of the position as it is.
     const game = session.game;
-    session.openSafe();
+    session.autoMove();
     expect(session.game).toBe(game);
     expect(calls).toHaveLength(2);
+    expect(hints).toHaveLength(1);
+    expect(hints[0]!.view).toEqual(session.view);
 
+    // The answer proves a tile safe, which is opened without the hint.
     calls[1]!.resolve(solve(calls[1]!.view));
     await settle();
-    session.openSafe();
+    session.autoMove();
     expect(session.view.cells[1]).toBe(2);
+    expect(session.status).toBe('won');
   });
 
   it('leaves a flagged tile closed, as a click does', async () => {
@@ -789,82 +797,338 @@ describe('GameSession opening what is proven safe', () => {
     session.reveal(5);
     await settle();
     session.toggleFlag(7);
-    session.openSafe();
+    session.autoMove();
     const cells = session.view.cells;
     expect([cells[3], cells[7], cells[11]]).toEqual([1, FLAGGED, 0]);
   });
 
-  it('does nothing, and marks nothing, when no tile is proven safe', async () => {
-    const { session } = setup(UNCERTAIN);
-    session.openSafe();
-    expect(session.status).toBe('ready');
+  it('with no tile proven safe, shows a hint, and opens it when called again', async () => {
+    const { hints, client } = manualClient();
+    const { session } = setup(TIED, client);
+    session.reveal(0);
+    const game = session.game;
+
+    session.autoMove();
+    expect(session.game).toBe(game);
+    expect(session.cheated).toBe(true);
+    expect(hints).toHaveLength(1);
+    // Nothing to open until the hint is there, and it is asked for once.
+    session.autoMove();
+    expect(session.game).toBe(game);
+    expect(hints).toHaveLength(1);
+
+    hints[0]!.resolve([2, 6]);
+    await settle();
+    expect(session.hint).toBe(2);
+    expect(session.game).toBe(game);
+
+    session.autoMove();
+    expect(session.view.cells[2]).toBe(2);
+    expect(session.hint).toBeNull();
+    expect(session.status).toBe('playing');
+  });
+
+  it('opens a hint that was asked for with Enter', async () => {
+    const { session } = setup(TIED);
+    session.reveal(0);
+    await settle();
+    session.requestHint();
+    await settle();
+    expect(session.hint).toBe(2);
+    expect(session.cheated).toBe(false);
+    session.autoMove();
+    expect(session.view.cells[2]).toBe(2);
+    expect(session.cheated).toBe(true);
+  });
+
+  it('opens the hinted tile even when it is a mine', async () => {
+    const { session, storage } = setup(UNCERTAIN);
     session.reveal(1);
     session.reveal(3);
     await settle();
     expect(session.solver!.safe).toEqual([]);
-    const game = session.game;
-    session.openSafe();
-    expect(session.game).toBe(game);
-    expect(session.cheated).toBe(false);
-  });
-
-  it('does nothing with solver help off', async () => {
-    const { session } = setup(SAFE_APART, instantClient, { assist: 'off' });
-    session.reveal(5);
+    session.autoMove();
     await settle();
-    const game = session.game;
-    session.openSafe();
-    expect(session.game).toBe(game);
-    expect(session.cheated).toBe(false);
+    // The least likely mine, and a mine all the same.
+    expect(session.hint).toBe(2);
+    session.autoMove();
+    expect(session.status).toBe('lost');
+    expect(session.outcome).toMatchObject({
+      status: 'lost',
+      cheated: true,
+      tally: { won: 0, lost: 0 },
+    });
+    expect(getTally('1x7x3+hint', storage)).toEqual({ won: 0, lost: 0 });
   });
 
-  it('keeps no time for a game it opened tiles in', async () => {
+  it('plays from the first move: a corner is hinted, then opened', () => {
+    const { session, setRandom, running } = setup(TWO_MINES);
+    setRandom(0.6);
+    session.autoMove();
+    expect(session.status).toBe('ready');
+    expect(session.hint).toBe(6);
+    expect(session.cheated).toBe(true);
+    expect(running()).toBe(0);
+
+    session.autoMove();
+    expect(session.status).toBe('playing');
+    expect(session.view.cells[6]).toBe(0);
+    expect(running()).toBe(1);
+  });
+
+  it('picks another tile when the hinted one was flagged since', async () => {
+    const { hints, client } = manualClient();
+    const { session } = setup(TIED, client);
+    session.reveal(0);
+    session.autoMove();
+    hints[0]!.resolve([2, 6]);
+    await settle();
+    expect(session.hint).toBe(2);
+
+    session.toggleFlag(2);
+    const game = session.game;
+    session.autoMove();
+    expect(session.game).toBe(game);
+    // The flag changed the tiles to choose from, so the worker is asked.
+    expect(hints).toHaveLength(2);
+    hints[1]!.resolve([6]);
+    await settle();
+    expect(session.hint).toBe(6);
+    session.autoMove();
+    expect(session.view.cells[2]).toBe(FLAGGED);
+    expect(session.view.cells[6]).not.toBe(CLOSED);
+  });
+
+  it('does nothing, and marks nothing, with solver help off', async () => {
+    const { hints, client } = manualClient();
+    const { session } = setup(SAFE_APART, client, { assist: 'off' });
+    session.autoMove();
+    expect(session.hint).toBeNull();
+    session.reveal(5);
+    const game = session.game;
+    session.autoMove();
+    expect(session.game).toBe(game);
+    expect(session.cheated).toBe(false);
+    expect(hints).toHaveLength(0);
+  });
+
+  it('does nothing once the game is over', () => {
+    const { session } = setup(TWO_MINES);
+    session.reveal(7);
+    session.reveal(1);
+    expect(session.status).toBe('won');
+    session.autoMove();
+    expect(session.cheated).toBe(false);
+    expect(session.outcome).toMatchObject({ cheated: false });
+  });
+
+  it('keeps no time and counts no win for a game it played in', async () => {
     const { session, advance, storage } = setup(TWO_MINES);
     recordTime('3x3x2', 50_000, storage);
+    recordResult('3x3x2', false, storage);
     session.reveal(7);
     await settle();
     advance(12_300);
-    session.openSafe();
+    session.autoMove();
     expect(session.status).toBe('won');
     expect(session.outcome).toEqual({
       status: 'won',
       timeMs: 12_300,
       assist: 'auto-flag',
+      hinted: false,
+      // What the games played by hand left, which this one is not among.
       bestMs: 50_000,
       isNewBest: false,
-      // Counted all the same: the solver's moves were certain ones.
-      tally: { won: 1, lost: 0 },
+      tally: { won: 0, lost: 1 },
       cheated: true,
     });
     expect(getBestTime('3x3x2', storage)).toBe(50_000);
+    expect(getTally('3x3x2', storage)).toEqual({ won: 0, lost: 1 });
   });
 
-  it('counts a lost game it opened tiles in as lost', async () => {
+  it('counts no loss for it either, and starts the next game unmarked', async () => {
     const { session, storage } = setup(SAFE_APART);
     session.reveal(5);
     await settle();
-    session.openSafe();
+    session.autoMove();
     session.reveal(0);
     expect(session.outcome).toMatchObject({
       status: 'lost',
-      tally: { won: 0, lost: 1 },
+      cheated: true,
+      tally: { won: 0, lost: 0 },
     });
-    expect(getTally('3x4x2', storage)).toEqual({ won: 0, lost: 1 });
-  });
-
-  it('says so of a lost game too, and starts the next game unmarked', async () => {
-    const { session } = setup(SAFE_APART);
-    session.reveal(5);
-    await settle();
-    session.openSafe();
-    session.reveal(0);
-    expect(session.outcome).toMatchObject({ status: 'lost', cheated: true });
+    expect(getTally('3x4x2', storage)).toEqual({ won: 0, lost: 0 });
 
     session.newGame();
     expect(session.cheated).toBe(false);
     session.reveal(5);
     session.reveal(0);
-    expect(session.outcome).toMatchObject({ status: 'lost', cheated: false });
+    expect(session.outcome).toMatchObject({
+      status: 'lost',
+      cheated: false,
+      tally: { won: 0, lost: 1 },
+    });
+  });
+
+  it('counts nothing at the time limit either', async () => {
+    const { session, advance, storage } = setup(TIED);
+    session.reveal(0);
+    await settle();
+    session.autoMove();
+    advance(TIME_LIMIT_MS);
+    expect(session.outcome).toMatchObject({ status: 'lost', cheated: true });
+    expect(storage.getItem(RESULTS_STORAGE_KEY)).toBeNull();
+  });
+});
+
+describe('GameSession games with a hint', () => {
+  it('marks a game when a hint shows, not when one is only asked for', async () => {
+    const { hints, client } = manualClient();
+    const { session } = setup(TIED, client);
+    session.reveal(0);
+    session.requestHint();
+    expect(session.hinted).toBe(false);
+    // A move overtakes the answer: no hint was seen.
+    session.reveal(2);
+    hints[0]!.resolve([2, 6]);
+    await settle();
+    expect(session.hinted).toBe(false);
+
+    session.requestHint();
+    hints[1]!.resolve([6]);
+    await settle();
+    expect(session.hint).toBe(6);
+    expect(session.hinted).toBe(true);
+    // It stays marked when the hint is gone.
+    session.toggleFlag(7);
+    session.setSafety(40);
+    expect(session.hint).toBeNull();
+    expect(session.hinted).toBe(true);
+
+    session.newGame();
+    expect(session.hinted).toBe(false);
+  });
+
+  it('is not marked by a hint that found no tile', async () => {
+    const { session } = setup(TWO_MINES);
+    session.reveal(7);
+    await settle();
+    // Tiles 0 and 2 are flagged mines; flag the safe one too.
+    session.toggleFlag(1);
+    session.requestHint();
+    await settle();
+    expect(session.hint).toBeNull();
+    expect(session.hinted).toBe(false);
+  });
+
+  it('keeps the times and the games of games with a hint apart', async () => {
+    const { session, advance, storage } = setup(TWO_MINES);
+    const play = async (ms: number, hint: boolean, last = 1) => {
+      session.newGame();
+      session.reveal(7);
+      await settle();
+      if (hint) {
+        session.requestHint();
+        await settle();
+      }
+      advance(ms);
+      // The mines were flagged for the player; a flagged tile does not open.
+      if (session.view.cells[last] === FLAGGED) session.toggleFlag(last);
+      session.reveal(last);
+      return session.outcome;
+    };
+    expect(await play(30_000, false)).toMatchObject({
+      hinted: false,
+      bestMs: 30_000,
+      isNewBest: true,
+      tally: { won: 1, lost: 0 },
+    });
+    // Faster games with a hint leave that time standing.
+    expect(await play(10_000, true)).toMatchObject({
+      hinted: true,
+      bestMs: 10_000,
+      isNewBest: true,
+      tally: { won: 1, lost: 0 },
+    });
+    expect(await play(5000, true, 0)).toMatchObject({
+      status: 'lost',
+      hinted: true,
+      bestMs: 10_000,
+      tally: { won: 1, lost: 1 },
+    });
+    expect(await play(40_000, false)).toMatchObject({
+      hinted: false,
+      bestMs: 30_000,
+      isNewBest: false,
+      tally: { won: 2, lost: 0 },
+    });
+
+    expect(getBestTime('3x3x2', storage)).toBe(30_000);
+    expect(getBestTime('3x3x2+hint', storage)).toBe(10_000);
+    expect(getTally('3x3x2', storage)).toEqual({ won: 2, lost: 0 });
+    expect(getTally('3x3x2+hint', storage)).toEqual({ won: 1, lost: 1 });
+  });
+
+  it('keeps them apart at every level of help', async () => {
+    const { session, storage } = setup(TWO_MINES, instantClient, {
+      assist: 'shading',
+    });
+    session.reveal(7);
+    await settle();
+    session.requestHint();
+    await settle();
+    session.reveal(1);
+    expect(session.outcome).toMatchObject({ assist: 'shading', hinted: true });
+    expect(getBestTime('3x3x2:shading+hint', storage)).not.toBeNull();
+    expect(getBestTime('3x3x2:shading', storage)).toBeNull();
+    expect(getTally('3x3x2:shading+hint', storage)).toEqual({
+      won: 1,
+      lost: 0,
+    });
+  });
+
+  it('counts a hint before the first move, and the help it was shown at', () => {
+    const { session } = setup(TWO_MINES, instantClient, { assist: 'shading' });
+    session.requestHint();
+    expect(session.hint).not.toBeNull();
+    expect(session.hinted).toBe(true);
+    // No longer free to lower: a hint is help, and it has been shown.
+    session.setAssist('off');
+    expect(session.hint).toBeNull();
+    expect(session.assistUsed).toBe('shading');
+    session.setAssist('percentages');
+    expect(session.assistUsed).toBe('percentages');
+
+    session.reveal(7);
+    session.reveal(1);
+    expect(session.outcome).toMatchObject({
+      assist: 'percentages',
+      hinted: true,
+    });
+  });
+
+  it('resets the time and the games of games like the finished one only', async () => {
+    const { session, storage } = setup(TWO_MINES);
+    recordTime('3x3x2', 50_000, storage);
+    recordResult('3x3x2', true, storage);
+    session.reveal(7);
+    await settle();
+    session.requestHint();
+    await settle();
+    session.reveal(1);
+    expect(session.outcome).toMatchObject({ hinted: true, isNewBest: true });
+
+    // A new game has begun to be set up, which changes nothing of this.
+    session.resetBestTime();
+    session.resetTally();
+    expect(session.outcome).toMatchObject({
+      bestMs: null,
+      tally: { won: 0, lost: 0 },
+    });
+    expect(getBestTime('3x3x2+hint', storage)).toBeNull();
+    expect(getTally('3x3x2+hint', storage)).toEqual({ won: 0, lost: 0 });
+    expect(getBestTime('3x3x2', storage)).toBe(50_000);
+    expect(getTally('3x3x2', storage)).toEqual({ won: 1, lost: 0 });
   });
 });
 
@@ -972,6 +1236,7 @@ describe('GameSession solver help', () => {
     session.setAssist('auto-flag');
     expect(win(30_000)).toMatchObject({
       assist: 'auto-flag',
+      hinted: false,
       bestMs: 30_000,
       isNewBest: true,
     });

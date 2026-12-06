@@ -3,7 +3,7 @@
   import { GAME_HASH, HEURISTICS_HASH } from '../app/route';
   import type { Route } from '../app/route';
   import type { GameSession } from '../app/session.svelte';
-  import { residualText, riskStyle, TIME_NOT_KEPT } from './format';
+  import { NOT_COUNTED, residualText, riskStyle } from './format';
   import HelpModal from './HelpModal.svelte';
   import Icon from './Icon.svelte';
   import {
@@ -97,7 +97,7 @@
           <span class="figure">{residualText(session.solver)}</span>
         </span>
       {/if}
-      <span class="stat" title={session.cheated ? TIME_NOT_KEPT : 'Time'}>
+      <span class="stat" title={session.cheated ? NOT_COUNTED : 'Time'}>
         {#if session.cheated}
           <span aria-hidden="true">😛</span>
         {:else}
