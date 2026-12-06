@@ -42,6 +42,7 @@ The whole game can be played from the keyboard:
 - 🚩 Tiles the solver proves to be mines are flagged for you.
 - 💡 A hint points at a tile that is provably safe if one exists, otherwise at the tile with the lowest risk by the weights of the slider. Near the end of a game it tries every way the game could go and points at the tile that wins most often, which is sometimes not the one with the lowest figure. Both win more games than the least likely mine alone (see [Benchmarks](#-benchmarks)). The first hint is always a corner.
 - ⚙️ The sliders button in the top bar opens the settings: the board, solver help, the theme, and a button that starts the board over.
+- 📖 The book button beside it opens [How the solver guesses](docs/heuristics.md) inside the game: the rules a hint goes by, with pictures. The game in progress waits, and the same button leads back to it.
 - How much the solver shows is up to you: "Solver help" in the settings has four levels, each adding to the one before. **Off** is plain Minesweeper, with no hints. **Shading** colours the tiles. **Percentages** adds the figures. **Auto-flag**, the default, also places the flags. The choice is remembered.
 - Easy is 9×9 with 10 mines, Normal 16×16 with 40, Difficult 16×30 with 99 (turned to 30×16 on a tall screen). Custom goes from 2×2 to 30×30.
 - 🌗 The page is light or dark as your device is set, or held to one of the two in the settings.
@@ -64,7 +65,7 @@ All counts are exact integers (`bigint`); a tile is reported as certain only whe
 
 The solver is checked against a brute-force enumerator on thousands of small positions and plays a few hundred full games in the test suite. On expert boards a solve takes well under a millisecond. Playing its own hints (open what is proven safe, otherwise the tile that is best by its chance of being safe and, for a ninth as much, its chance of proving another tile safe, and near the end the tile that wins most often when every line of play is tried) it wins 40.7% of expert games, 78.3% of intermediate and 91.7% of beginner ones (200,000 expert games, 100,000 of each of the others).
 
-What it does when it has to guess, rule by rule and with pictures, is in [How the solver guesses](docs/heuristics.md).
+What it does when it has to guess, rule by rule and with pictures, is in [How the solver guesses](docs/heuristics.md). The game shows the same page, under the book button of its top bar.
 
 ## 📊 Benchmarks
 
@@ -171,6 +172,7 @@ Built with Svelte 5, TypeScript and Vite. The styles are its own (`src/app.css` 
 - `src/core/` — the game engine and the solver. Pure TypeScript with no DOM access.
 - `src/app/` — the game session, the solver's web worker, best times.
 - `src/ui/` — Svelte components.
+- `docs/heuristics.md` — the page on the guessing rules. It is read here on GitHub and shown by the game as well: `build/` turns it into HTML when the app is built, so the app still ships no library of its own.
 - `e2e/` — browser tests (Playwright), including touch input on an emulated phone.
 - `sim/` — the policy simulator, a Node command-line tool.
 

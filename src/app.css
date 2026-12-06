@@ -82,6 +82,26 @@
   color-scheme: dark;
 }
 
+/* A picture drawn once for each theme is two images, of which the one for
+   the other theme is put away. `light-dark()` holds colours only, so this
+   says over again which theme applies. */
+:root[data-theme='light'] .only-dark,
+:root[data-theme='dark'] .only-light {
+  display: none !important;
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) .only-dark {
+    display: none !important;
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .only-light {
+    display: none !important;
+  }
+}
+
 *,
 *::before,
 *::after {
@@ -268,7 +288,8 @@ kbd {
   opacity: 0.35;
 }
 
-.icon-btn[aria-expanded='true'] {
+.icon-btn[aria-expanded='true'],
+.icon-btn[aria-current='page'] {
   background-color: var(--accent-soft);
   color: var(--accent);
 }

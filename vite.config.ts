@@ -1,12 +1,18 @@
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { defineConfig } from 'vitest/config';
+import { markdown } from './build/markdown.ts';
 
 export default defineConfig({
   // Relative asset paths, so the build works from any GitHub Pages sub-path.
   base: './',
-  plugins: [svelte()],
+  plugins: [
+    svelte(),
+    // The page on how the solver guesses is `docs/heuristics.md`, shown by
+    // the app as well; its links to other files lead to the repository.
+    markdown({ files: 'https://github.com/mrybok/SlopSweeper/blob/main/' }),
+  ],
   test: {
-    include: ['src/**/*.test.ts', 'sim/**/*.test.ts'],
+    include: ['src/**/*.test.ts', 'sim/**/*.test.ts', 'build/**/*.test.ts'],
     passWithNoTests: true,
     // The tests that play whole games or check against the brute-force oracle
     // take seconds, and several times longer on a busy CI runner. The default

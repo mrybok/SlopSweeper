@@ -222,13 +222,19 @@ test.describe('touch', () => {
     const oneLine = async () => {
       const width = page.viewportSize()!.width;
       const centres: number[] = [];
-      for (const part of [
-        page.locator('.brand'),
+      const parts = [
         page.getByTitle('Chance of a mine on a tile away from every number'),
         page.getByTitle('Time', { exact: true }),
         page.getByTitle('Mines left'),
+        page.getByRole('button', { name: 'Hint' }),
+        page.getByRole('button', { name: 'How to play' }),
+        page.getByRole('link', { name: 'How the solver guesses' }),
         page.getByRole('button', { name: 'Settings' }),
-      ]) {
+      ];
+      // The mark gives its room up on a narrow phone.
+      const brand = page.locator('.brand');
+      if (await brand.isVisible()) parts.push(brand);
+      for (const part of parts) {
         const box = (await part.boundingBox())!;
         centres.push(box.y + box.height / 2);
         expect(box.x).toBeGreaterThanOrEqual(0);
@@ -266,6 +272,8 @@ test.describe('touch', () => {
     for (const part of [
       mark,
       page.getByTitle('Mines left'),
+      page.getByRole('button', { name: 'Hint' }),
+      page.getByRole('link', { name: 'How the solver guesses' }),
       page.getByRole('button', { name: 'Settings' }),
     ]) {
       const box = (await part.boundingBox())!;

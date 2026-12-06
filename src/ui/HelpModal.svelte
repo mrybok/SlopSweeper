@@ -6,7 +6,8 @@
   } from '../app/assist';
   import Icon from './Icon.svelte';
   import type { AssistLevel } from '../app/assist';
-  import { closeIcon, hintIcon, slidersIcon } from './icons';
+  import { HEURISTICS_HASH } from '../app/route';
+  import { bookIcon, closeIcon, hintIcon, slidersIcon } from './icons';
 
   const LEVEL_EMOJI: Readonly<Record<AssistLevel, string>> = {
     off: '🙈',
@@ -29,6 +30,11 @@
     if (event.target === event.currentTarget) {
       (event.currentTarget as HTMLDialogElement).close();
     }
+  }
+
+  /** A link to another page of the app must not leave this lying over it. */
+  function leave(event: MouseEvent): void {
+    (event.currentTarget as Element).closest('dialog')?.close();
   }
 </script>
 
@@ -171,6 +177,12 @@
         that touches no number.
       </p>
       <p>
+        <Icon svg={bookIcon} /> opens
+        <a href={HEURISTICS_HASH} onclick={leave}>How the solver guesses</a>:
+        the rules a hint goes by, one by one, with pictures and with how many
+        more games each of them wins {@render e('📖')}. The game waits for you.
+      </p>
+      <p>
         <Icon svg={slidersIcon} /> opens the settings, where
         <em>Solver help</em> sets how much of this you get:
       </p>
@@ -287,6 +299,11 @@
 
   li + li {
     margin-top: 0.4rem;
+  }
+
+  a {
+    color: var(--accent);
+    text-underline-offset: 0.15em;
   }
 
   .levels {

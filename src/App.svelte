@@ -1,14 +1,23 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
+  import { routeOf } from './app/route';
   import { GameSession } from './app/session.svelte';
   import Board from './ui/Board.svelte';
+  import Heuristics from './ui/Heuristics.svelte';
   import Navbar from './ui/Navbar.svelte';
   import ResultModal from './ui/ResultModal.svelte';
   import SolverToast from './ui/SolverToast.svelte';
 
   const session = new GameSession();
   onDestroy(() => session.dispose());
+
+  // What is shown under the top bar: the game, or the text on how the solver
+  // guesses. It goes by the address, so the browser's Back leads back and a
+  // link can lead straight to the text. The session lives on either way: a
+  // game in progress is still there after a look at the text.
+  let hash = $state(location.hash);
+  const route = $derived(routeOf(hash));
 
   const deviceIsDark = new MediaQuery('(prefers-color-scheme: dark)');
 
@@ -34,6 +43,8 @@
 
   function onkeydown(event: KeyboardEvent): void {
     if (event.key !== 'Enter' || event.repeat) return;
+    // A hint is for a board that can be seen.
+    if (route.page !== 'game') return;
     const target = event.target instanceof Element ? event.target : null;
     // Enter keeps its usual meaning in controls; a tile is not one of those.
     const inControl =
@@ -43,14 +54,29 @@
   }
 </script>
 
-<svelte:window {onkeydown} />
+<svelte:window {onkeydown} onhashchange={() => (hash = location.hash)} />
+
+<svelte:head>
+  <title>
+    {route.page === 'game'
+      ? 'WebSweeper'
+      : 'How the solver guesses · WebSweeper'}
+  </title>
+</svelte:head>
 
 <div class="page">
-  <Navbar {session} />
-  <Board {session} />
+  <Navbar {session} page={route.page} />
+  <!-- The board is taken off the page while the text shows, and its keys
+       with it: `0` or Shift + N must not act on a game nobody is looking at. -->
+  {#if route.page === 'game'}
+    <Board {session} />
+  {:else}
+    <Heuristics section={route.section} />
+  {/if}
 </div>
 
-{#if session.outcome}
+<!-- The result lies over the board, so it waits for the board to be back. -->
+{#if session.outcome && route.page === 'game'}
   <ResultModal {session} outcome={session.outcome} />
 {/if}
 

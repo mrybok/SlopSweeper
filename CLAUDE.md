@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 A browser Minesweeper ("WebSweeper" in the UI) with a built-in solver that annotates every closed tile with its exact mine probability after each move. It is a static site (HTML + CSS + JS only, no server) deployed to GitHub Pages.
 
-Stack: Svelte 5 (runes, no SvelteKit) + TypeScript, built by Vite. The styles are the project's own (`src/app.css` and the components); there is no CSS framework and no runtime dependency at all. See "Styles and themes" below.
+Stack: Svelte 5 (runes, no SvelteKit) + TypeScript, built by Vite. The styles are the project's own (`src/app.css` and the components); there is no CSS framework and no runtime dependency at all (`marked` runs when the app is built, never in the browser). See "Styles and themes" below.
 
 ## Commands
 
@@ -16,8 +16,8 @@ Package manager is pnpm. `pnpm-workspace.yaml` sets `minimumReleaseAge: 10080`, 
 - `pnpm build` / `pnpm preview` — production build into `dist/` and serve it
 - `pnpm e2e` — Playwright browser tests in `e2e/`. Builds and serves the production build itself (port 4173). `pnpm e2e e2e/touch.spec.ts` or `-g "name"` for a subset.
 - `pnpm sim` — plays seeded games with each guessing policy and compares their win rates; see "Policies and the simulator" below. `pnpm sim --help` lists the options.
-- `pnpm test` — Vitest, one run (`src/**/*.test.ts` and `sim/**/*.test.ts`); `pnpm vitest run path/to/file.test.ts` or `-t "name"` for a single test. Add `--silent=false` to see `console.log` from passing tests.
-- `pnpm check` — svelte-check (type checking for `.ts` and `.svelte`), then `tsc` over `e2e/` and `playwright.config.ts`, and over `sim/`
+- `pnpm test` — Vitest, one run (`src/**/*.test.ts`, `sim/**/*.test.ts` and `build/**/*.test.ts`); `pnpm vitest run path/to/file.test.ts` or `-t "name"` for a single test. Add `--silent=false` to see `console.log` from passing tests.
+- `pnpm check` — svelte-check (type checking for `.ts` and `.svelte`), then `tsc` over `e2e/` and `playwright.config.ts`, over `sim/` and over `build/`
 - `pnpm lint` — oxlint (warnings do not fail it, but keep it clean)
 - `pnpm format` / `pnpm format:check` — Prettier
 - `pnpm verify` — format check, lint, type check, unit tests, build, and a 40-game run of the simulator on two threads (`sim:smoke`); run before committing. It does not run the browser tests. CI runs `pnpm verify` and then `pnpm e2e`, and so does the deploy workflow before it publishes.
@@ -53,6 +53,7 @@ src/
     results.ts  games won and lost, per board and level of help
     board.ts    the board the player chose, and remembering it
     assist.ts   levels of solver help, best-time keys
+    route.ts    what the address asks for: the game, or the text on the solver
     theme.ts    light, dark or as the device is set
     safety.ts   the player's weight of safety against progress
   ui/           Svelte components, icons, formatting helpers; keys.ts maps a key
@@ -60,10 +61,11 @@ src/
   App.svelte, main.ts, app.css
 e2e/            Playwright tests; may import from src/core/ only
 docs/           the README's screenshots, and heuristics.md with its figures
+build/          the Vite plugin that makes heuristics.md the HTML the app shows
 sim/            the policy simulator (Node); may import from src/core/ only
 ```
 
-`core/` imports nothing outside `core/`. `app/` imports `core/`. `ui/` imports `app/` and `core/`. Tests sit beside the code they test.
+`core/` imports nothing outside `core/`. `app/` imports `core/`. `ui/` imports `app/` and `core/`, and `Heuristics.svelte` imports `docs/heuristics.md`. `build/` is imported by `vite.config.ts` only. Tests sit beside the code they test.
 
 ## Engine (`src/core/game.ts`)
 
@@ -146,6 +148,14 @@ A `GuessPolicy` chooses the tile to open when the solver proves none safe, the f
 - The positions in the diagrams are real ones (an easy game from a seed, a 4×4 game for the endgame), and every figure in them was computed with `solveCounted`, `provenAfter`, `tradeTiles` and `endgameChoice`, not worked out by hand. The script that drew them is not in the repository. A diagram whose numbers no longer hold (another weight, another way of placing mines) has to be computed again, not edited.
 - Headings there that are linked to have an emoji without a variation selector (✅, not ⚖️): GitHub leaves the selector in the anchor, and the link breaks.
 
+The game shows the same file, in place of the board (`Heuristics.svelte`, the book link in the top bar). The text is written for GitHub and stays that way; what the app needs different is made when it is built:
+
+- `build/markdown.ts` is a Vite plugin: a `.md` file imported by the app is a module whose default export is its HTML (`renderMarkdown`, with `marked`, a dev dependency). Headings get the ids GitHub gives them (`slug`). A `<picture>` becomes two images, `.only-light` and `.only-dark`, each with its size written on it; `app.css` puts away the one of the other theme, by the theme the player chose and not the device's alone. A link to another file of the repository leads to GitHub, every link out of the app opens in a tab of its own (in the same tab it would end the game in progress), and a table is wrapped to scroll sideways.
+- An image that is not such a `<picture>` (light `<img>`, dark `<source>`, nothing but `width` and `alt` on it) fails the build, on purpose. `build/markdown.test.ts` renders the real file and checks that every link within it has its heading.
+- Which of the two shows goes by the address (`route.ts`): nothing after the `#` is the game, `#heuristics` the text, `#heuristics/<id>` a section of it. The text's own links are plain `#id` for GitHub, so `withSectionLinks` rewrites them, and `Heuristics.svelte` scrolls to the heading itself: the page scrolls inside `main`, not in the window.
+- The session lives in `App.svelte` and so outlives a look at the text: the game in progress is there on return, and its clock runs on. `Board.svelte` is taken off the page meanwhile, and its window-level keys with it (`0`, Shift+`N`); Enter and the hint button are held back in `App.svelte` and `Navbar.svelte`, and a result waits for the board. Keep it so: no key may act on a board that is not showing.
+- The HTML is fetched when the text is first opened (a dynamic `import`), so the game does not carry it.
+
 ## UI (`src/ui/`)
 
 - `Tile.svelte` gets its `risk` from `Board.svelte` and prints it on the tiles next to a number; when the risk is weighed against progress (`weighed`) it prints it on every closed tile, since tiles away from the numbers then differ. The top bar's figure stays the plain mine chance, and is shaded by that chance as a tile would be, while the tiles are shaded at all (a game in play).
@@ -157,8 +167,8 @@ A `GuessPolicy` chooses the tile to open when the solver proves none safe, the f
 - The whole game can be played from the keyboard. `Board.svelte` keeps a `cursor`, the one tile with `tabindex="0"` (a roving tab stop; a tile that takes the focus becomes it), and a window-level handler moves it: the arrows, Home/End, Page Up/Page Down and `U` `I` `J` `K` for the corners (`cursorAfter` in `keys.ts`), `H` to the hinted tile, `0` for `openSafe`, Shift+`N` for a new game. The handler leaves a key alone when Ctrl, Alt or Meta is held (those are the browser's: Ctrl+F, Ctrl+K), when the focus is in an input (the sliders move by the same keys) or in the help dialog, and, but for Shift+`N`, while a result is showing. With no tile focused a first arrow only shows the cursor.
 - Space on a tile reaches `onclick` as a click with `detail === 0`. That is how a number tells Space (open the tiles around it, as a double click does) from one click of the mouse, which must go on doing nothing there.
 - New-game is Shift+`N` and not a bare letter on purpose: it sits beside `J` and `H`, and a slip must not end a game.
-- `HelpModal.svelte` ("How to play", the **?** button) is the in-game list of controls. It is a native `<dialog>` opened with `showModal()`. When a control is added or changed, update it, the README's table and the tooltips (`title` attributes) together. Its emojis are decoration and go through the `e` snippet, which hides them from screen readers; 😛 is the mark of a game and is plain text.
-- The top bar (`Navbar.svelte`) is one line that never wraps: the name is cut short before anything else gives way. A new item in it has to fit at 320 px; `e2e/touch.spec.ts` checks that. That is why the theme and the new-game button are in the settings panel and not in the bar; the new-game button is also kept away from the hint button on purpose, since a slip must not end a game.
+- `HelpModal.svelte` ("How to play", the **?** button) is the in-game list of controls. It is a native `<dialog>` opened with `showModal()`. When a control is added or changed, update it, the README's table and the tooltips (`title` attributes) together. Its link to the text on the solver closes the dialog first, which would otherwise lie over the text. Its emojis are decoration and go through the `e` snippet, which hides them from screen readers; 😛 is the mark of a game and is plain text.
+- The top bar (`Navbar.svelte`) is one line that never wraps: the name is cut short before anything else gives way, and at 400 px and below the mark goes too, which is what made room for the fourth button (the link to the text on the solver). At 320 px a few pixels are left, so a new item there has to take the place of something; `e2e/touch.spec.ts` checks the fit. That is why the theme and the new-game button are in the settings panel and not in the bar; the new-game button is also kept away from the hint button on purpose, since a slip must not end a game.
 - The settings panel (`#settings`, `ModeControls.svelte` inside it) opens and closes by its button, and closes on Escape or a press elsewhere on the page. It does not open on hover, as the panel of the original did. After a game is started from it by touch it closes itself.
 - `SolverToast.svelte` is the message for a `partial` answer (the solver gave up on part of the position): it lies over the bottom of the page for a few seconds, or until closed, and moves nothing. It comes up when the solver starts giving up, not on every move made while it still does, and not with help off or once the game is over.
 - `ResultModal.svelte` shows the best time and the games won (`tallyText`), each with a Reset button of its own; the two are told apart by their `aria-label`. `ResultModal.svelte` lies over the board, so "View board" puts it aside: what is left is a strip along the bottom with the result and "Play again". The next result is shown in full again. Its wrapper lets clicks through, so the top bar works behind it.
@@ -187,6 +197,7 @@ Playwright runs the production build in an installed browser (Edge on Windows, C
 - The tests do not compare colours with values written in them. A closed tile's shade is read as its `--risk` (`shades`, `shadeOf`), the hinted tile is `.tile.hint` (`HINTED`) and a proven safe one `.tile.safe`. `settings.spec.ts` checks the themes by whether the page's background is darker than its text, and `assist.spec.ts` checks that the top bar's figure has the colour of a tile on the page.
 - A position the real solver gives up on takes a long game on a large board to reach. `toast.spec.ts` instead marks the worker's answers `partial` on their way to the page (`givesUpOnDemand`), which depends on the shape of `WorkerResponse`; change the two together.
 - Long presses go through the browser's touch input (`Input.dispatchTouchEvent`), not synthetic DOM events. This is still an emulated phone, not a real one.
+- `heuristics.spec.ts` is about the text on the solver as a page of the app: that the game survives a look at it, that no key reaches the board meanwhile, and that the pictures showing are the ones of the theme in use. It counts the pictures (seven diagrams, two views of the game); a picture added to the text changes those numbers.
 - Every test fails if the page logs an error or throws.
 
 Look at layout changes in a browser as well; the tests check geometry, not appearance.

@@ -1,6 +1,8 @@
 // Icons are inlined as SVG markup at build time, so there is no icon font and
 // nothing to fetch. Each is a build-time asset, safe to render with {@html}.
 import restart from 'bootstrap-icons/icons/arrow-clockwise.svg?raw';
+import back from 'bootstrap-icons/icons/arrow-left.svg?raw';
+import book from 'bootstrap-icons/icons/book.svg?raw';
 import system from 'bootstrap-icons/icons/circle-half.svg?raw';
 import clock from 'bootstrap-icons/icons/clock-fill.svg?raw';
 import dice from 'bootstrap-icons/icons/dice-5-fill.svg?raw';
@@ -18,6 +20,8 @@ import trophy from 'bootstrap-icons/icons/trophy-fill.svg?raw';
 import close from 'bootstrap-icons/icons/x-lg.svg?raw';
 import mine from './bomb-solid.svg?raw';
 
+export const backIcon: string = back;
+export const bookIcon: string = book;
 export const chanceIcon: string = dice;
 export const clockIcon: string = clock;
 export const closeIcon: string = close;

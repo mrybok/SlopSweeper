@@ -1,10 +1,13 @@
 <script lang="ts">
   import { assistAtLeast } from '../app/assist';
+  import { GAME_HASH, HEURISTICS_HASH } from '../app/route';
+  import type { Route } from '../app/route';
   import type { GameSession } from '../app/session.svelte';
   import { residualText, riskStyle, TIME_NOT_KEPT } from './format';
   import HelpModal from './HelpModal.svelte';
   import Icon from './Icon.svelte';
   import {
+    bookIcon,
     chanceIcon,
     clockIcon,
     helpIcon,
@@ -14,13 +17,22 @@
   } from './icons';
   import ModeControls from './ModeControls.svelte';
 
-  let { session }: { session: GameSession } = $props();
+  interface Props {
+    session: GameSession;
+    /** What is showing under the bar: the game, or the text on the solver. */
+    page: Route['page'];
+  }
+
+  let { session, page }: Props = $props();
 
   /** Whether the settings panel is showing. */
   let open = $state(false);
   let bar = $state<HTMLElement>();
   /** Whether the "How to play" dialog is showing. */
   let help = $state(false);
+
+  /** Whether the text on how the solver guesses is showing, not the game. */
+  const reading = $derived(page === 'heuristics');
 
   const playing = $derived(
     session.status === 'ready' || session.status === 'playing',
@@ -48,8 +60,12 @@
     if (event.key === 'Escape') open = false;
   }
 
-  /** After a game is started from the panel by touch, get out of its way. */
+  /**
+   * After a game is started from the panel: back to the board if the text
+   * was showing, and by touch the panel gets out of the way.
+   */
   function onplay(): void {
+    if (reading) location.hash = GAME_HASH;
     if (!window.matchMedia('(hover: hover)').matches) open = false;
   }
 </script>
@@ -100,7 +116,7 @@
         class="icon-btn hint"
         aria-label="Hint"
         title={hintTitle}
-        disabled={!playing || session.assist === 'off'}
+        disabled={!playing || session.assist === 'off' || reading}
         onclick={() => session.requestHint()}
       >
         <Icon svg={hintIcon} />
@@ -115,6 +131,19 @@
       >
         <Icon svg={helpIcon} />
       </button>
+      <!-- A link, not a button: it changes the address, which is what says
+           whether the text or the game is showing. -->
+      <a
+        class="icon-btn"
+        href={reading ? GAME_HASH : HEURISTICS_HASH}
+        aria-label={reading ? 'Back to the game' : 'How the solver guesses'}
+        aria-current={reading ? 'page' : undefined}
+        title={reading
+          ? 'Back to the game'
+          : 'How the solver guesses: the rules a hint goes by'}
+      >
+        <Icon svg={bookIcon} />
+      </a>
       <button
         type="button"
         class="icon-btn"
@@ -265,7 +294,8 @@
   }
 
   /* Keep the bar on one line on a phone: the figures lose their frames
-     (but for the shaded one) first, then the name goes, then the first figure's sign. */
+     (but for the shaded one) first, then the name goes, then the mark,
+     then the first figure's sign and what lies between the parts. */
   @media (max-width: 560px) {
     .row {
       gap: 0.5rem;
@@ -296,13 +326,38 @@
     }
   }
 
+  /* Four buttons and three figures leave the mark no room: the figures
+     start at the left edge. */
+  @media (max-width: 400px) {
+    .brand {
+      display: none;
+    }
+
+    .row {
+      grid-template-columns: auto 1fr;
+    }
+  }
+
   @media (max-width: 350px) {
+    .row {
+      gap: 0.25rem;
+      padding: 0 0.375rem;
+    }
+
+    .stats {
+      gap: 0.5rem;
+    }
+
     .stat:first-child:not(:only-child) .sign {
       display: none;
     }
 
+    .actions {
+      gap: 0;
+    }
+
     .actions :global(.icon-btn) {
-      width: 2rem;
+      width: 1.875rem;
     }
   }
 
