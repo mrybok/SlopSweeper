@@ -23,6 +23,12 @@ export interface Position {
    * else, so that a game can be replayed.
    */
   readonly random: () => number;
+  /**
+   * Told of each pick a policy makes at random: the tile, and how many
+   * tiles, equal by the policy's rule, it was picked among. For whoever
+   * plays the game to keep count of; a policy only calls it.
+   */
+  readonly picked?: (tile: TileIndex, among: number) => void;
 }
 
 /**
@@ -38,18 +44,21 @@ export interface NamedPolicy {
   readonly guess: GuessPolicy;
 }
 
-function randomOf(tiles: readonly TileIndex[], next: () => number): TileIndex {
-  return tiles[Math.floor(next() * tiles.length)]!;
+/** A random one of `tiles`, which the policy's rule holds equal. */
+function randomOf(tiles: readonly TileIndex[], position: Position): TileIndex {
+  const tile = tiles[Math.floor(position.random() * tiles.length)]!;
+  position.picked?.(tile, tiles.length);
+  return tile;
 }
 
 const first: GuessPolicy = ({ view, solver }) => safestTiles(view, solver)[0]!;
 
-const random: GuessPolicy = ({ view, solver, random: next }) =>
-  randomOf(safestTiles(view, solver), next);
+const random: GuessPolicy = (position) =>
+  randomOf(safestTiles(position.view, position.solver), position);
 
 /** As `random`, but among equals a corner before a side before the rest. */
-const border: GuessPolicy = ({ view, solver, random: next }) =>
-  randomOf(borderTiles(view, solver), next);
+const border: GuessPolicy = (position) =>
+  randomOf(borderTiles(position.view, position.solver), position);
 
 /**
  * As `random`, but among equals one with the highest `score`, which looks at
@@ -57,8 +66,8 @@ const border: GuessPolicy = ({ view, solver, random: next }) =>
  * incomplete, plays as `border`.
  */
 function lookahead(score: Score): GuessPolicy {
-  return ({ view, solver, random: next }) =>
-    randomOf(lookaheadTiles(view, solver, score), next);
+  return (position) =>
+    randomOf(lookaheadTiles(position.view, position.solver, score), position);
 }
 
 /**
@@ -67,11 +76,13 @@ function lookahead(score: Score): GuessPolicy {
  * one of equals. When the solver's answer or a count is incomplete, plays as
  * `lookahead(progressLayouts)`.
  */
-const trade: GuessPolicy = ({ view, solver, random: next }) =>
-  randomOf(
+const trade: GuessPolicy = (position) => {
+  const { view, solver } = position;
+  return randomOf(
     tradeTiles(view, solver) ?? lookaheadTiles(view, solver, progressLayouts),
-    next,
+    position,
   );
+};
 
 /**
  * As `otherwise`, but once few layouts are left (`ENDGAME_MAX_LAYOUTS`), the
@@ -92,13 +103,14 @@ function endgame(otherwise: GuessPolicy): GuessPolicy {
  * proves to be mines are left out, which is still certainty and not
  * probability.
  */
-const unweighted: GuessPolicy = ({ view, solver, random: next }) => {
+const unweighted: GuessPolicy = (position) => {
+  const { view, solver } = position;
   const mines = new Set(solver.mines);
   const tiles: TileIndex[] = [];
   for (let tile = 0; tile < view.cells.length; tile++) {
     if (view.cells[tile] === CLOSED && !mines.has(tile)) tiles.push(tile);
   }
-  return randomOf(tiles, next);
+  return randomOf(tiles, position);
 };
 
 /** Where a game's first click goes. */

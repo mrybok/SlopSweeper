@@ -59,6 +59,49 @@ function playStuck(): void {
   for (let seed = 1; seed <= 10; seed++) playGame(EASY, seed, stuck);
 }
 
+/** Plays as `first` and says its tile was picked among `among`. */
+function sayingAmong(among: number): GuessPolicy {
+  return (position) => {
+    const tile = first(position);
+    position.picked?.(tile, among);
+    return tile;
+  };
+}
+
+/** Plays as `first` and says it picked another tile among five. */
+const setAside: GuessPolicy = (position) => {
+  const tile = first(position);
+  const other = position.view.cells.findIndex(
+    (cell, index) => cell === CLOSED && index !== tile,
+  );
+  position.picked?.(other, 5);
+  return tile;
+};
+
+/**
+ * A policy for one game: at the first click it says it picked the last tile
+ * among four and opens another; at its next guess it opens that last tile,
+ * if still closed, without a word. Otherwise as `first`.
+ */
+function pickedEarlier(): { policy: GuessPolicy; opened: () => boolean } {
+  let other = -1;
+  let opened = false;
+  const policy: GuessPolicy = (position) => {
+    const { cells } = position.view;
+    if (other === -1) {
+      other = cells.length - 1;
+      position.picked?.(other, 4);
+      return first(position);
+    }
+    if (!opened && cells[other] === CLOSED) {
+      opened = true;
+      return other;
+    }
+    return first(position);
+  };
+  return { policy, opened: () => opened };
+}
+
 const wins = (policy: GuessPolicy): number =>
   playRange(EASY, policy, 1, 60).won.reduce((sum, won) => sum + won, 0);
 
@@ -117,6 +160,62 @@ describe('playGame', () => {
     expect(record.partial).toBeLessThanOrEqual(record.solves);
   });
 
+  describe('counts the guesses left to chance', () => {
+    it('as the picks among several tiles, and how many tiles', () => {
+      for (let seed = 1; seed <= 20; seed++) {
+        const record = playGame(EASY, seed, sayingAmong(3));
+        expect(record.tied).toBe(record.guesses);
+        expect(record.equals).toBe(3 * record.guesses);
+      }
+    });
+
+    it('not a pick among one tile, nor a choice without a pick', () => {
+      for (let seed = 1; seed <= 20; seed++) {
+        expect(playGame(EASY, seed, sayingAmong(1))).toMatchObject({
+          tied: 0,
+          equals: 0,
+        });
+        expect(playGame(EASY, seed, first)).toMatchObject({
+          tied: 0,
+          equals: 0,
+        });
+      }
+    });
+
+    it('not a pick the policy then set aside for another tile', () => {
+      const record = playGame(EASY, 1, setAside);
+      expect(record.guesses).toBeGreaterThan(0);
+      expect(record).toMatchObject({ tied: 0, equals: 0 });
+    });
+
+    it('not a pick made at an earlier guess', () => {
+      let openedLater = 0;
+      for (let seed = 1; seed <= 20; seed++) {
+        const late = pickedEarlier();
+        const record = playGame(EASY, seed, late.policy);
+        expect(record, `seed ${seed}`).toMatchObject({ tied: 0, equals: 0 });
+        if (late.opened()) openedLater++;
+      }
+      expect(openedLater).toBeGreaterThan(0);
+    });
+
+    it('with the registered policies: a random first click counts, a fixed one does not', () => {
+      const corner = POLICIES.get('random-corner')!.guess;
+      let tiedAfter = 0;
+      for (let seed = 1; seed <= 30; seed++) {
+        const free = playGame(EASY, seed, random);
+        // The first click is a pick among all 81 tiles.
+        expect(free.tied).toBeGreaterThanOrEqual(1);
+        expect(free.equals).toBeGreaterThanOrEqual(81);
+        const fixed = playGame(EASY, seed, corner);
+        expect(fixed.tied).toBeLessThan(fixed.guesses);
+        expect(fixed.equals).toBeGreaterThanOrEqual(2 * fixed.tied);
+        tiedAfter += fixed.tied;
+      }
+      expect(tiedAfter).toBeGreaterThan(0);
+    });
+  });
+
   it('rejects a tile that is not closed', () => {
     expect(playStuck).toThrow(/seed \d+: the policy chose tile 0, not closed/);
     expect(() => playGame(EASY, 1, () => -1)).toThrow(/tile -1/);
@@ -125,12 +224,14 @@ describe('playGame', () => {
 
 describe('playRange', () => {
   it('holds one game per seed, in seed order', () => {
-    const records = playRange(EASY, first, 5, 12);
+    const records = playRange(EASY, random, 5, 12);
     expect(records.won).toHaveLength(12);
     for (let game = 0; game < 12; game++) {
-      const record = playGame(EASY, 5 + game, first);
+      const record = playGame(EASY, 5 + game, random);
       expect(records.won[game]).toBe(record.won ? 1 : 0);
       expect(records.guesses[game]).toBe(record.guesses);
+      expect(records.tied[game]).toBe(record.tied);
+      expect(records.equals[game]).toBe(record.equals);
       expect(records.solves[game]).toBe(record.solves);
       expect(records.partial[game]).toBe(record.partial);
     }

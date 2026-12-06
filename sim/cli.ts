@@ -109,6 +109,8 @@ async function run(options: SimOptions): Promise<void> {
     const target = records[task.policy]!;
     target.won.set(result.won, task.offset);
     target.guesses.set(result.guesses, task.offset);
+    target.tied.set(result.tied, task.offset);
+    target.equals.set(result.equals, task.offset);
     target.solves.set(result.solves, task.offset);
     target.partial.set(result.partial, task.offset);
     played += task.count;

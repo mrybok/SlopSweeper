@@ -11,6 +11,13 @@ export interface PolicySummary {
   /** 95% Wilson interval for the win rate. */
   interval: Interval;
   guessesPerGame: number;
+  /**
+   * Guesses per game that were left to chance: the policy held several
+   * tiles equal and the tile opened was picked among them at random.
+   */
+  tiedPerGame: number;
+  /** How many tiles such a pick was made among, on average. 0 without any. */
+  tilesPerTie: number;
   solvesPerGame: number;
   /** Solves that ran out of budget, over all games. */
   partialSolves: number;
@@ -44,7 +51,7 @@ export interface Summary {
   comparisons: Comparison[];
 }
 
-function sum(values: Uint16Array): number {
+function sum(values: Uint16Array | Uint32Array): number {
   let total = 0;
   for (const value of values) total += value;
   return total;
@@ -61,12 +68,15 @@ export function summarise(
     const played = records[p]!;
     let wins = 0;
     for (const won of played.won) wins += won;
+    const tied = sum(played.tied);
     return {
       name,
       wins,
       winRate: wins / games,
       interval: wilson(wins, games),
       guessesPerGame: sum(played.guesses) / games,
+      tiedPerGame: tied / games,
+      tilesPerTie: tied === 0 ? 0 : sum(played.equals) / tied,
       solvesPerGame: sum(played.solves) / games,
       partialSolves: sum(played.partial),
     };
@@ -139,15 +149,28 @@ export function formatText(summary: Summary): string {
       `${Math.round(played / summary.seconds)} games/s`,
     '',
     ...table([
-      ['Policy', 'Won', 'Win rate', '95% interval', 'Guesses/game'],
+      [
+        'Policy',
+        'Won',
+        'Win rate',
+        '95% interval',
+        'Guesses/game',
+        'Tied/game',
+        'Tiles/tie',
+      ],
       ...policies.map((policy) => [
         policy.name,
         String(policy.wins),
         percent(policy.winRate),
         `${percent(policy.interval.low)} to ${percent(policy.interval.high)}`,
         policy.guessesPerGame.toFixed(2),
+        policy.tiedPerGame.toFixed(2),
+        policy.tiedPerGame === 0 ? '-' : policy.tilesPerTie.toFixed(1),
       ]),
     ]),
+    '',
+    'Tied: guesses picked at random among tiles the policy held equal. ' +
+      'Tiles/tie: how many, on average.',
   ];
 
   if (comparisons.length > 0) {

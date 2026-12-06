@@ -16,6 +16,16 @@ function guess(name: string, at: Position): number {
   return POLICIES.get(name)!.guess(at);
 }
 
+/** The policy's guess, and the picks it told of on the way. */
+function picks(name: string, view: BoardView, random = 0) {
+  const seen: [tile: number, among: number][] = [];
+  const tile = guess(name, {
+    ...position(view, random),
+    picked: (picked, among) => seen.push([picked, among]),
+  });
+  return { tile, seen };
+}
+
 // As in the session's tests: one unit of work rates tiles 0, 1 and 9 and
 // leaves the other eleven closed tiles without a value.
 function cutShort(layout: string[]): number[] {
@@ -165,6 +175,82 @@ describe('policies', () => {
       guess('border-corner', position(ties, value)),
     );
     expect(seen).toEqual([3, 3, 7, 7]);
+  });
+
+  describe('tell of the picks they make at random', () => {
+    it('with the tile and the number of tiles it was picked among', () => {
+      expect(picks('random', ties, 0.5)).toEqual({ tile: 6, seen: [[6, 4]] });
+      expect(picks('border-corner', ties, 0.5)).toEqual({
+        tile: 7,
+        seen: [[7, 2]],
+      });
+      expect(picks('progress-corner', ties, 0.5)).toEqual({
+        tile: 6,
+        seen: [[6, 2]],
+      });
+      expect(picks('trade-corner', ties, 0.5)).toEqual({
+        tile: 6,
+        seen: [[6, 2]],
+      });
+      expect(picks('certain-corner', ties, 0)).toEqual({
+        tile: 1,
+        seen: [[1, 7]],
+      });
+    });
+
+    it('also when there was only one tile to pick', () => {
+      // Tile 4 alone is the least likely mine.
+      const crowded = parseView(['1...', '.4..', '2...', '..3.'], 7);
+      expect(picks('random', crowded, 0.99)).toEqual({
+        tile: 4,
+        seen: [[4, 1]],
+      });
+    });
+
+    it('and not of a choice that is not random', () => {
+      expect(picks('first', ties, 0.99)).toEqual({ tile: 2, seen: [] });
+      const untouched = parseView(['.....', '.....', '.....'], 3);
+      expect(picks('random-corner', untouched, 0.99)).toEqual({
+        tile: 0,
+        seen: [],
+      });
+      // Without an opening, the first click is a pick among every tile.
+      expect(picks('random', untouched, 0)).toEqual({
+        tile: 0,
+        seen: [[0, 15]],
+      });
+    });
+
+    it('under the endgame search too, whether or not it keeps the pick', () => {
+      expect(picks('endgame-corner', ties, 0.5)).toEqual({
+        tile: 6,
+        seen: [[6, 2]],
+      });
+      // The search takes tile 3, which is not one of the least likely mines
+      // the rule under it picked among (see hint.test.ts).
+      const view = parseView(['....', '.2..'], 3);
+      const { tile, seen } = picks('endgame-corner', view);
+      expect(tile).toBe(3);
+      expect(seen).toHaveLength(1);
+      expect(seen[0]![0]).not.toBe(3);
+      expect(seen[0]![1]).toBeGreaterThan(1);
+    });
+
+    it('drawing from the generator all the same when nobody listens', () => {
+      for (const name of POLICIES.keys()) {
+        let listened = 0;
+        let alone = 0;
+        const at = position(ties, 0.5);
+        const heard = guess(name, {
+          ...at,
+          random: () => (listened++, 0.5),
+          picked: () => {},
+        });
+        const unheard = guess(name, { ...at, random: () => (alone++, 0.5) });
+        expect(heard, name).toBe(unheard);
+        expect(listened, name).toBe(alone);
+      }
+    });
   });
 
   it('are listed with the baseline first', () => {

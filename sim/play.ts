@@ -10,6 +10,13 @@ export interface GameRecord {
   won: boolean;
   /** Tiles opened on the policy's choice, the first click included. */
   guesses: number;
+  /**
+   * Guesses left to chance: the policy held several tiles equal and the
+   * tile opened is the one it picked among them at random.
+   */
+  tied: number;
+  /** How many tiles those picks were made among, added up. */
+  equals: number;
   solves: number;
   /** Solves that ran out of budget. */
   partial: number;
@@ -28,7 +35,20 @@ export function playGame(
 ): GameRecord {
   // The policy's own stream, kept apart from the one that places the mines.
   const random = createRng((seed ^ 0x9e3779b9) >>> 0);
-  const record: GameRecord = { won: false, guesses: 0, solves: 0, partial: 0 };
+  const record: GameRecord = {
+    won: false,
+    guesses: 0,
+    tied: 0,
+    equals: 0,
+    solves: 0,
+    partial: 0,
+  };
+  // The last random pick of the policy at the guess in hand.
+  const pick = { tile: -1, among: 0 };
+  const picked = (tile: number, among: number): void => {
+    pick.tile = tile;
+    pick.among = among;
+  };
   let game = createGame(config, seed);
   while (game.status === 'ready' || game.status === 'playing') {
     const view = toView(game);
@@ -43,13 +63,20 @@ export function playGame(
       for (const tile of solver.safe) game = reveal(game, tile);
       continue;
     }
-    const tile = policy({ view, solver, random });
+    pick.among = 0;
+    const tile = policy({ view, solver, random, picked });
     if (view.cells[tile] !== CLOSED) {
       throw new Error(
         `seed ${seed}: the policy chose tile ${tile}, not closed`,
       );
     }
     record.guesses++;
+    // A pick that the policy then set aside for another tile (as the endgame
+    // search does) settled nothing.
+    if (pick.among > 1 && pick.tile === tile) {
+      record.tied++;
+      record.equals += pick.among;
+    }
     game = reveal(game, tile);
   }
   record.won = game.status === 'won';
@@ -60,6 +87,8 @@ export function playGame(
 export interface RangeRecords {
   won: Uint8Array;
   guesses: Uint16Array;
+  tied: Uint16Array;
+  equals: Uint32Array;
   solves: Uint16Array;
   partial: Uint16Array;
 }
@@ -68,6 +97,8 @@ export function emptyRecords(games: number): RangeRecords {
   return {
     won: new Uint8Array(games),
     guesses: new Uint16Array(games),
+    tied: new Uint16Array(games),
+    equals: new Uint32Array(games),
     solves: new Uint16Array(games),
     partial: new Uint16Array(games),
   };
@@ -86,6 +117,8 @@ export function playRange(
     const record = playGame(config, firstSeed + game, policy, options);
     records.won[game] = record.won ? 1 : 0;
     records.guesses[game] = record.guesses;
+    records.tied[game] = record.tied;
+    records.equals[game] = record.equals;
     records.solves[game] = record.solves;
     records.partial[game] = record.partial;
   }

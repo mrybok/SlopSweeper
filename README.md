@@ -153,7 +153,7 @@ Pushing to `main` runs the checks and the browser tests, and deploys `dist/` to 
 
 ### 🤖 Comparing guessing policies
 
-When nothing is provably safe, something has to be guessed, and how to guess is a policy (`src/core/policy/`). `pnpm sim` plays the same seeded games with each policy on worker threads and reports the win rate of each with a 95% interval, and the difference from the first policy game by game:
+When nothing is provably safe, something has to be guessed, and how to guess is a policy (`src/core/policy/`). `pnpm sim` plays the same seeded games with each policy on worker threads and reports the win rate of each with a 95% interval, how many guesses a game it needed and how many of those were a random pick among tiles it held equal, and the difference from the first policy game by game:
 
 ```sh
 pnpm sim --board difficult --games 10000 --policies first,centre

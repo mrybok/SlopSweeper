@@ -16,19 +16,28 @@ function options(policies: string[], games: number): SimOptions {
   };
 }
 
-function records(won: number[], guesses: number[] = []): RangeRecords {
+function records(
+  won: number[],
+  guesses: number[] = [],
+  tied: number[] = [],
+  equals: number[] = [],
+): RangeRecords {
   const result = emptyRecords(won.length);
   result.won.set(won);
   result.guesses.set(guesses);
+  result.tied.set(tied);
+  result.equals.set(equals);
   return result;
 }
 
+/** Four games of two policies; only the first has guesses left to chance. */
+const played = [
+  records([1, 1, 0, 0], [1, 2, 3, 4], [0, 1, 1, 2], [0, 3, 2, 7]),
+  records([1, 0, 1, 1]),
+];
+
 describe('summarise', () => {
-  const summary = summarise(
-    options(['first', 'random'], 4),
-    [records([1, 1, 0, 0], [1, 2, 3, 4]), records([1, 0, 1, 1])],
-    2,
-  );
+  const summary = summarise(options(['first', 'random'], 4), played, 2);
 
   it('gives each policy its wins, rate and interval', () => {
     expect(summary.policies.map((policy) => policy.name)).toEqual([
@@ -40,6 +49,13 @@ describe('summarise', () => {
     expect(random).toMatchObject({ wins: 3, winRate: 0.75 });
     expect(first!.interval.low).toBeLessThan(0.5);
     expect(first!.interval.high).toBeGreaterThan(0.5);
+  });
+
+  it('gives the guesses left to chance per game, and the tiles per such guess', () => {
+    const [first, random] = summary.policies;
+    // 4 such guesses in 4 games, picked among 12 tiles in all.
+    expect(first).toMatchObject({ tiedPerGame: 1, tilesPerTie: 3 });
+    expect(random).toMatchObject({ tiedPerGame: 0, tilesPerTie: 0 });
   });
 
   it('compares the later policies with the first, game by game', () => {
@@ -68,19 +84,22 @@ describe('summarise', () => {
 describe('formatText', () => {
   it('lays the results out as two tables', () => {
     const text = formatText(
-      summarise(
-        options(['first', 'random'], 4),
-        [records([1, 1, 0, 0], [1, 2, 3, 4]), records([1, 0, 1, 1])],
-        2,
-      ),
+      summarise(options(['first', 'random'], 4), played, 2),
     );
     const lines = text.split('\n');
     expect(lines[0]).toBe(
       'Board 9x9 with 10 mines, 4 games per policy (seeds 1 to 4)',
     );
     expect(lines[1]).toBe('2 threads, 2.0 s, 4 games/s');
-    expect(text).toMatch(/^first {3}2 {4}50\.0% .* to .*% {2}2\.50$/m);
-    expect(text).toMatch(/^random {2}3 {4}75\.0% /m);
+    expect(text).toMatch(/Guesses\/game {2}Tied\/game {2}Tiles\/tie$/m);
+    expect(text).toMatch(
+      /^first {3}2 {4}50\.0% .* to .*% {2}2\.50 {10}1\.00 {7}3\.0$/m,
+    );
+    // No guess left to chance: no number of tiles to give.
+    expect(text).toMatch(/^random {2}3 {4}75\.0% .* {2}0\.00 {7}-$/m);
+    expect(text).toContain(
+      'Tied: guesses picked at random among tiles the policy held equal.',
+    );
     expect(text).toContain('Against first on the same games');
     expect(text).toMatch(
       /^random {2}\+25\.0 +[+-]\d+\.\d to \+\d+\.\d +2 +1 +75\.0% +1\.000$/m,
@@ -111,12 +130,12 @@ describe('formatText', () => {
   });
 
   it('has no comparison for a single policy, and reports partial solves', () => {
-    const played = records([1, 0]);
+    const alone = records([1, 0]);
     expect(
-      formatText(summarise(options(['first'], 2), [played], 1)),
+      formatText(summarise(options(['first'], 2), [alone], 1)),
     ).not.toMatch(/Against|partial/);
-    played.partial.set([3, 1]);
-    expect(formatText(summarise(options(['first'], 2), [played], 1))).toContain(
+    alone.partial.set([3, 1]);
+    expect(formatText(summarise(options(['first'], 2), [alone], 1))).toContain(
       '4 solves ran out of budget and were only partial.',
     );
   });
