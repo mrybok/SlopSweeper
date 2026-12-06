@@ -165,6 +165,7 @@ test.describe('touch', () => {
       'Auto-flag',
       'System',
       'Dark',
+      'Reset all records',
     ]) {
       const button = panel.getByRole('button', { name, exact: true });
       await button.scrollIntoViewIfNeeded();

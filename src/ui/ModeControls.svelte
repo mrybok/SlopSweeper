@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick } from 'svelte';
   import {
     ASSIST_DESCRIPTIONS,
     ASSIST_LABELS,
@@ -27,9 +28,11 @@
     session: GameSession;
     /** Called after a button here has started a new game. */
     onplay?: () => void;
+    /** Whether the panel these controls are in is showing. */
+    shown?: boolean;
   }
 
-  let { session, onplay }: Props = $props();
+  let { session, onplay, shown = true }: Props = $props();
 
   const PRESETS: { id: PresetId; label: string }[] = [
     { id: 'easy', label: 'Easy' },
@@ -84,6 +87,41 @@
     session.setStart(start);
     onplay?.();
   }
+
+  // Erasing the records takes two presses: the first only asks. The button
+  // that erases is not where the first was, so a double click erases nothing.
+  let confirming = $state(false);
+  /** Whether the records were erased since the panel was opened. */
+  let erased = $state(false);
+  let resetButton = $state<HTMLButtonElement>();
+  let question = $state<HTMLElement>();
+
+  /** Shows the question, or puts it away again. */
+  async function askToErase(event: MouseEvent): Promise<void> {
+    // The second click of a double click: the question stays.
+    if (event.detail > 1) return;
+    confirming = !confirming;
+    erased = false;
+    // It may open below the edge of a panel that scrolls.
+    await tick();
+    question?.scrollIntoView({ block: 'nearest' });
+  }
+
+  async function answer(erase: boolean): Promise<void> {
+    if (erase) session.resetRecords();
+    erased = erase;
+    confirming = false;
+    await tick();
+    resetButton?.focus();
+  }
+
+  // A question left open does not wait in a panel that was closed.
+  $effect(() => {
+    if (!shown) {
+      confirming = false;
+      erased = false;
+    }
+  });
 
   const valueOf = (event: Event): number =>
     Number((event.currentTarget as HTMLInputElement).value);
@@ -247,6 +285,52 @@
   </div>
 </section>
 
+<section>
+  <div class="head">
+    <h2 id="recordsLabel">Records</h2>
+    <button
+      bind:this={resetButton}
+      type="button"
+      class="btn small"
+      title="Erases every best time and every game counted, on all boards. Asks first."
+      aria-expanded={confirming}
+      aria-controls="eraseQuestion"
+      onclick={askToErase}
+    >
+      Reset all records
+    </button>
+  </div>
+  {#if confirming}
+    <div
+      bind:this={question}
+      class="confirm"
+      role="group"
+      aria-labelledby="eraseQuestion"
+    >
+      <p id="eraseQuestion" class="note">
+        Erase every best time and every game won and lost, on all boards? This
+        cannot be undone. Your settings stay.
+      </p>
+      <button type="button" class="btn small" onclick={() => answer(false)}>
+        Cancel
+      </button>
+      <button
+        type="button"
+        class="btn small danger"
+        onclick={() => answer(true)}
+      >
+        Erase all
+      </button>
+    </div>
+  {:else}
+    <p class="note" role="status">
+      {erased
+        ? 'All records erased.'
+        : 'Your best times and the games you won and lost, kept in this browser.'}
+    </p>
+  {/if}
+</section>
+
 <style>
   section + section {
     margin-top: 1rem;
@@ -280,9 +364,32 @@
     white-space: nowrap;
   }
 
+  /* A heading with only a button beside it: the button at the far end. */
+  .head h2:has(+ .btn) {
+    margin-right: auto;
+  }
+
+  /* The question, and under it the two answers. */
+  .confirm {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.5rem;
+  }
+
+  .confirm .note {
+    flex-basis: 100%;
+  }
+
   p.note {
     margin-top: 0.5rem;
     line-height: 1.4;
+  }
+
+  /* Straight under a heading, whose own margin is room enough. */
+  .head + p.note,
+  .confirm p.note {
+    margin-top: 0;
   }
 
   /* A slider between its name and its value. */

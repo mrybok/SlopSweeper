@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { StorageLike } from './bestTimes';
 import {
+  clearResults,
   getTally,
   NO_GAMES,
   recordResult,
@@ -116,10 +117,21 @@ describe('results', () => {
     expect(getTally('16x16x40', storage)).toEqual(NO_GAMES);
   });
 
+  it('forgets every game at once, and nothing else', () => {
+    const { storage, items } = memoryStorage({ unrelated: 'keep me' });
+    recordResult('9x9x10', true, storage);
+    recordResult('16x16x40:off+hint+area', false, storage);
+    clearResults(storage);
+    expect(getTally('9x9x10', storage)).toEqual(NO_GAMES);
+    expect(getTally('16x16x40:off+hint+area', storage)).toEqual(NO_GAMES);
+    expect([...items]).toEqual([['unrelated', 'keep me']]);
+  });
+
   it('works without storage, and with storage that throws', () => {
     expect(getTally('9x9x10', null)).toEqual(NO_GAMES);
     expect(recordResult('9x9x10', true, null)).toEqual({ won: 1, lost: 0 });
     resetTally('9x9x10', null);
+    clearResults(null);
 
     const broken: StorageLike = {
       getItem: () => {
@@ -135,5 +147,6 @@ describe('results', () => {
     expect(getTally('9x9x10', broken)).toEqual(NO_GAMES);
     expect(recordResult('9x9x10', false, broken)).toEqual({ won: 0, lost: 1 });
     resetTally('9x9x10', broken);
+    expect(() => clearResults(broken)).not.toThrow();
   });
 });

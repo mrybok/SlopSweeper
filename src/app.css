@@ -259,6 +259,17 @@ kbd {
   filter: brightness(0.94);
 }
 
+/* A button that destroys something. */
+.btn.danger {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.btn.danger:hover:not(:disabled) {
+  border-color: var(--danger);
+  background-color: color-mix(in srgb, var(--danger) 12%, var(--raised));
+}
+
 .btn.small {
   padding: 0.25em 0.6em;
   border-radius: 8px;

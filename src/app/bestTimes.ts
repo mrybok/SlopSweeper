@@ -78,3 +78,14 @@ export function resetBestTime(
   const times = read(storage);
   if (times.delete(key)) write(storage, times);
 }
+
+/** Forgets every best time. No other entry of the storage is touched. */
+export function clearBestTimes(
+  storage: StorageLike | null = browserStorage(),
+): void {
+  try {
+    storage?.removeItem(STORAGE_KEY);
+  } catch {
+    // Blocked storage: there was nothing to keep in it either.
+  }
+}

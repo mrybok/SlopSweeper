@@ -209,6 +209,11 @@
         which <kbd>0</kbd> was pressed is not counted at all: no time, no win, no
         loss. Neither is a game you leave for a new one.
       </p>
+      <p>
+        The result of a game can reset the time and the games of its own board.
+        <em>Reset all records</em> in the settings erases all of them at once
+        {@render e('🗑️')}, after asking once more; your settings stay.
+      </p>
     </div>
   </div>
 </dialog>

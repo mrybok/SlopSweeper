@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  clearBestTimes,
   getBestTime,
   recordTime,
   resetBestTime,
@@ -87,6 +88,20 @@ describe('best times', () => {
     expect(getBestTime('d', storage)).toBe(7000);
   });
 
+  it('forgets every time at once, and nothing else', () => {
+    const { storage, items } = memoryStorage({ unrelated: 'keep me' });
+    recordTime('9x9x10', 42_000, storage);
+    recordTime('16x16x40:off+hint+area', 200_000, storage);
+    clearBestTimes(storage);
+    expect(getBestTime('9x9x10', storage)).toBeNull();
+    expect(getBestTime('16x16x40:off+hint+area', storage)).toBeNull();
+    expect([...items]).toEqual([['unrelated', 'keep me']]);
+
+    // With no time kept there is nothing to forget.
+    clearBestTimes(storage);
+    expect([...items]).toEqual([['unrelated', 'keep me']]);
+  });
+
   it('works without storage, or with storage that throws', () => {
     expect(getBestTime('9x9x10', null)).toBeNull();
     expect(recordTime('9x9x10', 1000, null)).toEqual({
@@ -94,6 +109,7 @@ describe('best times', () => {
       isNewBest: true,
     });
     resetBestTime('9x9x10', null);
+    clearBestTimes(null);
 
     const broken: StorageLike = {
       getItem: () => {
@@ -109,5 +125,6 @@ describe('best times', () => {
     expect(getBestTime('9x9x10', broken)).toBeNull();
     expect(recordTime('9x9x10', 1000, broken).isNewBest).toBe(true);
     expect(() => resetBestTime('9x9x10', broken)).not.toThrow();
+    expect(() => clearBestTimes(broken)).not.toThrow();
   });
 });

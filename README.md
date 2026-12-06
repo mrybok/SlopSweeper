@@ -41,7 +41,7 @@ The whole game can be played from the keyboard:
 - The percentage in the top bar is always the chance of a mine for any tile that touches no number. It is shaded as a tile with that chance is.
 - 🚩 Tiles the solver proves to be mines are flagged for you.
 - 💡 A hint points at a tile that is provably safe if one exists, otherwise at the tile with the lowest risk by the weights of the slider. Near the end of a game it tries every way the game could go and points at the tile that wins most often, which is sometimes not the one with the lowest figure. Both win more games than the least likely mine alone (see [Benchmarks](#-benchmarks)). The first hint is always a corner, under either rule of the first click; whether a corner is the best start with a safe area has not been measured.
-- ⚙️ The sliders button in the top bar opens the settings: the board, the first click, solver help, the theme, and a button that starts the board over.
+- ⚙️ The sliders button in the top bar opens the settings: the board, the first click, solver help, the theme, a button that starts the board over, and one that resets all records.
 - 📖 The book button beside it opens [How the solver guesses](docs/heuristics.md) inside the game: the rules a hint goes by, with pictures. The game in progress waits, and the same button leads back to it.
 - How much the solver shows is up to you: "Solver help" in the settings has four levels, each adding to the one before. **Off** is plain Minesweeper, with no hints. **Shading** colours the tiles. **Percentages** adds the figures. **Auto-flag**, the default, also places the flags. The choice is remembered.
 - Easy is 9×9 with 10 mines, Normal 16×16 with 40, Difficult 16×30 with 99 (turned to 30×16 on a tall screen). Custom goes from 2×2 to 30×30, with at most one mine fewer than there are tiles. With a safe area it goes from 4×4, with at most nine mines fewer, so that the area fits wherever the first click lands.
@@ -50,6 +50,7 @@ The whole game can be played from the keyboard:
 - 💾 Your settings are kept in your browser's local storage: the board, the first click, the level of solver help, the slider and the theme are as you left them when you reload the page or come back. The game itself is not kept, so a reload starts a new one.
 - 🏆 Best times are kept in your browser's local storage, separately for each board, each rule of the first click, each level of solver help, and for games played with a hint and games played without. A game counts under the most help that was switched on at any point during it, and as a game with hints once a hint has shown. A game is lost at 59:59.
 - 📊 The games you won and lost are counted the same way, per board, first click, level of solver help and use of hints, and the result of a game shows them: "12 of 20 · 60%". A game left for a new one is not counted, and neither is a game in which `0` was pressed.
+- 🗑️ The result of a game has a **Reset** for the best time and one for the games won, each for the board, first click, level of help and use of hints that game counted under. **Reset all records** in the settings erases every best time and every game counted at once. It asks once more before it does, and it leaves your settings as they are.
 
 ## 🧠 How the solver works
 

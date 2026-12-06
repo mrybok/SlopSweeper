@@ -97,3 +97,14 @@ export function resetTally(
   const tallies = read(storage);
   if (tallies.delete(key)) write(storage, tallies);
 }
+
+/** Forgets every game won and lost. No other entry of the storage is touched. */
+export function clearResults(
+  storage: StorageLike | null = browserStorage(),
+): void {
+  try {
+    storage?.removeItem(RESULTS_STORAGE_KEY);
+  } catch {
+    // Blocked storage: there was nothing to keep in it either.
+  }
+}

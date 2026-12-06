@@ -28,6 +28,7 @@ import {
   browserStorage,
   getBestTime,
   recordTime,
+  clearBestTimes,
   resetBestTime,
 } from './bestTimes';
 import type { StorageLike } from './bestTimes';
@@ -35,7 +36,13 @@ import { DEFAULT_MODE, loadBoard, modeOf, saveBoard } from './board';
 import type { BoardMode } from './board';
 import { clampConfig, presetConfig } from './modes';
 import type { PresetId } from './modes';
-import { getTally, NO_GAMES, recordResult, resetTally } from './results';
+import {
+  clearResults,
+  getTally,
+  NO_GAMES,
+  recordResult,
+  resetTally,
+} from './results';
 import type { Tally } from './results';
 import { DEFAULT_SAFETY, loadSafety, saveSafety, toSafety } from './safety';
 import { DEFAULT_START, loadStart, saveStart } from './start';
@@ -491,6 +498,24 @@ export class GameSession {
     resetTally(this.#recordKey(), this.#storage);
     if (this.outcome !== null) {
       this.outcome = { ...this.outcome, tally: NO_GAMES };
+    }
+  }
+
+  /**
+   * Forgets every record: all best times and all games won and lost, of
+   * every board, rule of the first click, level of help and use of hints.
+   * The settings stay, and so does the game in play.
+   */
+  resetRecords(): void {
+    clearBestTimes(this.#storage);
+    clearResults(this.#storage);
+    if (this.outcome !== null) {
+      this.outcome = {
+        ...this.outcome,
+        bestMs: null,
+        isNewBest: false,
+        tally: NO_GAMES,
+      };
     }
   }
 

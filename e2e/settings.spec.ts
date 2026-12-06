@@ -1,6 +1,8 @@
 import type { Page } from '@playwright/test';
 import { createGame } from '../src/core/game';
 import {
+  ASSIST_STORAGE_KEY,
+  BEST_TIMES_STORAGE_KEY,
   closePanel,
   EASY,
   expect,
@@ -8,11 +10,16 @@ import {
   FIRST,
   opened,
   openPanel,
+  RESULTS_STORAGE_KEY,
+  resultModal,
   SEED,
   settingsPanel,
   start,
+  storedBestTimes,
+  storedResults,
   test,
   tile,
+  win,
 } from './helpers';
 
 const THEME_STORAGE_KEY = 'websweeper:theme:v1';
@@ -92,6 +99,122 @@ test.describe('the settings panel', () => {
     await panel.getByRole('button', { name: 'Off' }).click();
     await expect(panel).toContainText('Plain Minesweeper');
     await expect(panel).not.toContainText('a flag on every tile proven');
+  });
+
+  test('erases every record, but only after asking', async ({ page }) => {
+    await start(page);
+    await tile(page, FIRST).click();
+    await win(page, opened(SEED));
+    const modal = resultModal(page);
+    await expect(modal).toContainText('1 of 1 · 100%');
+    // Records of another board as well, and something that is not the app's.
+    const OTHER = '16x16x40:off+hint+area';
+    await page.evaluate(
+      ([timesKey, resultsKey, other]) => {
+        const add = (key: string, value: unknown) =>
+          localStorage.setItem(
+            key,
+            JSON.stringify({
+              ...JSON.parse(localStorage.getItem(key)!),
+              [other!]: value,
+            }),
+          );
+        add(timesKey!, 99_000);
+        add(resultsKey!, { won: 2, lost: 5 });
+        localStorage.setItem('another-page', 'keep me');
+      },
+      [BEST_TIMES_STORAGE_KEY, RESULTS_STORAGE_KEY, OTHER],
+    );
+    const kept = async () => {
+      expect(await storedBestTimes(page)).toEqual({
+        '9x9x10': expect.any(Number),
+        [OTHER]: 99_000,
+      });
+      expect(await storedResults(page)).toEqual({
+        '9x9x10': { won: 1, lost: 0 },
+        [OTHER]: { won: 2, lost: 5 },
+      });
+    };
+
+    await openPanel(page);
+    const panel = settingsPanel(page);
+    const reset = panel.getByRole('button', { name: 'Reset all records' });
+    const question = panel.getByRole('group', {
+      name: /^Erase every best time/,
+    });
+    const erase = panel.getByRole('button', { name: 'Erase all' });
+    const cancel = panel.getByRole('button', { name: 'Cancel' });
+    await expect(question).toHaveCount(0);
+
+    // The first press only asks, and so does a double click: the button that
+    // erases is not under the one that was pressed.
+    await reset.dblclick();
+    await expect(question).toBeVisible();
+    await expect(question).toContainText('cannot be undone');
+    await expect(reset).toHaveAttribute('aria-expanded', 'true');
+    await kept();
+
+    // Cancel takes the question back, and so does the button that asked.
+    await cancel.click();
+    await expect(question).toHaveCount(0);
+    await expect(reset).toBeFocused();
+    await expect(reset).toHaveAttribute('aria-expanded', 'false');
+    await reset.click();
+    await expect(question).toBeVisible();
+    await reset.click();
+    await expect(question).toHaveCount(0);
+    await kept();
+
+    // A question left open is not waiting when the panel opens again.
+    await reset.click();
+    await expect(question).toBeVisible();
+    await closePanel(page);
+    await openPanel(page);
+    await expect(question).toHaveCount(0);
+    await kept();
+
+    await reset.click();
+    await erase.click();
+    await expect(question).toHaveCount(0);
+    await expect(panel.getByRole('status')).toHaveText('All records erased.');
+    const stored = await page.evaluate(
+      (keys) => keys.map((key) => localStorage.getItem(key)),
+      [
+        BEST_TIMES_STORAGE_KEY,
+        RESULTS_STORAGE_KEY,
+        'another-page',
+        ASSIST_STORAGE_KEY,
+      ],
+    );
+    expect(stored.slice(0, 3)).toEqual([null, null, 'keep me']);
+
+    // The result on the screen has nothing left to show, or to reset.
+    await expect(modal.getByText('Best time').locator('+ dd')).toContainText(
+      '–',
+    );
+    await expect(modal).not.toContainText('1 of 1');
+    await expect(
+      modal.getByRole('button', { name: 'Reset best time' }),
+    ).toBeDisabled();
+    await expect(
+      modal.getByRole('button', { name: 'Reset games won' }),
+    ).toBeDisabled();
+
+    // The settings are not records: a level of help chosen stays chosen.
+    await panel.getByRole('button', { name: 'Shading' }).click();
+    await reset.click();
+    await erase.click();
+    expect(
+      await page.evaluate(
+        (key) => localStorage.getItem(key),
+        ASSIST_STORAGE_KEY,
+      ),
+    ).toBe('shading');
+    await page.reload();
+    await openPanel(page);
+    await expect(
+      settingsPanel(page).getByRole('button', { name: 'Shading' }),
+    ).toHaveAttribute('aria-pressed', 'true');
   });
 });
 

@@ -160,7 +160,7 @@
 
   <!-- Kept mounted while hidden: the button's `aria-controls` names it. -->
   <div id="settings" class="panel" hidden={!open}>
-    <ModeControls {session} {onplay} />
+    <ModeControls {session} {onplay} shown={open} />
   </div>
 </header>
 
