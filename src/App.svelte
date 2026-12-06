@@ -5,6 +5,7 @@
   import Board from './ui/Board.svelte';
   import Navbar from './ui/Navbar.svelte';
   import ResultModal from './ui/ResultModal.svelte';
+  import SolverToast from './ui/SolverToast.svelte';
 
   const session = new GameSession();
   onDestroy(() => session.dispose());
@@ -52,6 +53,8 @@
 {#if session.outcome}
   <ResultModal {session} outcome={session.outcome} />
 {/if}
+
+<SolverToast {session} />
 
 <style>
   .page {

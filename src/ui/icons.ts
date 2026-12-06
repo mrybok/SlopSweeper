@@ -2,9 +2,10 @@
 // nothing to fetch. Each is a build-time asset, safe to render with {@html}.
 import restart from 'bootstrap-icons/icons/arrow-clockwise.svg?raw';
 import system from 'bootstrap-icons/icons/circle-half.svg?raw';
-import clock from 'bootstrap-icons/icons/clock.svg?raw';
-import dice from 'bootstrap-icons/icons/dice-5.svg?raw';
+import clock from 'bootstrap-icons/icons/clock-fill.svg?raw';
+import dice from 'bootstrap-icons/icons/dice-5-fill.svg?raw';
 import sad from 'bootstrap-icons/icons/emoji-frown-fill.svg?raw';
+import warning from 'bootstrap-icons/icons/exclamation-triangle-fill.svg?raw';
 import eye from 'bootstrap-icons/icons/eye.svg?raw';
 import flag from 'bootstrap-icons/icons/flag-fill.svg?raw';
 import lightbulb from 'bootstrap-icons/icons/lightbulb.svg?raw';
@@ -33,3 +34,4 @@ export const starIcon: string = star;
 export const systemIcon: string = system;
 export const trophyIcon: string = trophy;
 export const viewIcon: string = eye;
+export const warningIcon: string = warning;

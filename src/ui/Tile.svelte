@@ -1,5 +1,6 @@
 <script lang="ts">
   import { CLOSED, FLAGGED, MINE } from '../core/types';
+  import { riskStyle } from './format';
   import Icon from './Icon.svelte';
   import { flagIcon, mineIcon } from './icons';
 
@@ -74,6 +75,7 @@
     {
       closed,
       rated,
+      shaded: rated,
       // Exactly nothing: the solver has proven the tile safe.
       safe: rated && risk === 0,
       hint: cell === CLOSED && hint,
@@ -85,7 +87,7 @@
   data-index={index}
   tabindex={current ? 0 : -1}
   aria-label={label}
-  style:--risk={rated ? Math.round(risk * 1000) / 1000 : null}
+  style:--risk={rated ? riskStyle(risk) : null}
 >
   {#if cell > 0}
     {cell}
@@ -140,16 +142,10 @@
     cursor: pointer;
   }
 
-  /* The riskier, the redder, by way of purple: the hues between the two
-     ends keep more colour than a straight line from grey to red would. Low
-     risks are where the choices are made, so the shade climbs a little
-     faster there. */
+  /* The riskier, the redder: `.shaded` in `app.css` makes the shade from
+     `--risk`. */
   .tile.rated {
-    background-color: color-mix(
-      in oklch,
-      var(--tile-closed),
-      var(--tile-hot) calc(pow(var(--risk), 0.8) * 100%)
-    );
+    background-color: var(--shade);
   }
 
   .tile.safe {

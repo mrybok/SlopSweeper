@@ -22,6 +22,8 @@
   --sunken: light-dark(#edf1f6, #0b1220);
   --raised: light-dark(#ffffff, #24304a);
   --line: light-dark(#d2dae5, #263350);
+  /* The edge of something that has to stand out from the bar it lies on. */
+  --line-strong: light-dark(#a9b5c6, #40517a);
   --text: light-dark(#131a26, #e7ecf5);
   --muted: light-dark(#5a687d, #93a1b9);
 
@@ -159,6 +161,22 @@ button:disabled {
 :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+
+/* The shade of a risk, for whatever shows one: a closed tile, and the top
+   bar's figure. The element gives its risk as `--risk`, from 0 to 1, and
+   paints itself with `--shade`.
+
+   The riskier, the redder, by way of purple: the hues between the two ends
+   keep more colour than a straight line from grey to red would. Low risks
+   are where the choices are made, so the shade climbs a little faster
+   there. */
+.shaded {
+  --shade: color-mix(
+    in oklch,
+    var(--tile-closed),
+    var(--tile-hot) calc(pow(var(--risk), 0.8) * 100%)
+  );
 }
 
 /* A key of the keyboard, in running text. */

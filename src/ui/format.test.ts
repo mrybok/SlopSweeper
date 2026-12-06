@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { solve } from '../core/solver';
 import { parseView } from '../core/solver/testing/ascii';
-import { formatPercent, residualText } from './format';
+import { formatPercent, residualText, riskStyle } from './format';
 
 describe('formatPercent', () => {
   it('shows one decimal', () => {
@@ -9,6 +9,15 @@ describe('formatPercent', () => {
     expect(formatPercent(0.125)).toBe('12.5%');
     expect(formatPercent(99 / 480)).toBe('20.6%');
     expect(formatPercent(1)).toBe('100.0%');
+  });
+});
+
+describe('riskStyle', () => {
+  it('keeps three decimals, and the ends as they are', () => {
+    expect(riskStyle(0)).toBe(0);
+    expect(riskStyle(1)).toBe(1);
+    expect(riskStyle(1 / 3)).toBe(0.333);
+    expect(riskStyle(0.12345)).toBe(0.123);
   });
 });
 

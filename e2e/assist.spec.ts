@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { toView } from '../src/core/game';
 import { hintTiles } from '../src/core/policy/hint';
 import { progressChances } from '../src/core/policy/progress';
@@ -15,6 +15,7 @@ import {
   flagged,
   GUESS_SEED,
   HINTED,
+  minesOf,
   opened,
   openPanel,
   resultModal,
@@ -38,6 +39,9 @@ const closed = [...view.cells.keys()].filter((i) => view.cells[i] === CLOSED);
 
 const residual = (page: Page) =>
   page.getByTitle('Chance of a mine on a tile away from every number');
+
+const colour = (of: Locator) =>
+  of.evaluate((element) => getComputedStyle(element).backgroundColor);
 
 const expectedShades = Object.fromEntries(
   closed.map((i) => [i, shadeOf(solver.probabilities[i]!)]),
@@ -353,5 +357,37 @@ test.describe('best times per level', () => {
     await expect(modal.getByText('Auto-flag', { exact: true })).toBeVisible();
     await expect(modal).not.toContainText('New best time');
     expect(await storedBestTimes(page)).toEqual({ '9x9x10': 1 });
+  });
+});
+
+test.describe('the chance in the top bar', () => {
+  test('is shaded as a tile with that chance of a mine is', async ({
+    page,
+  }) => {
+    await start(page, { assist: 'percentages', safety: 100 });
+    const figure = residual(page);
+    // Before the first move no tile is shaded, and neither is the figure.
+    await expect(figure).not.toHaveClass(/shaded/);
+    const plain = await colour(figure);
+
+    await tile(page, FIRST).click();
+    await expectBoard(page, game);
+    expect(solver.residual).not.toBeNull();
+    await expect(figure).toHaveClass(/shaded/);
+    expect(
+      await figure.evaluate((element) =>
+        (element as HTMLElement).style.getPropertyValue('--risk'),
+      ),
+    ).toBe(shadeOf(solver.residual!));
+    // The very colour of a tile away from every number.
+    const away = closed.find((i) => solver.frontier[i] !== 1)!;
+    expect(await colour(figure)).toBe(await colour(tile(page, away)));
+    expect(await colour(figure)).not.toBe(plain);
+
+    // Once the game is over the tiles are not shaded, and neither is it.
+    await tile(page, minesOf(game)[0]!).click({ force: true });
+    await expect(resultModal(page)).toContainText('Game over');
+    await expect(figure).not.toHaveClass(/shaded/);
+    expect(await colour(figure)).toBe(plain);
   });
 });

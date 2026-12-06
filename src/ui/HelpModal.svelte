@@ -5,7 +5,15 @@
     ASSIST_LEVELS,
   } from '../app/assist';
   import Icon from './Icon.svelte';
+  import type { AssistLevel } from '../app/assist';
   import { closeIcon, hintIcon, slidersIcon } from './icons';
+
+  const LEVEL_EMOJI: Readonly<Record<AssistLevel, string>> = {
+    off: '🙈',
+    shading: '🎨',
+    percentages: '🔢',
+    'auto-flag': '🚩',
+  };
 
   /** Called when the dialog has closed, however it was closed. */
   let { onclose }: { onclose: () => void } = $props();
@@ -24,10 +32,14 @@
   }
 </script>
 
+<!-- An emoji that only decorates: kept from screen readers, which would
+     read its name out before every heading. -->
+{#snippet e(emoji: string)}<span aria-hidden="true">{emoji}</span>{/snippet}
+
 <dialog class="help" aria-labelledby="helpTitle" use:show {onclose} {onclick}>
   <div class="sheet">
     <header>
-      <h2 id="helpTitle">How to play</h2>
+      <h2 id="helpTitle">{@render e('🎮')} How to play</h2>
       <form method="dialog">
         <button type="submit" class="icon-btn" aria-label="Close">
           <Icon svg={closeIcon} />
@@ -37,8 +49,9 @@
 
     <div class="body">
       <p>
-        Open every tile that is not a mine. A number says how many of the eight
-        tiles around it are mines. The first tile you open is never a mine.
+        {@render e('🎯')} Open every tile that is not a mine. A number says how many
+        of the eight tiles around it are mines. The first tile you open is never a
+        mine {@render e('🍀')}
       </p>
 
       <table>
@@ -51,52 +64,52 @@
         </thead>
         <tbody>
           <tr>
-            <th scope="row">Open a tile</th>
+            <th scope="row">{@render e('👆')} Open a tile</th>
             <td>Click, or <kbd>Space</kbd></td>
             <td>Tap</td>
           </tr>
           <tr>
-            <th scope="row">Flag or unflag</th>
+            <th scope="row">{@render e('🚩')} Flag or unflag</th>
             <td>Right click, or <kbd>F</kbd></td>
             <td>Long press</td>
           </tr>
           <tr>
-            <th scope="row">Open around a number</th>
+            <th scope="row">{@render e('💥')} Open around a number</th>
             <td>Double click, or <kbd>Space</kbd> on the number</td>
             <td>Double tap</td>
           </tr>
           <tr>
-            <th scope="row">Hint</th>
+            <th scope="row">{@render e('💡')} Hint</th>
             <td><kbd>Enter</kbd>, or <Icon svg={hintIcon} /></td>
             <td><Icon svg={hintIcon} /></td>
           </tr>
         </tbody>
       </table>
 
-      <h3>Keyboard</h3>
+      <h3>{@render e('⌨️')} Keyboard</h3>
       <table>
         <tbody>
           <tr>
-            <th scope="row">Move from tile to tile</th>
+            <th scope="row">{@render e('🧭')} Move from tile to tile</th>
             <td>Arrow keys</td>
           </tr>
           <tr>
-            <th scope="row">Start or end of the row</th>
+            <th scope="row">{@render e('↔️')} Start or end of the row</th>
             <td><kbd>Home</kbd>, <kbd>End</kbd></td>
           </tr>
           <tr>
-            <th scope="row">Top or bottom of the column</th>
+            <th scope="row">{@render e('↕️')} Top or bottom of the column</th>
             <td><kbd>Page Up</kbd>, <kbd>Page Down</kbd></td>
           </tr>
           <tr>
-            <th scope="row">Corners</th>
+            <th scope="row">{@render e('📐')} Corners</th>
             <td>
               <kbd>U</kbd> <kbd>I</kbd> the top two, <kbd>J</kbd> <kbd>K</kbd>
               the bottom two
             </td>
           </tr>
           <tr>
-            <th scope="row">Go to the hinted tile</th>
+            <th scope="row">{@render e('🔦')} Go to the hinted tile</th>
             <td><kbd>H</kbd></td>
           </tr>
           <tr>
@@ -104,7 +117,7 @@
             <td><kbd>0</kbd></td>
           </tr>
           <tr>
-            <th scope="row">New game</th>
+            <th scope="row">{@render e('🔄')} New game</th>
             <td>
               <kbd>Shift</kbd> + <kbd>N</kbd>, or <em>New game</em> in the settings
             </td>
@@ -124,18 +137,19 @@
         </li>
         <li>
           Opening around a number works once the flags next to it match the
-          number. It opens the other tiles next to it, so a wrong flag loses.
+          number. It opens the other tiles next to it, so a wrong flag loses
+          {@render e('💣')}
         </li>
         <li>
           A hint lights one tile up in yellow: a tile that is certainly safe if
           there is one, otherwise the tile with the lowest risk (see below).
           Near the end of a game it tries every way the game could go and points
           at the tile that wins most often, which is sometimes not the one with
-          the lowest figure. The first hint is always a corner.
+          the lowest figure. The first hint is always a corner {@render e('📐')}
         </li>
       </ul>
 
-      <h3>The solver</h3>
+      <h3>{@render e('🧠')} The solver</h3>
       <p>
         After every move the solver works out, from the numbers you can see, the
         exact chance that each closed tile is a mine. When you have to guess, it
@@ -144,13 +158,13 @@
       </p>
       <p>
         A tile's risk weighs the two: the lower, the better the tile. Tiles are
-        shaded by it, the redder the riskier, and show it as a percentage; a
-        tile that is certainly safe is green. The slider under <em>
-          Solver help
-        </em> sets the weights, for the figures and for hints. It starts at 90% safety,
-        which wins the most games. At 100% the risk is the plain chance of a mine,
-        shown on the tiles next to a number. While some tile is certainly safe there
-        is nothing to weigh, and the figures are the plain chances too.
+        shaded by it, the redder the riskier {@render e('🔴')}, and show it as a
+        percentage; a tile that is certainly safe is green {@render e('🟢')}.
+        The slider under <em> Solver help </em> sets the weights, for the
+        figures and for hints. It starts at 90% safety, which wins the most
+        games {@render e('🏆')}. At 100% the risk is the plain chance of a mine,
+        shown on the tiles next to a number. While some tile is certainly safe
+        there is nothing to weigh, and the figures are the plain chances too.
       </p>
       <p>
         The percentage in the top bar is always the chance of a mine on a tile
@@ -162,17 +176,17 @@
       </p>
       <dl class="levels">
         {#each ASSIST_LEVELS as level (level)}
-          <dt>{ASSIST_LABELS[level]}</dt>
+          <dt>{@render e(LEVEL_EMOJI[level])} {ASSIST_LABELS[level]}</dt>
           <dd>{ASSIST_DESCRIPTIONS[level]}</dd>
         {/each}
       </dl>
 
-      <h3>Best times</h3>
+      <h3>{@render e('⏱️')} Best times</h3>
       <p>
         Your best time is kept in this browser for each board and each level of
         solver help. A game counts under the most help that was on at any point
-        during it, and is lost at 59:59. A game in which <kbd>0</kbd> opened tiles
-        for you does not count.
+        during it, and is lost at 59:59 {@render e('⏰')}. A game in which
+        <kbd>0</kbd> opened tiles for you does not count.
       </p>
     </div>
   </div>

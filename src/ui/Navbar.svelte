@@ -1,7 +1,7 @@
 <script lang="ts">
   import { assistAtLeast } from '../app/assist';
   import type { GameSession } from '../app/session.svelte';
-  import { GAVE_UP, residualText, TIME_NOT_KEPT } from './format';
+  import { residualText, riskStyle, TIME_NOT_KEPT } from './format';
   import HelpModal from './HelpModal.svelte';
   import Icon from './Icon.svelte';
   import {
@@ -24,6 +24,11 @@
 
   const playing = $derived(
     session.status === 'ready' || session.status === 'playing',
+  );
+  // The top bar's figure is shaded as a tile with that chance of a mine is,
+  // while the tiles are shaded at all.
+  const residual = $derived(
+    playing ? (session.solver?.residual ?? null) : null,
   );
   const hintTitle = $derived(
     session.assist === 'off'
@@ -60,7 +65,16 @@
     <div class="stats">
       {#if assistAtLeast(session.assist, 'percentages')}
         <span
-          class="stat"
+          class={[
+            'stat',
+            {
+              rated: residual !== null,
+              shaded: residual !== null,
+              // Exactly nothing: those tiles are proven safe.
+              safe: residual === 0,
+            },
+          ]}
+          style:--risk={residual === null ? null : riskStyle(residual)}
           title="Chance of a mine on a tile away from every number"
         >
           <span class="sign"><Icon svg={chanceIcon} /></span>
@@ -114,9 +128,6 @@
       </button>
     </div>
   </div>
-  {#if session.solver?.status === 'partial' && session.assist !== 'off'}
-    <p class="notice">{GAVE_UP}</p>
-  {/if}
 
   <!-- Kept mounted while hidden: the button's `aria-controls` names it. -->
   <div id="settings" class="panel" hidden={!open}>
@@ -188,17 +199,29 @@
     display: inline-flex;
     align-items: center;
     gap: 0.4rem;
-    padding: 0.25rem 0.7rem;
+    padding: 0.1875rem 0.7rem;
+    border: 1.5px solid var(--line-strong);
     border-radius: 2rem;
     background-color: var(--sunken);
-    font-weight: 600;
+    font-weight: 700;
     line-height: 1.5;
     white-space: nowrap;
   }
 
+  /* The chance of a mine wears the shade a tile with that chance has
+     (`.shaded` in `app.css`), and the green of a tile proven safe. */
+  .stat.rated {
+    border-color: transparent;
+    background-color: var(--shade);
+    color: var(--tile-text);
+  }
+
+  .stat.safe {
+    background-color: var(--tile-safe);
+  }
+
   .sign {
     display: inline-flex;
-    color: var(--muted);
     font-size: 0.875rem;
   }
 
@@ -216,14 +239,6 @@
   /* Lit while there is a hint to be had. */
   .hint:not(:disabled) {
     color: var(--gold);
-  }
-
-  .notice {
-    padding: 0.3rem 1rem;
-    border-top: 1px solid var(--line);
-    color: var(--muted);
-    font-size: 0.875rem;
-    text-align: center;
   }
 
   /* Drops over the board instead of pushing it down. */
@@ -250,7 +265,7 @@
   }
 
   /* Keep the bar on one line on a phone: the figures lose their frames
-     first, then the name goes, then the first figure's sign. */
+     (but for the shaded one) first, then the name goes, then the first figure's sign. */
   @media (max-width: 560px) {
     .row {
       gap: 0.5rem;
@@ -264,8 +279,14 @@
     .stat {
       gap: 0.3rem;
       padding: 0;
+      border: 0;
       background: none;
       font-size: 0.9375rem;
+    }
+
+    /* The shade needs something to lie on. */
+    .stat.rated {
+      padding: 0.0625rem 0.45rem;
     }
   }
 
