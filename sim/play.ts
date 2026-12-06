@@ -4,7 +4,7 @@ import { createRng } from '../src/core/rng';
 import { solve } from '../src/core/solver';
 import type { SolveOptions } from '../src/core/solver';
 import { CLOSED } from '../src/core/types';
-import type { BoardConfig } from '../src/core/types';
+import type { BoardConfig, StartRule } from '../src/core/types';
 
 export interface GameRecord {
   won: boolean;
@@ -24,14 +24,15 @@ export interface GameRecord {
 
 /**
  * Plays one game to its end: every tile the solver proves safe is opened,
- * and when there is none the policy chooses. The same config, seed and
- * policy always give the same game.
+ * and when there is none the policy chooses. The same config, seed, policy
+ * and rule of the first click always give the same game.
  */
 export function playGame(
   config: BoardConfig,
   seed: number,
   policy: GuessPolicy,
   options: SolveOptions = {},
+  start: StartRule = 'tile',
 ): GameRecord {
   // The policy's own stream, kept apart from the one that places the mines.
   const random = createRng((seed ^ 0x9e3779b9) >>> 0);
@@ -49,7 +50,7 @@ export function playGame(
     pick.tile = tile;
     pick.among = among;
   };
-  let game = createGame(config, seed);
+  let game = createGame(config, seed, start);
   while (game.status === 'ready' || game.status === 'playing') {
     const view = toView(game);
     const solver = solve(view, options);
@@ -111,10 +112,11 @@ export function playRange(
   firstSeed: number,
   count: number,
   options: SolveOptions = {},
+  start: StartRule = 'tile',
 ): RangeRecords {
   const records = emptyRecords(count);
   for (let game = 0; game < count; game++) {
-    const record = playGame(config, firstSeed + game, policy, options);
+    const record = playGame(config, firstSeed + game, policy, options, start);
     records.won[game] = record.won ? 1 : 0;
     records.guesses[game] = record.guesses;
     records.tied[game] = record.tied;

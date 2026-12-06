@@ -5,7 +5,12 @@ import { createGame, reveal, toView } from '../src/core/game';
 import { solve } from '../src/core/solver';
 import type { SolverResult } from '../src/core/solver';
 import { CLOSED, FLAGGED, MINE } from '../src/core/types';
-import type { BoardConfig, GameState, TileIndex } from '../src/core/types';
+import type {
+  BoardConfig,
+  GameState,
+  StartRule,
+  TileIndex,
+} from '../src/core/types';
 
 /** `test`, failing any test during which the page logged or threw an error. */
 export const test = base.extend<{ failOnPageErrors: void }>({
@@ -31,14 +36,23 @@ export const FIRST: TileIndex = 40;
 
 export const ASSIST_STORAGE_KEY = 'websweeper:assist:v1';
 export const SAFETY_STORAGE_KEY = 'websweeper:safety:v1';
+export const START_STORAGE_KEY = 'websweeper:start:v1';
 export const BEST_TIMES_STORAGE_KEY = 'websweeper:bestTimes:v1';
 export const RESULTS_STORAGE_KEY = 'websweeper:results:v1';
 
 export type Assist = 'off' | 'shading' | 'percentages' | 'auto-flag';
 
-/** The engine's own account of a seeded game after its first click. */
-export function opened(seed: number, config = EASY, first = FIRST): GameState {
-  return reveal(createGame(config, seed), first);
+/**
+ * The engine's own account of a seeded game after its first click, which is
+ * protected from a mine under it unless `rule` says from more.
+ */
+export function opened(
+  seed: number,
+  config = EASY,
+  first = FIRST,
+  rule: StartRule = 'tile',
+): GameState {
+  return reveal(createGame(config, seed, rule), first);
 }
 
 /**
@@ -105,7 +119,8 @@ export function chordable(game: GameState): TileIndex {
 
 /**
  * Opens the app with every new game using `seed`, and with the given level
- * of solver help and weight of safety remembered from an earlier visit.
+ * of solver help, weight of safety and rule of the first click remembered
+ * from an earlier visit.
  */
 export async function start(
   page: Page,
@@ -113,7 +128,13 @@ export async function start(
     seed = SEED,
     assist,
     safety,
-  }: { seed?: number; assist?: Assist; safety?: number } = {},
+    rule,
+  }: {
+    seed?: number;
+    assist?: Assist;
+    safety?: number;
+    rule?: StartRule;
+  } = {},
 ): Promise<void> {
   await page.addInitScript(
     (init) => {
@@ -137,6 +158,12 @@ export async function start(
       ) {
         localStorage.setItem(init.safetyKey, String(init.safety));
       }
+      if (
+        init.rule !== undefined &&
+        localStorage.getItem(init.ruleKey) === null
+      ) {
+        localStorage.setItem(init.ruleKey, init.rule);
+      }
     },
     {
       seed,
@@ -144,6 +171,8 @@ export async function start(
       key: ASSIST_STORAGE_KEY,
       safety,
       safetyKey: SAFETY_STORAGE_KEY,
+      rule,
+      ruleKey: START_STORAGE_KEY,
     },
   );
   await page.goto('./');

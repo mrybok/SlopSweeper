@@ -14,6 +14,18 @@ export interface BoardConfig extends GridSize {
 
 export type GameStatus = 'ready' | 'playing' | 'won' | 'lost';
 
+/**
+ * What the first tile opened in a game is protected from when the mines are
+ * placed around it:
+ *
+ * - `tile`: a mine under it. Its neighbours may hold mines.
+ * - `area`: a mine under it or next to it, so that it is a zero and opens an
+ *   area.
+ */
+export type StartRule = 'tile' | 'area';
+
+export const START_RULES: readonly StartRule[] = ['tile', 'area'];
+
 /** `BoardView` cell: closed and not flagged. */
 export const CLOSED = -1;
 /** `BoardView` cell: closed and flagged by the player. */
@@ -52,6 +64,8 @@ export interface GameState {
 
   /** Seed used to place mines on the first reveal. */
   readonly seed: number;
+  /** What that first reveal is protected from. */
+  readonly start: StartRule;
   /** False until the first reveal of a game made by `createGame`. */
   readonly minesPlaced: boolean;
   /** Per tile: 1 if it holds a mine. */

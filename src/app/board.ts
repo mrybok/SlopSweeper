@@ -1,4 +1,4 @@
-import type { BoardConfig } from '../core/types';
+import type { BoardConfig, StartRule } from '../core/types';
 import type { StorageLike } from './bestTimes';
 import { bestTimeKey, clampConfig, MODES, presetConfig } from './modes';
 import type { PresetId } from './modes';
@@ -42,10 +42,12 @@ function defaultBoard(landscape: boolean): BoardChoice {
  *
  * A preset is remembered by its name alone, so the difficult board is turned
  * to fit the screen it is loaded on, as it is when its button is pressed.
+ * A custom board is forced into the limits `start` sets.
  */
 export function loadBoard(
   storage: StorageLike | null,
   landscape: boolean,
+  start: StartRule = 'tile',
 ): BoardChoice {
   try {
     const stored: unknown = JSON.parse(
@@ -65,7 +67,7 @@ export function loadBoard(
       )
     ) {
       const config = { rows, cols, mines } as BoardConfig;
-      return { mode, config: clampConfig(config) };
+      return { mode, config: clampConfig(config, start) };
     }
   } catch {
     // Corrupt JSON or storage that throws on access.

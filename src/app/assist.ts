@@ -1,4 +1,4 @@
-import type { BoardConfig } from '../core/types';
+import type { BoardConfig, StartRule } from '../core/types';
 import type { StorageLike } from './bestTimes';
 import { bestTimeKey } from './modes';
 
@@ -57,20 +57,22 @@ export function higherAssist(a: AssistLevel, b: AssistLevel): AssistLevel {
 }
 
 /**
- * The key a best time is kept under: one per board, per level, and per games
- * played with a hint or without (`hinted`). Times at full assistance use the
- * bare board key, which is what every time recorded before levels existed
- * was played with and stored as; games without a hint add nothing to the
+ * The key a best time is kept under: one per board, per level, per games
+ * played with a hint or without (`hinted`), and per rule of the first click
+ * (`start`). Times at full assistance use the bare board key, which is what
+ * every time recorded before levels existed was played with and stored as;
+ * games without a hint, and games under the `tile` rule, add nothing to the
  * key, for the same reason.
  */
 export function timeKey(
   config: BoardConfig,
   level: AssistLevel,
   hinted = false,
+  start: StartRule = 'tile',
 ): string {
   const board = bestTimeKey(config);
   const key = level === DEFAULT_ASSIST ? board : `${board}:${level}`;
-  return hinted ? `${key}+hint` : key;
+  return `${key}${hinted ? '+hint' : ''}${start === 'area' ? '+area' : ''}`;
 }
 
 /** Where the chosen level is remembered between visits. */

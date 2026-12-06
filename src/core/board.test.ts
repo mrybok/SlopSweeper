@@ -1,5 +1,30 @@
 import { describe, expect, it } from 'vitest';
-import { colOf, indexOf, neighbours, rowOf, tileCount } from './board';
+import {
+  colOf,
+  indexOf,
+  maxMines,
+  neighbours,
+  rowOf,
+  tileCount,
+} from './board';
+
+describe('maxMines', () => {
+  it('leaves one tile free under the tile rule', () => {
+    expect(maxMines({ rows: 9, cols: 9 }, 'tile')).toBe(80);
+    expect(maxMines({ rows: 1, cols: 1 }, 'tile')).toBe(0);
+  });
+
+  it('leaves the largest area a click keeps clear under the area rule', () => {
+    expect(maxMines({ rows: 9, cols: 9 }, 'area')).toBe(72);
+    expect(maxMines({ rows: 16, cols: 30 }, 'area')).toBe(471);
+    expect(maxMines({ rows: 4, cols: 4 }, 'area')).toBe(7);
+    expect(maxMines({ rows: 3, cols: 3 }, 'area')).toBe(0);
+    // A board too narrow for nine tiles around a click.
+    expect(maxMines({ rows: 2, cols: 5 }, 'area')).toBe(4);
+    expect(maxMines({ rows: 1, cols: 5 }, 'area')).toBe(2);
+    expect(maxMines({ rows: 2, cols: 2 }, 'area')).toBe(0);
+  });
+});
 
 describe('index conversion', () => {
   it('round-trips on a non-square board', () => {

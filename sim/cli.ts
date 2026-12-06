@@ -9,7 +9,7 @@ import {
   workerData,
 } from 'node:worker_threads';
 import { POLICIES } from '../src/core/policy';
-import type { BoardConfig } from '../src/core/types';
+import type { BoardConfig, StartRule } from '../src/core/types';
 import { parseOptions, USAGE, UsageError } from './options';
 import type { SimOptions } from './options';
 import { emptyRecords, playRange } from './play';
@@ -36,6 +36,7 @@ interface Task {
 /** What every worker is told once, when it starts. */
 interface WorkerSetup {
   config: BoardConfig;
+  start: StartRule;
   firstSeed: number;
   nodeBudget: number | undefined;
   /** Policies travel by name: a function cannot be sent to a thread. */
@@ -52,7 +53,14 @@ function serve(): void {
     const policy = POLICIES.get(setup.policies[task.policy]!)!.guess;
     const seed = setup.firstSeed + task.offset;
     port.postMessage(
-      playRange(setup.config, policy, seed, task.count, solveOptions),
+      playRange(
+        setup.config,
+        policy,
+        seed,
+        task.count,
+        solveOptions,
+        setup.start,
+      ),
     );
   });
 }
@@ -70,6 +78,7 @@ async function run(options: SimOptions): Promise<void> {
 
   const setup: WorkerSetup = {
     config: options.config,
+    start: options.start,
     firstSeed: options.firstSeed,
     nodeBudget: options.nodeBudget,
     policies,

@@ -3,6 +3,7 @@
   import { modeName } from '../app/modes';
   import { winRate } from '../app/results';
   import type { GameSession, Outcome } from '../app/session.svelte';
+  import { START_LABELS } from '../app/start';
   import { formatTime } from '../app/time';
   import { NOT_COUNTED, tallyText } from './format';
   import Icon from './Icon.svelte';
@@ -82,6 +83,8 @@
           <span class="mode">{modeName(config)}</span>
           {config.rows} × {config.cols}, {config.mines} mines
         </dd>
+        <dt>First click</dt>
+        <dd>{START_LABELS[session.start]}</dd>
         <dt>Solver help</dt>
         <dd>{ASSIST_LABELS[outcome.assist]}</dd>
         <dt>Hints</dt>
@@ -95,7 +98,7 @@
             type="button"
             class="btn small"
             aria-label="Reset best time"
-            title="Forgets the best time for this board and level of solver help, {withHints}"
+            title="Forgets the best time for this board, first click and level of solver help, {withHints}"
             disabled={outcome.bestMs === null}
             onclick={() => session.resetBestTime()}
           >
@@ -109,7 +112,7 @@
             type="button"
             class="btn small"
             aria-label="Reset games won"
-            title="Forgets the games won and lost on this board at this level of solver help, {withHints}"
+            title="Forgets the games won and lost on this board with this first click and level of solver help, {withHints}"
             disabled={rate === null}
             onclick={() => session.resetTally()}
           >

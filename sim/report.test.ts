@@ -7,6 +7,7 @@ import { formatText, summarise } from './report';
 function options(policies: string[], games: number): SimOptions {
   return {
     config: { rows: 9, cols: 9, mines: 10 },
+    start: 'tile',
     games,
     firstSeed: 1,
     policies,
@@ -82,6 +83,18 @@ describe('summarise', () => {
 });
 
 describe('formatText', () => {
+  it('says what the first click was protected from', () => {
+    const summary = summarise(
+      { ...options(['first'], 4), start: 'area' },
+      [played[0]!],
+      2,
+    );
+    expect(summary.start).toBe('area');
+    expect(formatText(summary).split('\n')[1]).toBe(
+      'First click: neither the first tile opened nor a tile next to it is a mine (area)',
+    );
+  });
+
   it('lays the results out as two tables', () => {
     const text = formatText(
       summarise(options(['first', 'random'], 4), played, 2),
@@ -90,7 +103,10 @@ describe('formatText', () => {
     expect(lines[0]).toBe(
       'Board 9x9 with 10 mines, 4 games per policy (seeds 1 to 4)',
     );
-    expect(lines[1]).toBe('2 threads, 2.0 s, 4 games/s');
+    expect(lines[1]).toBe(
+      'First click: the first tile opened is never a mine (tile)',
+    );
+    expect(lines[2]).toBe('2 threads, 2.0 s, 4 games/s');
     expect(text).toMatch(/Guesses\/game {2}Tied\/game {2}Tiles\/tie$/m);
     expect(text).toMatch(
       /^first {3}2 {4}50\.0% .* to .*% {2}2\.50 {10}1\.00 {7}3\.0$/m,

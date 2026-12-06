@@ -23,6 +23,7 @@ describe('parseOptions', () => {
   it('defaults to every policy on the difficult board', () => {
     expect(run()).toEqual({
       config: { rows: 16, cols: 30, mines: 99 },
+      start: 'tile',
       games: 2000,
       firstSeed: 1,
       policies: [...POLICIES.keys()],
@@ -36,6 +37,7 @@ describe('parseOptions', () => {
     expect(
       run(
         '--board=easy',
+        '--start=area',
         '--games=50',
         '--seed=7',
         '--policies=random, first',
@@ -47,6 +49,7 @@ describe('parseOptions', () => {
       ),
     ).toEqual({
       config: { rows: 9, cols: 9, mines: 10 },
+      start: 'area',
       games: 50,
       firstSeed: 7,
       policies: ['random', 'first'],
@@ -67,6 +70,17 @@ describe('parseOptions', () => {
       cols: 16,
       mines: 40,
     });
+  });
+
+  it('holds a board to the mines the first click leaves room for', () => {
+    expect(run('--board', '5x6x29').config.mines).toBe(29);
+    expect(run('--board', '5x6x21', '--start', 'area').config.mines).toBe(21);
+    expect(usageError('--board', '5x6x22', '--start', 'area')).toMatch(
+      /--board 5x6x22 with --start area: mines must be an integer from 0 to 21/,
+    );
+    expect(usageError('--start', 'zero')).toMatch(
+      /--start must be tile or area, got "zero"/,
+    );
   });
 
   it('recognises --help and --list before anything else', () => {

@@ -222,6 +222,38 @@ describe('playGame', () => {
   });
 });
 
+describe('the rule of the first click', () => {
+  it('is the tile rule unless another is named', () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      expect(playGame(EASY, seed, random, {}, 'tile')).toEqual(
+        playGame(EASY, seed, random),
+      );
+    }
+  });
+
+  it('opens an area with the first click under the area rule, which wins more games', () => {
+    let tile = 0;
+    let area = 0;
+    for (let seed = 1; seed <= 150; seed++) {
+      if (playGame(EASY, seed, first).won) tile++;
+      const record = playGame(EASY, seed, first, {}, 'area');
+      if (record.won) area++;
+      // Same seed, same policy: the same game.
+      expect(playGame(EASY, seed, first, {}, 'area')).toEqual(record);
+    }
+    expect(area).toBeGreaterThan(tile);
+  });
+
+  it('reaches every game of a range', () => {
+    const records = playRange(EASY, random, 5, 12, {}, 'area');
+    for (let game = 0; game < 12; game++) {
+      const record = playGame(EASY, 5 + game, random, {}, 'area');
+      expect(records.won[game]).toBe(record.won ? 1 : 0);
+      expect(records.guesses[game]).toBe(record.guesses);
+    }
+  });
+});
+
 describe('playRange', () => {
   it('holds one game per seed, in seed order', () => {
     const records = playRange(EASY, random, 5, 12);

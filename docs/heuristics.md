@@ -24,7 +24,7 @@ The last row is how the hint button plays. Two more rules were tried and gained 
 - **The board.** The expert board, 16×30 with 99 mines ("Difficult" in the game), 100,000 games per comparison unless a table says otherwise. Smaller boards need fewer guesses, so every rule gains less on them; their figures are given where they were measured.
 - **Points.** A gain of "+1.7" is 1.7 percentage points of games won, with a 95% interval in brackets where there is room for it.
 - **The same start for everyone.** Every player opens each tile the solver proves safe before it guesses, and every player in the table above opens a corner first. The rows differ only in the guess.
-- **The first click.** Only the tile clicked first is protected from mines; its neighbours are not. Win rates published for a "guaranteed opening" (the first click always opens an area) are far higher and cannot be compared with these.
+- **The first click.** Only the tile clicked first is protected from mines; its neighbours are not. Win rates published for a "guaranteed opening" (the first click always opens an area) are far higher and cannot be compared with these. The game can be set to play that way too ("Safe area" under "First click" in its settings, `--start area` in the simulator), but nothing on this page was measured under it.
 - **Reasons.** The win rates are measured. The reasons given for them are mostly not: where a reason is a reading of the figures and not a result, the text says "likely".
 
 ## ✅ What is certain comes first
@@ -65,7 +65,7 @@ The play after the first click is the same for all four players: the least likel
 - An opening in the middle is larger when it does happen. The figures say that this does not make up for happening a third as often.
 - The two sides cannot be told apart: the short side is 0.1 points behind the long one, with an interval from −0.5 to +0.3.
 - The percentages are a calculation, not something the benchmark isolates.
-- The order depends on the rule that only the clicked tile is protected. If its neighbours were protected too, every first click would open an area, and the best start would be another one.
+- The order depends on the rule that only the clicked tile is protected. If its neighbours were protected too, every first click would open an area, and the best start may be another one. That has not been measured: with a safe area a hint still starts in a corner.
 - Two first clicks get different boards from the same seed (the mines are placed around the click), so pairing gains little here. This comparison needed its 100,000 games; at 10,000 the corner and the sides were not clearly apart.
 
 This is why a hint on an untouched board points at a corner.

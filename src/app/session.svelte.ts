@@ -9,7 +9,12 @@ import {
 import { borderTiles } from '../core/policy/safest';
 import type { SolverResult } from '../core/solver';
 import { CLOSED } from '../core/types';
-import type { BoardConfig, GameState, TileIndex } from '../core/types';
+import type {
+  BoardConfig,
+  GameState,
+  StartRule,
+  TileIndex,
+} from '../core/types';
 import {
   assistAtLeast,
   DEFAULT_ASSIST,
@@ -33,6 +38,7 @@ import type { PresetId } from './modes';
 import { getTally, NO_GAMES, recordResult, resetTally } from './results';
 import type { Tally } from './results';
 import { DEFAULT_SAFETY, loadSafety, saveSafety, toSafety } from './safety';
+import { DEFAULT_START, loadStart, saveStart } from './start';
 import { DEFAULT_THEME, loadTheme, saveTheme } from './theme';
 import type { Theme } from './theme';
 import { createSolverClient } from './solverClient';
@@ -45,8 +51,8 @@ export interface Outcome {
   readonly timeMs: number;
   /**
    * The most solver help that was on at any point of the game. Best times
-   * and games won are kept per board, per level and per `hinted`, and the
-   * game counts under this level.
+   * and games won are kept per board, per rule of the first click, per level
+   * and per `hinted`, and the game counts under this level.
    */
   readonly assist: AssistLevel;
   /** Whether a hint was shown at any point of the game. */
@@ -105,12 +111,17 @@ export interface SessionOptions {
   safety?: number;
   /** Theme to start with. Defaults to the one remembered in storage. */
   theme?: Theme;
+  /**
+   * What the first click is protected from. Defaults to the rule remembered
+   * in storage.
+   */
+  start?: StartRule;
   solverClient?: SolverClient;
   clock?: Clock;
   /** Where best times and the player's settings are kept; `null` keeps nothing. */
   storage?: StorageLike | null;
   /** Builds each new game. Defaults to a randomly seeded `createGame`. */
-  createGame?: (config: BoardConfig) => GameState;
+  createGame?: (config: BoardConfig, start: StartRule) => GameState;
   /** Source of randomness for hints, in [0, 1). */
   random?: () => number;
   /**
@@ -172,6 +183,13 @@ export class GameSession {
    */
   mode: BoardMode = $state(DEFAULT_MODE);
   /**
+   * What the first click of a game is protected from: a mine under it, or a
+   * mine under it or next to it (`start.ts`). It is the rule of the game in
+   * play too, since `setStart` starts a new one. Games under each rule have
+   * best times and a count of their own.
+   */
+  start: StartRule = $state(DEFAULT_START);
+  /**
    * Whether a hint has been shown in the current game. Games with a hint
    * have best times and a count of their own.
    */
@@ -195,7 +213,7 @@ export class GameSession {
   readonly #client: SolverClient;
   readonly #clock: Clock;
   readonly #storage: StorageLike | null;
-  readonly #createGame: (config: BoardConfig) => GameState;
+  readonly #createGame: (config: BoardConfig, start: StartRule) => GameState;
   readonly #random: () => number;
   readonly #landscape: () => boolean;
   /** Bumped whenever earlier solver answers stop being wanted. */
@@ -222,7 +240,8 @@ export class GameSession {
     this.#storage =
       options.storage === undefined ? browserStorage() : options.storage;
     this.#createGame =
-      options.createGame ?? ((config) => createGame(config, freshSeed()));
+      options.createGame ??
+      ((config, start) => createGame(config, freshSeed(), start));
     this.#random = options.random ?? Math.random;
     this.assist = options.assist ?? loadAssist(this.#storage);
     this.assistUsed = this.assist;
@@ -231,20 +250,21 @@ export class GameSession {
         ? loadSafety(this.#storage)
         : toSafety(options.safety);
     this.theme = options.theme ?? loadTheme(this.#storage);
+    this.start = options.start ?? loadStart(this.#storage);
     this.#landscape = options.landscape ?? windowIsLandscape;
     const board =
       options.config === undefined
-        ? loadBoard(this.#storage, this.#landscape())
+        ? loadBoard(this.#storage, this.#landscape(), this.start)
         : { mode: modeOf(options.config), config: options.config };
     this.mode = board.mode;
-    this.game = $state.raw(this.#createGame(board.config));
+    this.game = $state.raw(this.#createGame(board.config, this.start));
   }
 
   /** Starts over, on the same board unless another is given. */
   newGame(config: BoardConfig = this.game.config): void {
     this.#stopTimer();
     this.#abandonSolve();
-    this.game = this.#createGame(config);
+    this.game = this.#createGame(config, this.start);
     this.solver = null;
     this.progress = null;
     this.#progressAsked = false;
@@ -282,7 +302,22 @@ export class GameSession {
    */
   playCustom(config: BoardConfig): void {
     this.mode = 'custom';
-    this.newGame(clampConfig(config));
+    this.newGame(clampConfig(config, this.start));
+    this.#saveBoard();
+  }
+
+  /**
+   * Changes what the first click is protected from, remembers the choice and
+   * starts a new game: the rule is the board's, as its size is, and the game
+   * in play had its mines placed (or its limits set) by the other one. A
+   * custom board is forced into the limits of the new rule, which leaves
+   * room for fewer mines when it keeps an area clear.
+   */
+  setStart(start: StartRule): void {
+    if (start === this.start) return;
+    this.start = start;
+    saveStart(start, this.#storage);
+    this.newGame(clampConfig(this.game.config, start));
     this.#saveBoard();
   }
 
@@ -436,8 +471,9 @@ export class GameSession {
 
   /**
    * Forgets the best time the finished game was measured against: that of
-   * its board, its level of help, and games with hints or without as it
-   * was. The current game's, if none has finished.
+   * its board, its rule of the first click, its level of help, and games
+   * with hints or without as it was. The current game's, if none has
+   * finished.
    */
   resetBestTime(): void {
     resetBestTime(this.#recordKey(), this.#storage);
@@ -448,7 +484,8 @@ export class GameSession {
 
   /**
    * Forgets the games won and lost that the finished game was counted with
-   * (the same board, level of help and use of hints), that game included.
+   * (the same board, rule of the first click, level of help and use of
+   * hints), that game included.
    */
   resetTally(): void {
     resetTally(this.#recordKey(), this.#storage);
@@ -463,6 +500,7 @@ export class GameSession {
       this.game.config,
       this.outcome?.assist ?? this.assistUsed,
       this.outcome?.hinted ?? this.hinted,
+      this.start,
     );
   }
 
@@ -593,7 +631,7 @@ export class GameSession {
 
     const assist = this.assistUsed;
     const { hinted, cheated } = this;
-    const key = timeKey(this.game.config, assist, hinted);
+    const key = timeKey(this.game.config, assist, hinted, this.start);
     const won = this.game.status === 'won';
     // A game the solver played in is neither won nor lost: the count and the
     // best time it is shown beside are those of the games played by hand.

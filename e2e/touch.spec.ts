@@ -159,6 +159,8 @@ test.describe('touch', () => {
       'New game',
       'Easy',
       'Custom',
+      'Safe tile',
+      'Safe area',
       'Off',
       'Auto-flag',
       'System',
@@ -169,6 +171,7 @@ test.describe('touch', () => {
       await expect(button).toBeInViewport({ ratio: 1 });
     }
     for (const id of ['#rowRange', '#columnRange', '#mineRange']) {
+      await panel.locator(id).scrollIntoViewIfNeeded();
       await expect(panel.locator(id)).toBeInViewport({ ratio: 1 });
     }
     expect(

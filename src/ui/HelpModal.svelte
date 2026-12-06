@@ -57,7 +57,9 @@
       <p>
         {@render e('🎯')} Open every tile that is not a mine. A number says how many
         of the eight tiles around it are mines. The first tile you open is never a
-        mine {@render e('🍀')}
+        mine {@render e('🍀')} With <em>First click</em> in the settings on
+        <em>Safe area</em>, neither is any tile next to it, so the first click
+        always opens an area.
       </p>
 
       <table>
@@ -197,9 +199,10 @@
 
       <h3>{@render e('⏱️')} Best times and games won</h3>
       <p>
-        Your best time is kept in this browser for each board and each level of
-        solver help, apart for games played with a hint and games played
-        without, and so are the games you won and lost there
+        Your best time is kept in this browser for each board, each rule of the
+        first click and each level of solver help, apart for games played with a
+        hint and games played without, and so are the games you won and lost
+        there
         {@render e('📊')}; the result of a game shows both. A game counts under
         the most help that was on at any point during it, as a game with hints
         once a hint has shown, and is lost at 59:59 {@render e('⏰')}. A game in

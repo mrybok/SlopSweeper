@@ -35,6 +35,10 @@ const blocked: StorageLike = {
 
 const EASY = { mode: 'easy', config: MODES.easy };
 
+/** A custom board as it is remembered. */
+const customBoard = (rows: number, cols: number, mines: number): string =>
+  JSON.stringify({ mode: 'custom', rows, cols, mines });
+
 describe('the chosen board', () => {
   it('is easy to begin with', () => {
     expect(DEFAULT_MODE).toBe('easy');
@@ -98,6 +102,27 @@ describe('the chosen board', () => {
     expect(loadBoard(memoryStorage(stored), true)).toEqual({
       mode: 'custom',
       config: { rows: MAX_SIZE, cols: 3, mines: MAX_SIZE * 3 - 1 },
+    });
+  });
+
+  it('forces it into the tighter limits of a first click that keeps an area clear', () => {
+    expect(
+      loadBoard(memoryStorage(customBoard(9, 9, 80)), true, 'area'),
+    ).toEqual({
+      mode: 'custom',
+      config: { rows: 9, cols: 9, mines: 72 },
+    });
+    expect(
+      loadBoard(memoryStorage(customBoard(2, 6, 3)), true, 'area'),
+    ).toEqual({
+      mode: 'custom',
+      config: { rows: 4, cols: 6, mines: 3 },
+    });
+    expect(
+      loadBoard(memoryStorage(customBoard(9, 9, 80)), true, 'tile'),
+    ).toEqual({
+      mode: 'custom',
+      config: { rows: 9, cols: 9, mines: 80 },
     });
   });
 

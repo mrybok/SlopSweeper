@@ -420,6 +420,141 @@ test.describe('modes and sizing', () => {
   });
 });
 
+/** A button of the rule of the first click, in the settings panel. */
+const firstClick = (page: Page, name: string) =>
+  settingsPanel(page).getByRole('button', { name, exact: true });
+
+test.describe('the first click', () => {
+  test('keeps the tiles around it clear once that is chosen, which is remembered', async ({
+    page,
+  }) => {
+    await start(page, { assist: 'off' });
+    await tile(page, FIRST).click();
+    // As the game starts out, only the tile itself is safe: here, a number.
+    await expectBoard(page, opened(SEED));
+
+    await openPanel(page);
+    await expect(firstClick(page, 'Safe tile')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await firstClick(page, 'Safe area').click();
+    await expect(firstClick(page, 'Safe area')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await expect(settingsPanel(page)).toContainText('always opens an area');
+    // Another rule is another board: the game starts over.
+    await expectBoard(page, createGame(EASY, SEED));
+    await expect(time(page)).toHaveText('00:00');
+    await closePanel(page);
+
+    const game = opened(SEED, EASY, FIRST, 'area');
+    expect(toView(game).cells[FIRST]).toBe(0);
+    await tile(page, FIRST).click();
+    await expectBoard(page, game);
+
+    await page.reload();
+    await tile(page, FIRST).click();
+    await expectBoard(page, game);
+    await openPanel(page);
+    await expect(firstClick(page, 'Safe area')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+
+    // And back: the same seed deals the board it dealt at first.
+    await firstClick(page, 'Safe tile').click();
+    await closePanel(page);
+    await tile(page, FIRST).click();
+    await expectBoard(page, opened(SEED));
+  });
+
+  test('leaves room for nine mines fewer on a custom board when it keeps an area clear', async ({
+    page,
+  }) => {
+    await start(page, { assist: 'off' });
+    await openPanel(page);
+    const panel = settingsPanel(page);
+    await panel.getByRole('button', { name: 'Custom' }).click();
+    await page.locator('#rowRange').fill('5');
+    await page.locator('#columnRange').fill('6');
+    const mines = page.locator('#mineRange');
+    await expect(mines).toHaveAttribute('max', '29');
+    await mines.fill('29');
+    await expect(bombsLeft(page)).toHaveText('29');
+
+    // The board keeps its size and gives up the mines that no longer fit.
+    await firstClick(page, 'Safe area').click();
+    await expect(tiles(page)).toHaveCount(30);
+    await expect(mines).toHaveAttribute('max', '21');
+    await expect(mines).toHaveValue('21');
+    await expect(bombsLeft(page)).toHaveText('21');
+    // A smaller board would have no room for a mine beside the area.
+    await expect(page.locator('#rowRange')).toHaveAttribute('min', '4');
+    await expect(page.locator('#columnRange')).toHaveAttribute('min', '4');
+
+    // Every tile outside the area is a mine now, so the first click wins.
+    await closePanel(page);
+    await tile(page, 7).click();
+    await expect(resultModal(page)).toContainText('You won');
+    await expectBoard(
+      page,
+      opened(SEED, { rows: 5, cols: 6, mines: 21 }, 7, 'area'),
+    );
+
+    await openPanel(page);
+    await firstClick(page, 'Safe tile').click();
+    await expect(mines).toHaveAttribute('max', '29');
+    await expect(mines).toHaveValue('21');
+    await expect(page.locator('#rowRange')).toHaveAttribute('min', '2');
+  });
+
+  test('has best times and games won of its own under each rule', async ({
+    page,
+  }) => {
+    await start(page);
+    const modal = resultModal(page);
+    await tile(page, FIRST).click();
+    await win(page, opened(SEED));
+    await expect(modal).toContainText('You won');
+    await expect(modal.getByText('First click').locator('+ dd')).toHaveText(
+      'Safe tile',
+    );
+    await expect(modal).toContainText('1 of 1 · 100%');
+
+    await openPanel(page);
+    await firstClick(page, 'Safe area').click();
+    await expect(modal).toHaveCount(0);
+    await closePanel(page);
+    const game = opened(SEED, EASY, FIRST, 'area');
+    expect(game.status).toBe('playing');
+    await tile(page, FIRST).click();
+    await win(page, game);
+    await expect(modal).toContainText('You won');
+    await expect(modal.getByText('First click').locator('+ dd')).toHaveText(
+      'Safe area',
+    );
+    // Its first game and its first time, whatever the other rule has seen.
+    await expect(modal).toContainText('1 of 1 · 100%');
+    await expect(modal).toContainText('New best time');
+    expect(await storedResults(page)).toEqual({
+      '9x9x10': { won: 1, lost: 0 },
+      '9x9x10+area': { won: 1, lost: 0 },
+    });
+    expect(await storedBestTimes(page)).toEqual({
+      '9x9x10': expect.any(Number),
+      '9x9x10+area': expect.any(Number),
+    });
+
+    // Reset forgets the games of the rule in force only.
+    await modal.getByRole('button', { name: 'Reset games won' }).click();
+    expect(await storedResults(page)).toEqual({
+      '9x9x10': { won: 1, lost: 0 },
+    });
+  });
+});
+
 test.describe('auto-flag, the default', () => {
   test('flags exactly the tiles the solver proves to be mines', async ({
     page,

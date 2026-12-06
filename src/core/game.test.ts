@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { neighbours } from './board';
+import { maxMines, neighbours } from './board';
 import {
   chord,
   createGame,
@@ -175,6 +175,86 @@ describe('mine placement', () => {
     const b = reveal(createGame(config, 777), 13);
     expect(mineIndices(a)).toEqual(mineIndices(b));
     expect(Array.from(toView(a).cells)).toEqual(Array.from(toView(b).cells));
+  });
+
+  it('keeps the first click and the tiles next to it clear under the area rule', () => {
+    for (let seed = 0; seed < 20; seed++) {
+      for (let index = 0; index < 81; index++) {
+        const state = reveal(createGame(config, seed, 'area'), index);
+        expect(mineIndices(state)).toHaveLength(10);
+        expect(state.mineMask[index]).toBe(0);
+        for (const next of neighbours(config, index)) {
+          expect(state.mineMask[next]).toBe(0);
+        }
+        // A zero, so the click opens the tiles around it at least.
+        const cells = toView(state).cells;
+        expect(cells[index]).toBe(0);
+        expect(state.openCount).toBeGreaterThan(
+          neighbours(config, index).length,
+        );
+      }
+    }
+  });
+
+  it('fills every tile outside the area when the board is as full as the rule allows', () => {
+    const full = { rows: 4, cols: 5, mines: 11 };
+    expect(maxMines(full, 'area')).toBe(11);
+    for (let seed = 0; seed < 10; seed++) {
+      // Tile 6 is away from the edges: nine tiles stay clear, and that wins.
+      const inside = reveal(createGame(full, seed, 'area'), 6);
+      expect(mineIndices(inside)).toHaveLength(11);
+      expect(inside.status).toBe('won');
+      // A corner keeps four tiles clear; the mines still fit and stay away.
+      const corner = reveal(createGame(full, seed, 'area'), 0);
+      expect(mineIndices(corner)).toHaveLength(11);
+      for (const tile of [0, 1, 5, 6]) expect(corner.mineMask[tile]).toBe(0);
+      expect(corner.status).toBe('playing');
+    }
+  });
+
+  it('refuses more mines than the rule of the first click leaves room for', () => {
+    const board = { rows: 4, cols: 5, mines: 12 };
+    expect(() => createGame(board, 1)).not.toThrow();
+    expect(() => createGame(board, 1, 'area')).toThrow(RangeError);
+    expect(() => createGame({ ...board, mines: 11 }, 1, 'area')).not.toThrow();
+    // No room for a mine at all, but a board without mines is a board.
+    expect(() => createGame({ rows: 3, cols: 3, mines: 1 }, 1, 'area')).toThrow(
+      RangeError,
+    );
+    expect(
+      reveal(createGame({ rows: 3, cols: 3, mines: 0 }, 1, 'area'), 4).status,
+    ).toBe('won');
+  });
+
+  it('remembers the rule, and plays by the tile rule unless told otherwise', () => {
+    expect(createGame(config, 3).start).toBe('tile');
+    expect(createGame(config, 3, 'area').start).toBe('area');
+    expect(reveal(createGame(config, 3, 'area'), 40).start).toBe('area');
+    expect(gameFromLayout(['*..', '...', '...']).start).toBe('tile');
+    for (let seed = 0; seed < 20; seed++) {
+      expect(mineIndices(reveal(createGame(config, seed, 'tile'), 40))).toEqual(
+        mineIndices(reveal(createGame(config, seed), 40)),
+      );
+    }
+  });
+
+  it('spreads a single mine evenly outside the area', () => {
+    const board = { rows: 4, cols: 4, mines: 1 };
+    const counts = Array.from({ length: 16 }, () => 0);
+    for (let seed = 0; seed < 7000; seed++) {
+      const [mine] = mineIndices(reveal(createGame(board, seed, 'area'), 5));
+      counts[mine!] = counts[mine!]! + 1;
+    }
+    // Tile 5 keeps the top left three by three clear: seven tiles are left.
+    for (let tile = 0; tile < 16; tile++) {
+      const kept = tile % 4 < 3 && tile < 12;
+      if (kept) {
+        expect(counts[tile]).toBe(0);
+      } else {
+        expect(counts[tile]).toBeGreaterThan(850);
+        expect(counts[tile]).toBeLessThan(1150);
+      }
+    }
   });
 
   it('gives different boards for different seeds', () => {

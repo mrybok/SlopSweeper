@@ -5,6 +5,7 @@ import {
   defaultMines,
   difficultConfig,
   maxMines,
+  minSize,
   modeName,
   MODES,
   presetConfig,
@@ -47,6 +48,30 @@ describe('modes', () => {
     expect(defaultMines(2, 2)).toBe(1);
     expect(defaultMines(9, 9)).toBe(17); // ceil(16.2)
     expect(defaultMines(30, 30)).toBe(180);
+  });
+
+  it('leaves room for the area the first click keeps clear', () => {
+    expect(maxMines(9, 9, 'tile')).toBe(80);
+    expect(maxMines(9, 9, 'area')).toBe(72);
+    expect(maxMines(30, 30, 'area')).toBe(891);
+    expect(minSize()).toBe(2);
+    expect(minSize('tile')).toBe(2);
+    // The smallest board with room for a mine beside the area, each way.
+    expect(minSize('area')).toBe(4);
+    expect(maxMines(4, 4, 'area')).toBe(7);
+    expect(clampConfig({ rows: 2, cols: 3, mines: 5 }, 'area')).toEqual({
+      rows: 4,
+      cols: 4,
+      mines: 5,
+    });
+    expect(clampConfig({ rows: 9, cols: 9, mines: 80 }, 'area')).toEqual({
+      rows: 9,
+      cols: 9,
+      mines: 72,
+    });
+    for (const board of Object.values(MODES)) {
+      expect(clampConfig(board, 'area')).toEqual(board);
+    }
   });
 
   it('clamps configurations into the custom limits', () => {

@@ -1,7 +1,8 @@
 import { parseArgs } from 'node:util';
 import { createGame } from '../src/core/game';
 import { POLICIES } from '../src/core/policy';
-import type { BoardConfig } from '../src/core/types';
+import { START_RULES } from '../src/core/types';
+import type { BoardConfig, StartRule } from '../src/core/types';
 
 /** The game's own boards, under the names its settings use. */
 const BOARDS = new Map<string, BoardConfig>([
@@ -15,6 +16,8 @@ const MAX_SEED = 0xffff_ffff;
 
 export interface SimOptions {
   config: BoardConfig;
+  /** What the first click of every game is protected from. */
+  start: StartRule;
   /** Games per policy. Game `i` has seed `firstSeed + i` for every policy. */
   games: number;
   firstSeed: number;
@@ -38,6 +41,9 @@ Plays the same seeded games with each policy and compares their win rates.
 
   --board <name|RxCxM>   easy, normal, difficult, or rows x cols x mines,
                          e.g. 30x30x180 (default: difficult)
+  --start <tile|area>    what the first click is protected from: a mine
+                         under it, or a mine under it or next to it, which
+                         leaves room for fewer mines (default: tile)
   --games <n>            games per policy (default: 2000)
   --seed <n>             seed of the first game (default: 1)
   --policies <a,b,...>   policies to play; the others are compared with the
@@ -66,7 +72,16 @@ function integer(
   return value;
 }
 
-function board(text: string): BoardConfig {
+function startRule(text: string): StartRule {
+  if (!START_RULES.includes(text as StartRule)) {
+    throw new UsageError(
+      `--start must be ${START_RULES.join(' or ')}, got "${text}"`,
+    );
+  }
+  return text as StartRule;
+}
+
+function board(text: string, start: StartRule): BoardConfig {
   const preset = BOARDS.get(text);
   if (preset !== undefined) return preset;
   const match = /^(\d+)x(\d+)x(\d+)$/.exec(text);
@@ -81,9 +96,11 @@ function board(text: string): BoardConfig {
     mines: Number(match[3]),
   };
   try {
-    createGame(config, 0);
+    createGame(config, 0, start);
   } catch (error) {
-    throw new UsageError(`--board ${text}: ${(error as Error).message}`);
+    throw new UsageError(
+      `--board ${text} with --start ${start}: ${(error as Error).message}`,
+    );
   }
   return config;
 }
@@ -117,6 +134,7 @@ export function parseOptions(
       allowPositionals: false,
       options: {
         board: { type: 'string', default: 'difficult' },
+        start: { type: 'string', default: 'tile' },
         games: { type: 'string', default: '2000' },
         seed: { type: 'string', default: '1' },
         policies: { type: 'string' },
@@ -140,10 +158,12 @@ export function parseOptions(
       `--seed ${firstSeed} leaves no room for ${games} games below ${MAX_SEED}`,
     );
   }
+  const start = startRule(values.start);
   return {
     kind: 'run',
     options: {
-      config: board(values.board),
+      config: board(values.board, start),
+      start,
       games,
       firstSeed,
       policies: policies(values.policies),

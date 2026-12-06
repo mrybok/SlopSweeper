@@ -1,4 +1,4 @@
-import type { BoardConfig } from '../src/core/types';
+import type { BoardConfig, StartRule } from '../src/core/types';
 import type { SimOptions } from './options';
 import type { RangeRecords } from './play';
 import { mcnemarExact, pairCounts, pairedDifference, wilson } from './stats';
@@ -43,6 +43,8 @@ export interface Comparison {
 
 export interface Summary {
   board: BoardConfig;
+  /** What the first click of every game was protected from. */
+  start: StartRule;
   games: number;
   firstSeed: number;
   threads: number;
@@ -100,6 +102,7 @@ export function summarise(
 
   return {
     board: options.config,
+    start: options.start,
     games,
     firstSeed: options.firstSeed,
     threads: options.threads,
@@ -123,6 +126,12 @@ function pValue(p: number): string {
   return p < 0.001 ? '<0.001' : p.toFixed(3);
 }
 
+/** What a game's first click was protected from, in words. */
+const START_TEXT: Readonly<Record<StartRule, string>> = {
+  tile: 'the first tile opened is never a mine (tile)',
+  area: 'neither the first tile opened nor a tile next to it is a mine (area)',
+};
+
 /** Rows as left-aligned columns, two spaces apart. */
 function table(rows: readonly (readonly string[])[]): string[] {
   const widths: number[] = [];
@@ -145,6 +154,7 @@ export function formatText(summary: Summary): string {
   const lines = [
     `Board ${board.rows}x${board.cols} with ${board.mines} mines, ` +
       `${games} games per policy (seeds ${firstSeed} to ${firstSeed + games - 1})`,
+    `First click: ${START_TEXT[summary.start]}`,
     `${summary.threads} threads, ${summary.seconds.toFixed(1)} s, ` +
       `${Math.round(played / summary.seconds)} games/s`,
     '',

@@ -1,4 +1,4 @@
-import { neighbours, tileCount } from './board';
+import { maxMines, neighbours, tileCount } from './board';
 import { createRng } from './rng';
 import {
   CLOSED,
@@ -8,6 +8,7 @@ import {
   type BoardView,
   type GameState,
   type GameStatus,
+  type StartRule,
   type TileIndex,
 } from './types';
 
@@ -15,7 +16,7 @@ const TILE_CLOSED = 0;
 const TILE_OPEN = 1;
 const TILE_FLAGGED = 2;
 
-function validateConfig(config: BoardConfig): void {
+function validateConfig(config: BoardConfig, start: StartRule): void {
   const { rows, cols, mines } = config;
   if (!Number.isInteger(rows) || rows < 1) {
     throw new RangeError(`rows must be a positive integer, got ${rows}`);
@@ -23,10 +24,10 @@ function validateConfig(config: BoardConfig): void {
   if (!Number.isInteger(cols) || cols < 1) {
     throw new RangeError(`cols must be a positive integer, got ${cols}`);
   }
-  const maxMines = rows * cols - 1;
-  if (!Number.isInteger(mines) || mines < 0 || mines > maxMines) {
+  const most = maxMines(config, start);
+  if (!Number.isInteger(mines) || mines < 0 || mines > most) {
     throw new RangeError(
-      `mines must be an integer from 0 to ${maxMines}, got ${mines}`,
+      `mines must be an integer from 0 to ${most}, got ${mines}`,
     );
   }
 }
@@ -59,6 +60,7 @@ function countNumbers(config: BoardConfig, mineMask: Uint8Array): Uint8Array {
 function newState(
   config: BoardConfig,
   seed: number,
+  start: StartRule,
   mineMask: Uint8Array | null,
 ): GameState {
   const total = tileCount(config);
@@ -70,6 +72,7 @@ function newState(
     openCount: 0,
     exploded: null,
     seed,
+    start,
     minesPlaced: mineMask !== null,
     mineMask: mask,
     numbers: countNumbers(config, mask),
@@ -79,11 +82,17 @@ function newState(
 
 /**
  * A new game with every tile closed. Mines are not placed yet: the first
- * `reveal` places them, so that the first tile clicked is never a mine.
+ * `reveal` places them, so that the first tile clicked is never a mine, and
+ * under the `area` rule no tile next to it either. That rule leaves room for
+ * fewer mines (`maxMines`).
  */
-export function createGame(config: BoardConfig, seed: number): GameState {
-  validateConfig(config);
-  return newState(config, seed, null);
+export function createGame(
+  config: BoardConfig,
+  seed: number,
+  start: StartRule = 'tile',
+): GameState {
+  validateConfig(config, start);
+  return newState(config, seed, start, null);
 }
 
 /**
@@ -94,7 +103,7 @@ export function createGameWithMines(
   config: BoardConfig,
   mines: readonly TileIndex[],
 ): GameState {
-  validateConfig(config);
+  validateConfig(config, 'tile');
   if (mines.length !== config.mines) {
     throw new RangeError(
       `config.mines is ${config.mines} but ${mines.length} mine positions were given`,
@@ -111,19 +120,25 @@ export function createGameWithMines(
     }
     mask[index] = 1;
   }
-  return newState(config, 0, mask);
+  return newState(config, 0, 'tile', mask);
 }
 
 /**
  * Places the mines by a partial Fisher–Yates shuffle over every tile except
- * `clicked`. Neighbours of `clicked` are not protected.
+ * `clicked` and, under the `area` rule, its neighbours. Under the `tile`
+ * rule the neighbours of `clicked` are not protected.
  */
 function placeMines(state: GameState, clicked: TileIndex): GameState {
   const { config } = state;
   const total = tileCount(config);
+  const kept = new Uint8Array(total);
+  kept[clicked] = 1;
+  if (state.start === 'area') {
+    for (const next of neighbours(config, clicked)) kept[next] = 1;
+  }
   const pool: TileIndex[] = [];
   for (let index = 0; index < total; index++) {
-    if (index !== clicked) pool.push(index);
+    if (kept[index] !== 1) pool.push(index);
   }
   const random = createRng(state.seed);
   const mineMask = new Uint8Array(total);

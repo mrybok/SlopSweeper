@@ -9,14 +9,17 @@
     maxMines,
     MAX_SIZE,
     MIN_MINES,
-    MIN_SIZE,
+    minSize,
     MODES,
   } from '../app/modes';
   import type { PresetId } from '../app/modes';
   import { DEFAULT_SAFETY, SAFETY_STEP } from '../app/safety';
   import type { GameSession } from '../app/session.svelte';
+  import { START_DESCRIPTIONS, START_LABELS } from '../app/start';
   import { THEME_LABELS, THEMES } from '../app/theme';
   import type { Theme } from '../app/theme';
+  import { START_RULES } from '../core/types';
+  import type { StartRule } from '../core/types';
   import Icon from './Icon.svelte';
   import { darkIcon, lightIcon, restartIcon, systemIcon } from './icons';
 
@@ -75,6 +78,13 @@
     session.playCustom({ rows, cols, mines: next });
   }
 
+  /** Another rule for the first click is another board: a new game. */
+  function chooseStart(start: StartRule): void {
+    if (start === session.start) return;
+    session.setStart(start);
+    onplay?.();
+  }
+
   const valueOf = (event: Event): number =>
     Number((event.currentTarget as HTMLInputElement).value);
 </script>
@@ -120,7 +130,7 @@
         id="rowRange"
         class="range"
         type="range"
-        min={MIN_SIZE}
+        min={minSize(session.start)}
         max={MAX_SIZE}
         step="1"
         value={rows}
@@ -133,7 +143,7 @@
         id="columnRange"
         class="range"
         type="range"
-        min={MIN_SIZE}
+        min={minSize(session.start)}
         max={MAX_SIZE}
         step="1"
         value={cols}
@@ -147,7 +157,7 @@
         class="range"
         type="range"
         min={MIN_MINES}
-        max={maxMines(rows, cols)}
+        max={maxMines(rows, cols, session.start)}
         step="1"
         value={mines}
         oninput={(event) => setMines(valueOf(event))}
@@ -155,6 +165,25 @@
       <label for="mineRange" class="value">{mines}</label>
     </div>
   {/if}
+</section>
+
+<section>
+  <div class="head">
+    <h2 id="startLabel"><span aria-hidden="true">🍀</span> First click</h2>
+  </div>
+  <div class="segmented" role="group" aria-labelledby="startLabel">
+    {#each START_RULES as start (start)}
+      <button
+        type="button"
+        aria-pressed={session.start === start}
+        title="{START_DESCRIPTIONS[start]} Changing it starts a new game."
+        onclick={() => chooseStart(start)}
+      >
+        {START_LABELS[start]}
+      </button>
+    {/each}
+  </div>
+  <p class="note">{START_DESCRIPTIONS[session.start]}</p>
 </section>
 
 <section>

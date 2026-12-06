@@ -92,6 +92,22 @@ describe('timeKey', () => {
     expect(timeKey(MODES.easy, 'shading', false)).toBe('9x9x10:shading');
   });
 
+  it('gives games whose first click keeps an area clear a key of their own', () => {
+    expect(timeKey(MODES.easy, 'auto-flag', false, 'area')).toBe('9x9x10+area');
+    expect(timeKey(MODES.easy, 'auto-flag', true, 'area')).toBe(
+      '9x9x10+hint+area',
+    );
+    expect(timeKey(MODES.easy, 'off', false, 'area')).toBe('9x9x10:off+area');
+    expect(timeKey(MODES.easy, 'shading', true, 'area')).toBe(
+      '9x9x10:shading+hint+area',
+    );
+    // Under the first rule the game had, the key is what it always was.
+    expect(timeKey(MODES.easy, 'auto-flag', false, 'tile')).toBe('9x9x10');
+    expect(timeKey(MODES.easy, 'shading', true, 'tile')).toBe(
+      '9x9x10:shading+hint',
+    );
+  });
+
   it('does not depend on which way round the board is', () => {
     expect(timeKey({ rows: 30, cols: 16, mines: 99 }, 'off')).toBe(
       timeKey({ rows: 16, cols: 30, mines: 99 }, 'off'),
