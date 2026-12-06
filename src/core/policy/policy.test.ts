@@ -158,6 +158,13 @@ describe('policies', () => {
     expect(guess('trade-long-edge', position(wide))).toBe(2);
     expect(guess('trade-centre', position(wide))).toBe(7);
     expect(guess('trade-inner-corner', position(wide))).toBe(6);
+    // So have the other rules, from the middle of the board.
+    for (const rule of ['certain', 'border', 'progress', 'endgame']) {
+      expect(guess(`${rule}-centre`, position(wide, 0.99))).toBe(7);
+      expect(guess(`${rule}-centre`, position(ties, 0.5))).toBe(
+        guess(`${rule}-corner`, position(ties, 0.5)),
+      );
+    }
     // After the first click the opening no longer matters.
     for (const name of ['corner', 'short-edge', 'long-edge', 'centre']) {
       expect(guess(`random-${name}`, position(ties, 0.5))).toBe(6);
@@ -300,6 +307,10 @@ describe('policies', () => {
       'trade-centre',
       'trade-inner-corner',
       'certain-corner',
+      'certain-centre',
+      'border-centre',
+      'progress-centre',
+      'endgame-centre',
     ]);
   });
 });

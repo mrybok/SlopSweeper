@@ -337,4 +337,41 @@ export const POLICIES: ReadonlyMap<string, NamedPolicy> = new Map([
       guess: opening(corner, unweighted),
     },
   ],
+  // The rules above after a first click in the middle of the board. When the
+  // first click keeps its neighbours clear (`--start area`) a corner is the
+  // worst place to start, so the rules are compared from here; with
+  // `random-centre` and `trade-centre` they all open the same tile and so
+  // play the same boards.
+  [
+    'certain-centre',
+    {
+      summary:
+        'as certain-corner, but the first click is the middle of the board',
+      guess: opening(centreTile, unweighted),
+    },
+  ],
+  [
+    'border-centre',
+    {
+      summary:
+        'as border-corner, but the first click is the middle of the board',
+      guess: opening(centreTile, border),
+    },
+  ],
+  [
+    'progress-centre',
+    {
+      summary:
+        'as progress-corner, but the first click is the middle of the board',
+      guess: opening(centreTile, lookahead(progressLayouts)),
+    },
+  ],
+  [
+    'endgame-centre',
+    {
+      summary:
+        'as endgame-corner, but the first click is the middle of the board',
+      guess: opening(centreTile, endgame(lookahead(progressLayouts))),
+    },
+  ],
 ]);
