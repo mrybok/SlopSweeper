@@ -7,20 +7,23 @@ import { solve } from '../src/core/solver';
 import { CLOSED } from '../src/core/types';
 import {
   chooseAssist,
+  closePanel,
   expect,
   expectBoard,
   findSeed,
   FIRST,
   flagged,
   GUESS_SEED,
-  hoverPanelOpen,
-  leavePanel,
-  modePanel,
+  HINTED,
   opened,
+  openPanel,
   resultModal,
   safetySlider,
   SEED,
   setSafety,
+  settingsPanel,
+  shadeOf,
+  shades,
   start,
   storedBestTimes,
   test,
@@ -36,25 +39,8 @@ const closed = [...view.cells.keys()].filter((i) => view.cells[i] === CLOSED);
 const residual = (page: Page) =>
   page.getByTitle('Chance of a mine on a tile away from every number');
 
-/** The inline background of every closed tile, by index. */
-async function shades(page: Page): Promise<Record<number, string>> {
-  return page
-    .locator('[data-index][aria-label*=", closed"]')
-    .evaluateAll((elements) =>
-      Object.fromEntries(
-        elements.map((element) => [
-          Number((element as HTMLElement).dataset.index),
-          (element as HTMLElement).style.backgroundColor,
-        ]),
-      ),
-    );
-}
-
 const expectedShades = Object.fromEntries(
-  closed.map((i) => [
-    i,
-    `rgb(${Math.round(solver.probabilities[i]! * 255)}, 0, 0)`,
-  ]),
+  closed.map((i) => [i, shadeOf(solver.probabilities[i]!)]),
 );
 
 test.describe('solver help', () => {
@@ -78,6 +64,17 @@ test.describe('solver help', () => {
       );
     }
     expect(await shades(page)).toEqual(expectedShades);
+    // The tiles the solver has proven safe are picked out, and no others.
+    expect(solver.safe.length).toBeGreaterThan(0);
+    expect(
+      await page
+        .locator('.tile.safe')
+        .evaluateAll((elements) =>
+          elements.map((element) =>
+            Number((element as HTMLElement).dataset.index),
+          ),
+        ),
+    ).toEqual(solver.safe);
     await expect(residual(page)).toHaveText(
       `${(solver.residual! * 100).toFixed(1)}%`,
     );
@@ -100,9 +97,7 @@ test.describe('solver help', () => {
     expect(await flagged(page)).toEqual([]);
 
     await page.keyboard.press('Enter');
-    await expect(
-      page.locator('[data-index][style*="rgb(0, 0, 255)"]'),
-    ).toHaveCount(0);
+    await expect(page.locator(HINTED)).toHaveCount(0);
   });
 
   test('shading: colours without figures', async ({ page }) => {
@@ -137,9 +132,9 @@ test.describe('solver help', () => {
 
     await chooseAssist(page, 'Shading');
     await page.reload();
-    await hoverPanelOpen(page);
+    await openPanel(page);
     await expect(
-      modePanel(page).getByRole('button', { name: 'Shading' }),
+      settingsPanel(page).getByRole('button', { name: 'Shading' }),
     ).toHaveAttribute('aria-pressed', 'true');
   });
 });
@@ -156,12 +151,7 @@ test.describe('safety against progress', () => {
   const risk = (i: number, safety: number): number =>
     riskFigure(guessSolver.probabilities[i]!, chances[i]!, safety);
   const riskShades = (safety: number) =>
-    Object.fromEntries(
-      guessClosed.map((i) => [
-        i,
-        `rgb(${Math.round(risk(i, safety) * 255)}, 0, 0)`,
-      ]),
-    );
+    Object.fromEntries(guessClosed.map((i) => [i, shadeOf(risk(i, safety))]));
 
   /** Every closed tile shows the weighed figure, on the frontier or not. */
   async function expectWeighed(page: Page, safety: number): Promise<void> {
@@ -214,11 +204,11 @@ test.describe('safety against progress', () => {
     page,
   }) => {
     await start(page, { seed: GUESS_SEED, assist: 'percentages' });
-    await hoverPanelOpen(page);
+    await openPanel(page);
     await expect(safetySlider(page)).toHaveValue('10');
-    await expect(modePanel(page).getByText('Safety 90%')).toBeVisible();
-    await expect(modePanel(page).getByText('Progress 10%')).toBeVisible();
-    await leavePanel(page);
+    await expect(settingsPanel(page).getByText('Safety 90%')).toBeVisible();
+    await expect(settingsPanel(page).getByText('Progress 10%')).toBeVisible();
+    await closePanel(page);
     await tile(page, FIRST).click();
     await expectWeighed(page, 90);
 
@@ -242,10 +232,10 @@ test.describe('safety against progress', () => {
     await expectWeighed(page, 35);
 
     await page.reload();
-    await hoverPanelOpen(page);
+    await openPanel(page);
     await expect(safetySlider(page)).toHaveValue('65');
-    await expect(modePanel(page).getByText('Safety 35%')).toBeVisible();
-    await leavePanel(page);
+    await expect(settingsPanel(page).getByText('Safety 35%')).toBeVisible();
+    await closePanel(page);
     await tile(page, FIRST).click();
     await expectWeighed(page, 35);
   });
@@ -267,7 +257,7 @@ test.describe('safety against progress', () => {
       return hintTiles(seen, solved, 0).every((i) => !safest.includes(i));
     });
     const position = toView(opened(seed));
-    const hinted = page.locator('[data-index][style*="rgb(0, 0, 255)"]');
+    const hinted = page.locator(HINTED);
     const hintedIndex = async () =>
       Number(await hinted.getAttribute('data-index'));
 
@@ -291,9 +281,9 @@ test.describe('safety against progress', () => {
 
   test('there is nothing to set while solver help is off', async ({ page }) => {
     await start(page, { assist: 'off' });
-    await hoverPanelOpen(page);
+    await openPanel(page);
     await expect(safetySlider(page)).toBeDisabled();
-    await modePanel(page).getByRole('button', { name: 'Shading' }).click();
+    await settingsPanel(page).getByRole('button', { name: 'Shading' }).click();
     await expect(safetySlider(page)).toBeEnabled();
   });
 });
@@ -307,13 +297,13 @@ test.describe('best times per level', () => {
     await win(page, game);
 
     const modal = resultModal(page);
-    await expect(modal).toContainText('YOU HAVE WON');
+    await expect(modal).toContainText('You won');
     await expect(modal).toContainText('New best time');
     await expect(modal.getByText('Off', { exact: true })).toBeVisible();
     expect(Object.keys(await storedBestTimes(page))).toEqual(['9x9x10:off']);
 
     // The same board with the figures showing has a best time of its own.
-    await modal.getByRole('button', { name: 'PLAY AGAIN' }).click();
+    await modal.getByRole('button', { name: 'Play again' }).click();
     await chooseAssist(page, 'Percentages');
     await tile(page, FIRST).click();
     await win(page, game);

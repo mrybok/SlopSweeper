@@ -11,6 +11,7 @@ import { ASSIST_STORAGE_KEY } from './assist';
 import { getBestTime, recordTime } from './bestTimes';
 import { BOARD_STORAGE_KEY } from './board';
 import { SAFETY_STORAGE_KEY } from './safety';
+import { THEME_STORAGE_KEY } from './theme';
 import type { StorageLike } from './bestTimes';
 import { GameSession } from './session.svelte';
 import type { Clock, SessionOptions } from './session.svelte';
@@ -1388,5 +1389,32 @@ describe('GameSession safety against progress', () => {
     };
     expect(await hintAt(100)).not.toBeNull();
     expect(await hintAt(0)).not.toBeNull();
+  });
+});
+
+describe('GameSession theme', () => {
+  it('follows the device when nothing is remembered', () => {
+    expect(setup(TIED).session.theme).toBe('system');
+  });
+
+  it('starts at the remembered theme and remembers a new one', () => {
+    const storage = memoryStorage();
+    storage.setItem(THEME_STORAGE_KEY, 'dark');
+    const { session } = setup(TIED, instantClient, { storage });
+    expect(session.theme).toBe('dark');
+
+    session.setTheme('light');
+    expect(session.theme).toBe('light');
+    expect(storage.getItem(THEME_STORAGE_KEY)).toBe('light');
+  });
+
+  it('leaves the game alone', () => {
+    const { session } = setup(TIED);
+    session.reveal(0);
+    const { game, elapsedMs } = session;
+    session.setTheme('dark');
+    expect(session.game).toBe(game);
+    expect(session.elapsedMs).toBe(elapsedMs);
+    expect(session.outcome).toBeNull();
   });
 });

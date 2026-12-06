@@ -11,18 +11,19 @@ import { hintTiles } from '../src/core/policy/hint';
 import { solve } from '../src/core/solver';
 import {
   chordable,
+  closePanel,
   EASY,
   expect,
   expectBoard,
   FIRST,
   flagged,
-  hoverPanelOpen,
-  leavePanel,
+  HINTED,
   minesOf,
-  modePanel,
   opened,
+  openPanel,
   resultModal,
   SEED,
+  settingsPanel,
   start,
   test,
   tile,
@@ -30,7 +31,7 @@ import {
 } from './helpers';
 
 const time = (page: Page) => page.getByTitle('Time', { exact: true });
-const bombsLeft = (page: Page) => page.getByTitle('Bombs left');
+const bombsLeft = (page: Page) => page.getByTitle('Mines left');
 
 test.describe('playing', () => {
   test('the first click opens what the engine says and starts the clock', async ({
@@ -119,7 +120,7 @@ test.describe('playing', () => {
     await tile(page, focused).focus();
     await page.keyboard.press('Enter');
 
-    const hinted = page.locator('[data-index][style*="rgb(0, 0, 255)"]');
+    const hinted = page.locator(HINTED);
     await expect(hinted).toHaveCount(1);
     const index = Number(await hinted.getAttribute('data-index'));
     expect(hintTiles(toView(game), solve(toView(game)))).toContain(index);
@@ -144,13 +145,13 @@ test.describe('the end of a game', () => {
       String(mine),
     );
     const modal = resultModal(page);
-    await expect(modal).toContainText('GAME OVER');
+    await expect(modal).toContainText('Game over');
     await expect(modal).toContainText('EASY');
-    await expect(modal).toContainText('9 x 9');
+    await expect(modal).toContainText('9 × 9');
     // After a loss the solver's figures are gone from the board.
     await expect(page.locator('.chance')).toHaveCount(0);
 
-    const again = modal.getByRole('button', { name: 'PLAY AGAIN' });
+    const again = modal.getByRole('button', { name: 'Play again' });
     await expect(again).toBeFocused();
     await again.click();
     await expect(modal).toHaveCount(0);
@@ -160,14 +161,49 @@ test.describe('the end of a game', () => {
     await expect(time(page)).toHaveText('00:00');
   });
 
-  test('the navbar still works behind the result', async ({ page }) => {
+  test('the result can be put aside to look at the board, and brought back', async ({
+    page,
+  }) => {
+    await start(page, { assist: 'off' });
+    await tile(page, FIRST).click();
+    const mine = minesOf(opened(SEED))[0]!;
+    await tile(page, mine).click();
+    const modal = resultModal(page);
+    await expect(modal).toContainText('Solver help');
+
+    await modal.getByRole('button', { name: 'View board' }).click();
+    // What is left names the result and still starts the next game.
+    await expect(modal).toContainText('Game over');
+    await expect(modal).not.toContainText('Solver help');
+    const again = modal.getByRole('button', { name: 'Play again' });
+    await expect(again).toBeFocused();
+    // It lies along the bottom edge, clear of the tile that exploded.
+    const strip = (await modal.boundingBox())!;
+    const viewport = page.viewportSize()!;
+    expect(strip.y + strip.height).toBeLessThanOrEqual(viewport.height);
+    expect(strip.y).toBeGreaterThan(viewport.height * 0.75);
+
+    await modal.getByRole('button', { name: 'Result' }).click();
+    await expect(modal).toContainText('Solver help');
+    await modal.getByRole('button', { name: 'View board' }).click();
+    await again.click();
+    await expect(modal).toHaveCount(0);
+    await expectBoard(page, createGame(EASY, SEED));
+
+    // The next result is shown in full again.
+    await tile(page, FIRST).click();
+    await tile(page, mine).click();
+    await expect(modal).toContainText('Solver help');
+  });
+
+  test('the top bar still works behind the result', async ({ page }) => {
     await start(page, { assist: 'off' });
     await tile(page, FIRST).click();
     await tile(page, minesOf(opened(SEED))[0]!).click();
     await expect(resultModal(page)).toBeVisible();
 
-    await hoverPanelOpen(page);
-    await modePanel(page).getByRole('button', { name: 'NORMAL' }).click();
+    await openPanel(page);
+    await settingsPanel(page).getByRole('button', { name: 'Normal' }).click();
     await expect(resultModal(page)).toHaveCount(0);
     await expect(tiles(page)).toHaveCount(256);
   });
@@ -178,27 +214,27 @@ test.describe('modes and sizing', () => {
     page,
   }) => {
     await start(page);
-    await hoverPanelOpen(page);
-    const panel = modePanel(page);
+    await openPanel(page);
+    const panel = settingsPanel(page);
 
-    await panel.getByRole('button', { name: 'NORMAL' }).click();
+    await panel.getByRole('button', { name: 'Normal' }).click();
     await expect(tiles(page)).toHaveCount(16 * 16);
     await expect(bombsLeft(page)).toHaveText('40');
 
-    await panel.getByRole('button', { name: 'DIFFICULT' }).click();
+    await panel.getByRole('button', { name: 'Difficult' }).click();
     await expect(tiles(page)).toHaveCount(16 * 30);
     await expect(bombsLeft(page)).toHaveText('99');
 
     // Custom starts from the board in play and does not restart it.
-    await panel.getByRole('button', { name: 'CUSTOM' }).click();
+    await panel.getByRole('button', { name: 'Custom' }).click();
     await expect(tiles(page)).toHaveCount(16 * 30);
     await page.locator('#rowRange').fill('5');
     await expect(tiles(page)).toHaveCount(5 * 30);
     await expect(bombsLeft(page)).toHaveText('30');
-    await page.locator('#bombRange').fill('7');
+    await page.locator('#mineRange').fill('7');
     await expect(bombsLeft(page)).toHaveText('7');
 
-    await panel.getByRole('button', { name: 'EASY' }).click();
+    await panel.getByRole('button', { name: 'Easy' }).click();
     await expect(tiles(page)).toHaveCount(81);
   });
 
@@ -207,9 +243,9 @@ test.describe('modes and sizing', () => {
   }) => {
     const normal = { rows: 16, cols: 16, mines: 40 };
     await start(page, { assist: 'off' });
-    await hoverPanelOpen(page);
-    await modePanel(page).getByRole('button', { name: 'NORMAL' }).click();
-    await leavePanel(page);
+    await openPanel(page);
+    await settingsPanel(page).getByRole('button', { name: 'Normal' }).click();
+    await closePanel(page);
     await expect(tiles(page)).toHaveCount(256);
 
     // A game under way: a tile opened, a flag placed, the clock running.
@@ -222,53 +258,55 @@ test.describe('modes and sizing', () => {
     await expectBoard(page, createGame(normal, SEED));
     await expect(time(page)).toHaveText('00:00');
     await expect(bombsLeft(page)).toHaveText('40');
-    await hoverPanelOpen(page);
+    await openPanel(page);
     await expect(
-      modePanel(page).getByRole('button', { name: 'NORMAL' }),
+      settingsPanel(page).getByRole('button', { name: 'Normal' }),
     ).toHaveAttribute('aria-pressed', 'true');
   });
 
   test('a reload keeps a custom board and its sliders', async ({ page }) => {
     await start(page);
-    await hoverPanelOpen(page);
-    const panel = modePanel(page);
-    const custom = panel.getByRole('button', { name: 'CUSTOM' });
+    await openPanel(page);
+    const panel = settingsPanel(page);
+    const custom = panel.getByRole('button', { name: 'Custom' });
 
     // Custom is kept even while its size is still that of the easy board.
     await custom.click();
     await page.reload();
     await expect(tiles(page)).toHaveCount(81);
-    await hoverPanelOpen(page);
+    await openPanel(page);
     await expect(custom).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('#rowRange')).toHaveValue('9');
 
     await page.locator('#rowRange').fill('5');
     await page.locator('#columnRange').fill('12');
-    await page.locator('#bombRange').fill('7');
+    await page.locator('#mineRange').fill('7');
     await expect(tiles(page)).toHaveCount(5 * 12);
 
     await page.reload();
     await expect(tiles(page)).toHaveCount(5 * 12);
     await expect(bombsLeft(page)).toHaveText('7');
-    await hoverPanelOpen(page);
+    await openPanel(page);
     await expect(custom).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('#rowRange')).toHaveValue('5');
     await expect(page.locator('#columnRange')).toHaveValue('12');
-    await expect(page.locator('#bombRange')).toHaveValue('7');
+    await expect(page.locator('#mineRange')).toHaveValue('7');
   });
 
-  test('the board fits under the navbar with square tiles, also after a resize', async ({
+  test('the board fits under the top bar with square tiles, also after a resize', async ({
     page,
   }) => {
     await start(page);
-    await hoverPanelOpen(page);
-    await modePanel(page).getByRole('button', { name: 'DIFFICULT' }).click();
-    await leavePanel(page);
+    await openPanel(page);
+    await settingsPanel(page)
+      .getByRole('button', { name: 'Difficult' })
+      .click();
+    await closePanel(page);
     await expect(tiles(page)).toHaveCount(480);
 
     const fits = async () => {
       const viewport = page.viewportSize()!;
-      const nav = (await page.getByRole('navigation').boundingBox())!;
+      const nav = (await page.getByRole('banner').boundingBox())!;
       const first = (await tile(page, 0).boundingBox())!;
       const last = (await tile(page, 479).boundingBox())!;
       expect(Math.abs(first.width - first.height)).toBeLessThan(0.5);

@@ -3,7 +3,7 @@ import type { StorageLike } from './bestTimes';
 import { bestTimeKey, clampConfig, MODES, presetConfig } from './modes';
 import type { PresetId } from './modes';
 
-/** Which button of the mode panel is lit. */
+/** Which board button of the settings panel is lit. */
 export type BoardMode = PresetId | 'custom';
 
 /**

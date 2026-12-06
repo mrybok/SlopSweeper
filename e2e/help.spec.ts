@@ -5,18 +5,18 @@ import {
   expect,
   expectBoard,
   FIRST,
-  hoverPanelOpen,
+  HINTED,
   minesOf,
-  modePanel,
   opened,
+  openPanel,
   SEED,
+  settingsPanel,
   start,
   test,
   tile,
 } from './helpers';
 
 const game = opened(SEED);
-const hinted = '[data-index][style*="rgb(0, 0, 255)"]';
 
 test.describe('how to play', () => {
   test('the help button opens the instructions, and they close again', async ({
@@ -99,7 +99,7 @@ test.describe('how to play', () => {
     await page.keyboard.press('Shift+N');
     await expect(tile(page, 80)).not.toBeFocused();
     await page.keyboard.press('Escape');
-    await expect(page.locator(hinted)).toHaveCount(0);
+    await expect(page.locator(HINTED)).toHaveCount(0);
     await expectBoard(page, game);
   });
 });
@@ -112,8 +112,8 @@ test.describe('the hint button', () => {
     await expect(page.locator('.chance').first()).toBeVisible();
 
     await button.click();
-    await expect(page.locator(hinted)).toHaveCount(1);
-    const index = Number(await page.locator(hinted).getAttribute('data-index'));
+    await expect(page.locator(HINTED)).toHaveCount(1);
+    const index = Number(await page.locator(HINTED).getAttribute('data-index'));
     // Not always a tile with the lowest percentage, so the rule itself is
     // asked.
     expect(hintTiles(toView(game), solve(toView(game)))).toContain(index);
@@ -127,13 +127,13 @@ test.describe('the hint button', () => {
     const button = page.getByRole('button', { name: 'Hint' });
     await expect(button).toBeDisabled();
 
-    await hoverPanelOpen(page);
-    await modePanel(page).getByRole('button', { name: 'Shading' }).click();
+    await openPanel(page);
+    await settingsPanel(page).getByRole('button', { name: 'Shading' }).click();
     await expect(button).toBeEnabled();
 
     await tile(page, FIRST).click({ force: true });
     await tile(page, minesOf(game)[0]!).click({ force: true });
-    await expect(page.getByRole('dialog')).toContainText('GAME OVER');
+    await expect(page.getByRole('dialog')).toContainText('Game over');
     await expect(button).toBeDisabled();
   });
 
@@ -143,14 +143,14 @@ test.describe('the hint button', () => {
       'title',
       /Enter/,
     );
-    await hoverPanelOpen(page);
-    const panel = modePanel(page);
-    await expect(panel.getByRole('button', { name: 'EASY' })).toHaveAttribute(
+    await openPanel(page);
+    const panel = settingsPanel(page);
+    await expect(panel.getByRole('button', { name: 'Easy' })).toHaveAttribute(
       'title',
       '9 × 9, 10 mines',
     );
     await expect(
-      panel.getByRole('button', { name: 'DIFFICULT' }),
+      panel.getByRole('button', { name: 'Difficult' }),
     ).toHaveAttribute('title', '16 × 30, 99 mines');
     for (const level of ['Off', 'Shading', 'Percentages', 'Auto-flag']) {
       await expect(

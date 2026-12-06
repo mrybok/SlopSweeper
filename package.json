@@ -20,9 +20,6 @@
     "format:check": "prettier --check .",
     "verify": "pnpm run format:check && pnpm run lint && pnpm run check && pnpm run test && pnpm run build && pnpm run sim:smoke"
   },
-  "dependencies": {
-    "bootstrap": "^5.3.9"
-  },
   "devDependencies": {
     "@playwright/test": "^1.65.1",
     "@sveltejs/vite-plugin-svelte": "^7.3.2",

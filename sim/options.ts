@@ -3,7 +3,7 @@ import { createGame } from '../src/core/game';
 import { POLICIES } from '../src/core/policy';
 import type { BoardConfig } from '../src/core/types';
 
-/** The game's own boards, under the names its mode panel uses. */
+/** The game's own boards, under the names its settings use. */
 const BOARDS = new Map<string, BoardConfig>([
   ['easy', { rows: 9, cols: 9, mines: 10 }],
   ['normal', { rows: 16, cols: 16, mines: 40 }],

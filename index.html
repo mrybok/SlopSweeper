@@ -3,8 +3,23 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <link rel="icon" type="image/svg+xml" href="bomb-solid.svg" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" />
+    <link rel="icon" type="image/svg+xml" href="favicon.svg" />
     <title>WebSweeper</title>
+    <script>
+      // A theme the player chose is applied before the first paint, so the
+      // page does not flash the other one while the app loads. The key is
+      // THEME_STORAGE_KEY of src/app/theme.ts.
+      try {
+        var theme = localStorage.getItem('websweeper:theme:v1');
+        if (theme === 'light' || theme === 'dark') {
+          document.documentElement.dataset.theme = theme;
+        }
+      } catch (error) {
+        // Storage is blocked: the device's own setting applies.
+      }
+    </script>
   </head>
   <body>
     <div id="app"></div>

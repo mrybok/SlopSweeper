@@ -31,6 +31,8 @@ import type { BoardMode } from './board';
 import { clampConfig, presetConfig } from './modes';
 import type { PresetId } from './modes';
 import { DEFAULT_SAFETY, loadSafety, saveSafety, toSafety } from './safety';
+import { DEFAULT_THEME, loadTheme, saveTheme } from './theme';
+import type { Theme } from './theme';
 import { createSolverClient } from './solverClient';
 import type { SolverClient } from './solverClient';
 import { formatTime, TIME_LIMIT_MS } from './time';
@@ -90,6 +92,8 @@ export interface SessionOptions {
   assist?: AssistLevel;
   /** Weight of safety to start with. Defaults to the one remembered in storage. */
   safety?: number;
+  /** Theme to start with. Defaults to the one remembered in storage. */
+  theme?: Theme;
   solverClient?: SolverClient;
   clock?: Clock;
   /** Where best times and the player's settings are kept; `null` keeps nothing. */
@@ -145,6 +149,11 @@ export class GameSession {
    * in the figures on the tiles and in hints. Set with `setSafety`.
    */
   safety: number = $state(DEFAULT_SAFETY);
+  /**
+   * The colours the page is drawn in (`theme.ts`). The session only keeps
+   * the choice; the page applies it. Set with `setTheme`.
+   */
+  theme: Theme = $state(DEFAULT_THEME);
   /**
    * The board the player chose, by the button it was chosen with. Custom
    * stays chosen even while its size happens to match a preset. Set with
@@ -205,6 +214,7 @@ export class GameSession {
       options.safety === undefined
         ? loadSafety(this.#storage)
         : toSafety(options.safety);
+    this.theme = options.theme ?? loadTheme(this.#storage);
     this.#landscape = options.landscape ?? windowIsLandscape;
     const board =
       options.config === undefined
@@ -299,6 +309,12 @@ export class GameSession {
     // A hint that is showing was chosen by the old weight.
     this.#dropHint();
     this.#askForProgress();
+  }
+
+  /** Changes the theme, and remembers the choice. The game is not touched. */
+  setTheme(theme: Theme): void {
+    this.theme = theme;
+    saveTheme(theme, this.#storage);
   }
 
   reveal(index: TileIndex): void {

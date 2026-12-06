@@ -193,44 +193,74 @@ export async function flagged(page: Page): Promise<TileIndex[]> {
     );
 }
 
-export function modePanel(page: Page): Locator {
-  return page.locator('#modes');
+/** The panel of settings: the board, solver help and the theme. */
+export function settingsPanel(page: Page): Locator {
+  return page.locator('#settings');
 }
 
-/** Opens the mode panel the way a mouse does: by moving onto the navbar. */
-export async function hoverPanelOpen(page: Page): Promise<void> {
-  await page.getByRole('navigation').hover({ position: { x: 5, y: 5 } });
-  await expect(modePanel(page)).toBeVisible();
+/** Opens the settings panel with its button, unless it is open already. */
+export async function openPanel(page: Page): Promise<void> {
+  const panel = settingsPanel(page);
+  if (await panel.isHidden()) {
+    await page.getByRole('button', { name: 'Settings' }).click();
+  }
+  await expect(panel).toBeVisible();
 }
 
-/** Moves the mouse off the navbar, which closes the panel over the board. */
-export async function leavePanel(page: Page): Promise<void> {
-  const size = page.viewportSize()!;
-  await page.mouse.move(size.width / 2, size.height - 2);
-  await expect(modePanel(page)).toBeHidden();
+/** Closes the settings panel, which lies over a corner of the board. */
+export async function closePanel(page: Page): Promise<void> {
+  await page.keyboard.press('Escape');
+  await expect(settingsPanel(page)).toBeHidden();
 }
 
-/** Picks a level of solver help in the mode panel, with the mouse. */
+/** Picks a level of solver help in the settings panel. */
 export async function chooseAssist(page: Page, label: string): Promise<void> {
-  await hoverPanelOpen(page);
-  const button = modePanel(page).getByRole('button', { name: label });
+  await openPanel(page);
+  const button = settingsPanel(page).getByRole('button', { name: label });
   await button.click();
   await expect(button).toHaveAttribute('aria-pressed', 'true');
-  await leavePanel(page);
+  await closePanel(page);
 }
 
-/** The slider that weighs safety against progress, in the mode panel. */
+/** The slider that weighs safety against progress, in the settings panel. */
 export function safetySlider(page: Page): Locator {
-  return modePanel(page).locator('#safetyRange');
+  return settingsPanel(page).locator('#safetyRange');
 }
 
 /** Sets how much safety counts, in percent, with the slider. */
 export async function setSafety(page: Page, safety: number): Promise<void> {
-  await hoverPanelOpen(page);
+  await openPanel(page);
   // The slider's own value is the share of progress.
   await safetySlider(page).fill(String(100 - safety));
-  await expect(modePanel(page).getByText(`Safety ${safety}%`)).toBeVisible();
-  await leavePanel(page);
+  await expect(
+    settingsPanel(page).getByText(`Safety ${safety}%`),
+  ).toBeVisible();
+  await closePanel(page);
+}
+
+/** Selects the tile a hint points at, while one is showing. */
+export const HINTED = '[data-index].hint';
+
+/**
+ * What a closed tile with this risk is shaded by: the number its `--risk`
+ * holds, from which the styles make the colour.
+ */
+export function shadeOf(risk: number): string {
+  return String(Math.round(risk * 1000) / 1000);
+}
+
+/** The shade of every closed tile, by index; nothing for one with none. */
+export async function shades(page: Page): Promise<Record<number, string>> {
+  return page
+    .locator('[data-index][aria-label*=", closed"]')
+    .evaluateAll((elements) =>
+      Object.fromEntries(
+        elements.map((element) => [
+          Number((element as HTMLElement).dataset.index),
+          (element as HTMLElement).style.getPropertyValue('--risk'),
+        ]),
+      ),
+    );
 }
 
 /**

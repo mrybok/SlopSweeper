@@ -13,7 +13,7 @@ export function formatPercent(probability: number): string {
 }
 
 /**
- * The navbar's figure: the chance that a tile away from every number holds a
+ * The top bar's figure: the chance that a tile away from every number holds a
  * mine. `0.0%` until the solver has spoken, a dash when no such tile is left
  * or the figure is unknown.
  */

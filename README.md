@@ -2,7 +2,10 @@
 
 Minesweeper in the browser with a solver looking over your shoulder: after every move it works out the exact probability that each closed tile hides a mine, and shows how risky each one is to open.
 
-![A game in progress: closed tiles are shaded and labelled with their mine probability](docs/screenshot.jpg)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshot-dark.png">
+  <img src="docs/screenshot-light.png" alt="A game in progress: closed tiles are shaded and labelled with their risk, and one is lit up as a hint">
+</picture>
 
 It is a static page (HTML, CSS and JavaScript only), so it can be hosted anywhere, GitHub Pages included.
 
@@ -13,7 +16,7 @@ It is a static page (HTML, CSS and JavaScript only), so it can be hosted anywher
 | Open a tile                       | Click, or Space on focus                | Tap              |
 | Flag or unflag a tile             | Right click, or `F`                     | Long press       |
 | Open the neighbours of a number   | Double click the number, or Space on it | Double tap       |
-| Ask for a hint (highlighted blue) | Enter, or the lightbulb button          | Lightbulb button |
+| Ask for a hint (lit up in yellow) | Enter, or the lightbulb button          | Lightbulb button |
 
 The whole game can be played from the keyboard:
 
@@ -25,7 +28,7 @@ The whole game can be played from the keyboard:
 | Corners                               | `U` `I` the top two, `J` `K` the bottom two |
 | Go to the hinted tile                 | `H`                                         |
 | Open every tile that is provably safe | `0`                                         |
-| New game                              | Shift + `N`                                 |
+| New game                              | Shift + `N`, or the button in the settings  |
 
 - ⌨️ The keys start from the top left tile. Tab comes back to the tile the keyboard was last on.
 - 😛 `0` has the solver play every certain move for you. A game it was used in is marked 😛 and its time is not kept. It needs solver help to be on.
@@ -33,14 +36,17 @@ The whole game can be played from the keyboard:
 - ❓ The **?** button in the top bar shows these controls in the game.
 - 🍀 The first tile you open is never a mine. Its neighbours can be.
 - Double clicking a number only does something when the flags around it match the number.
-- Closed tiles are shaded by their risk, from black to red, and show it as a percentage: the lower, the better the tile. The risk weighs a tile's chance of being a mine against its chance of proving another tile safe, which would make the move after it a certain one.
-- ⚖️ A slider in the mode panel sets the weights, from safety alone to progress alone. It starts at 90% safety, which wins the most games (see [Benchmarks](#-benchmarks)). At 100% the risk is the plain chance of a mine, shown on the tiles next to a number. While some tile is provably safe there is nothing to weigh, and the figures are the plain chances at any setting. The choice is remembered.
-- The figure in the navbar is always the chance of a mine for any tile that touches no number.
+- Closed tiles are shaded by their risk, the redder the riskier, and show it as a percentage: the lower, the better the tile. A tile that is provably safe is green. The risk weighs a tile's chance of being a mine against its chance of proving another tile safe, which would make the move after it a certain one.
+- ⚖️ A slider in the settings sets the weights, from safety alone to progress alone. It starts at 90% safety, which wins the most games (see [Benchmarks](#-benchmarks)). At 100% the risk is the plain chance of a mine, shown on the tiles next to a number. While some tile is provably safe there is nothing to weigh, and the figures are the plain chances at any setting. The choice is remembered.
+- The percentage in the top bar is always the chance of a mine for any tile that touches no number.
 - 🚩 Tiles the solver proves to be mines are flagged for you.
 - 💡 A hint points at a tile that is provably safe if one exists, otherwise at the tile with the lowest risk by the weights of the slider. Near the end of a game it tries every way the game could go and points at the tile that wins most often, which is sometimes not the one with the lowest figure. Both win more games than the least likely mine alone (see [Benchmarks](#-benchmarks)). The first hint is always a corner.
-- How much the solver shows is up to you: the mode panel has a "Solver help" switch with four levels, each adding to the one before. **Off** is plain Minesweeper, with no hints. **Shading** colours the tiles. **Percentages** adds the figures. **Auto-flag**, the default, also places the flags. The choice is remembered.
+- ⚙️ The sliders button in the top bar opens the settings: the board, solver help, the theme, and a button that starts the board over.
+- How much the solver shows is up to you: "Solver help" in the settings has four levels, each adding to the one before. **Off** is plain Minesweeper, with no hints. **Shading** colours the tiles. **Percentages** adds the figures. **Auto-flag**, the default, also places the flags. The choice is remembered.
 - Easy is 9×9 with 10 mines, Normal 16×16 with 40, Difficult 16×30 with 99 (turned to 30×16 on a tall screen). Custom goes from 2×2 to 30×30.
-- 💾 Your settings are kept in your browser's local storage: the board, the level of solver help and the slider are as you left them when you reload the page or come back. The game itself is not kept, so a reload starts a new one.
+- 🌗 The page is light or dark as your device is set, or held to one of the two in the settings.
+- 👀 When a game is over, "View board" puts the result aside so that you can look at the board.
+- 💾 Your settings are kept in your browser's local storage: the board, the level of solver help, the slider and the theme are as you left them when you reload the page or come back. The game itself is not kept, so a reload starts a new one.
 - 🏆 Best times are kept in your browser's local storage, separately for each board and each level of solver help. A game counts under the most help that was switched on at any point during it. A game is lost at 59:59.
 
 ## 🧠 How the solver works
@@ -157,7 +163,7 @@ pnpm build      # production build into dist/
 pnpm preview    # serve the production build
 ```
 
-Built with Svelte 5, TypeScript and Vite, styled with Bootstrap 5. `pnpm-workspace.yaml` only allows package versions that have been public for at least seven days.
+Built with Svelte 5, TypeScript and Vite. The styles are its own (`src/app.css` has the colours of both themes); there is no CSS framework. `pnpm-workspace.yaml` only allows package versions that have been public for at least seven days.
 
 - `src/core/` — the game engine and the solver. Pure TypeScript with no DOM access.
 - `src/app/` — the game session, the solver's web worker, best times.
@@ -188,4 +194,4 @@ This started as a university project: the game was written in the summer after f
 
 The code is released under the [MIT licence](LICENSE).
 
-The mine icon (`bomb-solid.svg`) is not covered by it: it comes from [Font Awesome Free](https://fontawesome.com) and is licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Bootstrap and Bootstrap Icons are used under their MIT licences.
+The mine icon (`bomb-solid.svg`, and the page icon drawn from it) is not covered by it: it comes from [Font Awesome Free](https://fontawesome.com) and is licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Bootstrap Icons are used under their MIT licence.

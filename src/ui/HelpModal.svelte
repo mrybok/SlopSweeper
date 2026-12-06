@@ -5,7 +5,7 @@
     ASSIST_LEVELS,
   } from '../app/assist';
   import Icon from './Icon.svelte';
-  import { hintIcon, slidersIcon } from './icons';
+  import { closeIcon, hintIcon, slidersIcon } from './icons';
 
   /** Called when the dialog has closed, however it was closed. */
   let { onclose }: { onclose: () => void } = $props();
@@ -26,20 +26,22 @@
 
 <dialog class="help" aria-labelledby="helpTitle" use:show {onclose} {onclick}>
   <div class="sheet">
-    <header class="d-flex align-items-center border-bottom p-3">
-      <h5 id="helpTitle" class="m-0">How to play</h5>
-      <form method="dialog" class="ms-auto d-flex">
-        <button type="submit" class="btn-close" aria-label="Close"></button>
+    <header>
+      <h2 id="helpTitle">How to play</h2>
+      <form method="dialog">
+        <button type="submit" class="icon-btn" aria-label="Close">
+          <Icon svg={closeIcon} />
+        </button>
       </form>
     </header>
 
-    <div class="body p-3">
+    <div class="body">
       <p>
         Open every tile that is not a mine. A number says how many of the eight
         tiles around it are mines. The first tile you open is never a mine.
       </p>
 
-      <table class="table table-sm align-middle">
+      <table>
         <thead>
           <tr>
             <th scope="col"></th>
@@ -71,8 +73,8 @@
         </tbody>
       </table>
 
-      <h6>Keyboard</h6>
-      <table class="table table-sm align-middle">
+      <h3>Keyboard</h3>
+      <table>
         <tbody>
           <tr>
             <th scope="row">Move from tile to tile</th>
@@ -103,11 +105,13 @@
           </tr>
           <tr>
             <th scope="row">New game</th>
-            <td><kbd>Shift</kbd> + <kbd>N</kbd></td>
+            <td>
+              <kbd>Shift</kbd> + <kbd>N</kbd>, or <em>New game</em> in the settings
+            </td>
           </tr>
         </tbody>
       </table>
-      <ul class="small">
+      <ul>
         <li>
           <kbd>Space</kbd> and <kbd>F</kbd> act on the tile that has the focus.
           The keys above move it, starting from the top left; <kbd>Tab</kbd> comes
@@ -123,15 +127,15 @@
           number. It opens the other tiles next to it, so a wrong flag loses.
         </li>
         <li>
-          A hint turns one tile blue: a tile that is certainly safe if there is
-          one, otherwise the tile with the lowest risk (see below). Near the end
-          of a game it tries every way the game could go and points at the tile
-          that wins most often, which is sometimes not the one with the lowest
-          figure. The first hint is always a corner.
+          A hint lights one tile up in yellow: a tile that is certainly safe if
+          there is one, otherwise the tile with the lowest risk (see below).
+          Near the end of a game it tries every way the game could go and points
+          at the tile that wins most often, which is sometimes not the one with
+          the lowest figure. The first hint is always a corner.
         </li>
       </ul>
 
-      <h6>The solver</h6>
+      <h3>The solver</h3>
       <p>
         After every move the solver works out, from the numbers you can see, the
         exact chance that each closed tile is a mine. When you have to guess, it
@@ -140,30 +144,31 @@
       </p>
       <p>
         A tile's risk weighs the two: the lower, the better the tile. Tiles are
-        shaded by it from black to red and show it as a percentage. The slider
-        under <em>Solver help</em> sets the weights, for the figures and for hints.
-        It starts at 90% safety, which wins the most games. At 100% the risk is the
-        plain chance of a mine, shown on the tiles next to a number. While some tile
-        is certainly safe there is nothing to weigh, and the figures are the plain
-        chances too.
+        shaded by it, the redder the riskier, and show it as a percentage; a
+        tile that is certainly safe is green. The slider under <em>
+          Solver help
+        </em> sets the weights, for the figures and for hints. It starts at 90% safety,
+        which wins the most games. At 100% the risk is the plain chance of a mine,
+        shown on the tiles next to a number. While some tile is certainly safe there
+        is nothing to weigh, and the figures are the plain chances too.
       </p>
       <p>
         The percentage in the top bar is always the chance of a mine on a tile
         that touches no number.
       </p>
-      <p class="mb-1">
-        <Icon svg={slidersIcon} /> opens the game modes, where
+      <p>
+        <Icon svg={slidersIcon} /> opens the settings, where
         <em>Solver help</em> sets how much of this you get:
       </p>
-      <dl class="levels small">
+      <dl class="levels">
         {#each ASSIST_LEVELS as level (level)}
           <dt>{ASSIST_LABELS[level]}</dt>
           <dd>{ASSIST_DESCRIPTIONS[level]}</dd>
         {/each}
       </dl>
 
-      <h6>Best times</h6>
-      <p class="mb-0">
+      <h3>Best times</h3>
+      <p>
         Your best time is kept in this browser for each board and each level of
         solver help. A game counts under the most help that was on at any point
         during it, and is lost at 59:59. A game in which <kbd>0</kbd> opened tiles
@@ -179,13 +184,16 @@
     max-width: calc(100vw - 1.5rem);
     max-height: calc(100dvh - 1.5rem);
     padding: 0;
-    border: 0;
-    border-radius: 0.5rem;
     overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    background-color: var(--surface);
+    color: var(--text);
+    box-shadow: var(--shadow);
   }
 
   .help::backdrop {
-    background-color: rgb(0 0 0 / 50%);
+    background-color: rgb(4 8 16 / 55%);
   }
 
   /* The title stays put; the text scrolls under it. */
@@ -195,18 +203,87 @@
     max-height: calc(100dvh - 1.5rem);
   }
 
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.75rem 0.75rem 0.75rem 1.25rem;
+    border-bottom: 1px solid var(--line);
+  }
+
+  h2 {
+    font-size: 1.125rem;
+    font-weight: 700;
+  }
+
+  form {
+    display: flex;
+  }
+
   .body {
+    padding: 1.25rem;
     overflow-y: auto;
+    font-size: 0.9375rem;
+  }
+
+  .body > * + * {
+    margin-top: 0.75rem;
+  }
+
+  h3 {
+    padding-top: 0.75rem;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  th,
+  td {
+    padding: 0.4rem 0.75rem 0.4rem 0;
+    border-bottom: 1px solid var(--line);
+    text-align: left;
+    vertical-align: middle;
+  }
+
+  thead th {
+    color: var(--muted);
+    font-size: 0.8125rem;
+    font-weight: 600;
+  }
+
+  th[scope='row'] {
+    font-weight: 600;
+  }
+
+  ul {
+    padding-left: 1.1rem;
+    color: var(--muted);
+    font-size: 0.875rem;
+  }
+
+  li + li {
+    margin-top: 0.4rem;
   }
 
   .levels {
     display: grid;
     grid-template-columns: auto 1fr;
-    gap: 0.25rem 0.75rem;
+    gap: 0.35rem 0.9rem;
+    font-size: 0.875rem;
   }
 
-  .levels dt,
+  .levels dt {
+    font-weight: 600;
+  }
+
   .levels dd {
-    margin: 0;
+    color: var(--muted);
   }
 </style>

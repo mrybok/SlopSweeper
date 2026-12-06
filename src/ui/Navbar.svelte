@@ -5,6 +5,7 @@
   import HelpModal from './HelpModal.svelte';
   import Icon from './Icon.svelte';
   import {
+    chanceIcon,
     clockIcon,
     helpIcon,
     hintIcon,
@@ -15,9 +16,9 @@
 
   let { session }: { session: GameSession } = $props();
 
-  /** Whether the mode panel is showing. */
+  /** Whether the settings panel is showing. */
   let open = $state(false);
-  let nav = $state<HTMLElement>();
+  let bar = $state<HTMLElement>();
   /** Whether the "How to play" dialog is showing. */
   let help = $state(false);
 
@@ -30,19 +31,10 @@
       : 'Hint: point at the best tile to open (Enter)',
   );
 
-  // With a mouse the panel follows the pointer, as in the original. A touch
-  // or the keyboard uses the toggle button instead.
-  function onpointerenter(event: PointerEvent): void {
-    if (event.pointerType === 'mouse') open = true;
-  }
-
-  function onpointerleave(event: PointerEvent): void {
-    // Not while a button is held: a slider drag may stray off the panel.
-    if (event.pointerType === 'mouse' && event.buttons === 0) open = false;
-  }
-
+  // The panel is opened and closed by its button; a press anywhere else on
+  // the page, or Escape, closes it too.
   function onpointerdown(event: PointerEvent): void {
-    if (open && event.target instanceof Node && !nav?.contains(event.target)) {
+    if (open && event.target instanceof Node && !bar?.contains(event.target)) {
       open = false;
     }
   }
@@ -51,48 +43,47 @@
     if (event.key === 'Escape') open = false;
   }
 
-  /** After a preset is picked by touch, get out of the board's way. */
-  function onpreset(): void {
+  /** After a game is started from the panel by touch, get out of its way. */
+  function onplay(): void {
     if (!window.matchMedia('(hover: hover)').matches) open = false;
   }
 </script>
 
 <svelte:window {onpointerdown} {onkeydown} />
 
-<nav
-  bind:this={nav}
-  class="navbar navbar-dark bg-dark border-bottom border-light"
-  {onpointerenter}
-  {onpointerleave}
->
-  <div class="container bar text-light">
-    <span class="navbar-brand m-0">
-      <Icon svg={mineIcon} /> <span class="name">WebSweeper</span>
+<header bind:this={bar} class="bar">
+  <div class="row">
+    <span class="brand">
+      <span class="mark"><Icon svg={mineIcon} /></span>
+      <span class="name">WebSweeper</span>
     </span>
-    {#if assistAtLeast(session.assist, 'percentages')}
-      <span
-        class="stat"
-        title="Chance of a mine on a tile away from every number"
-      >
-        {residualText(session.solver)}
-      </span>
-    {/if}
-    <span class="stat" title={session.cheated ? TIME_NOT_KEPT : 'Time'}>
-      {#if session.cheated}
-        <span aria-hidden="true">😛</span>
-      {:else}
-        <Icon svg={clockIcon} />
+    <div class="stats">
+      {#if assistAtLeast(session.assist, 'percentages')}
+        <span
+          class="stat"
+          title="Chance of a mine on a tile away from every number"
+        >
+          <span class="sign"><Icon svg={chanceIcon} /></span>
+          <span class="figure">{residualText(session.solver)}</span>
+        </span>
       {/if}
-      <span class="figure">{session.timeText}</span>
-    </span>
-    <span class="stat" title="Bombs left">
-      <Icon svg={mineIcon} />
-      <span class="figure">{session.minesRemaining}</span>
-    </span>
-    <div class="actions btn-group btn-group-sm">
+      <span class="stat" title={session.cheated ? TIME_NOT_KEPT : 'Time'}>
+        {#if session.cheated}
+          <span aria-hidden="true">😛</span>
+        {:else}
+          <span class="sign"><Icon svg={clockIcon} /></span>
+        {/if}
+        <span class="figure">{session.timeText}</span>
+      </span>
+      <span class="stat" title="Mines left">
+        <span class="sign"><Icon svg={mineIcon} /></span>
+        <span class="figure">{session.minesRemaining}</span>
+      </span>
+    </div>
+    <div class="actions">
       <button
         type="button"
-        class="btn btn-outline-light"
+        class="icon-btn hint"
         aria-label="Hint"
         title={hintTitle}
         disabled={!playing || session.assist === 'off'}
@@ -102,7 +93,7 @@
       </button>
       <button
         type="button"
-        class="btn btn-outline-light"
+        class="icon-btn"
         aria-label="How to play"
         aria-haspopup="dialog"
         title="How to play"
@@ -112,11 +103,11 @@
       </button>
       <button
         type="button"
-        class={['btn btn-outline-light', { active: open }]}
-        aria-label="Game modes"
+        class="icon-btn"
+        aria-label="Settings"
         aria-expanded={open}
-        aria-controls="modes"
-        title="Game modes and solver help"
+        aria-controls="settings"
+        title="Board, solver help and theme"
         onclick={() => (open = !open)}
       >
         <Icon svg={slidersIcon} />
@@ -124,54 +115,91 @@
     </div>
   </div>
   {#if session.solver?.status === 'partial' && session.assist !== 'off'}
-    <div class="container justify-content-center text-light small">
-      {GAVE_UP}
-    </div>
+    <p class="notice">{GAVE_UP}</p>
   {/if}
 
   <!-- Kept mounted while hidden: the button's `aria-controls` names it. -->
-  <div
-    id="modes"
-    class="panel bg-dark border-bottom border-light"
-    hidden={!open}
-  >
-    <div class="container py-2">
-      <ModeControls {session} {onpreset} />
-    </div>
+  <div id="settings" class="panel" hidden={!open}>
+    <ModeControls {session} {onplay} />
   </div>
-</nav>
+</header>
 
 {#if help}
   <HelpModal onclose={() => (help = false)} />
 {/if}
 
 <style>
-  /* Always one line, whatever the font: if the bar is too narrow the name
-     gives way, never the figures. */
   .bar {
-    display: flex;
-    flex-wrap: nowrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.75rem;
+    position: relative;
+    z-index: 30;
+    flex: none;
+    border-bottom: 1px solid var(--line);
+    background-color: var(--bar);
   }
 
-  .navbar-brand {
+  /* Always one line, whatever the font: if the bar is too narrow the name
+     gives way, never the figures. The figures sit in the middle of the bar
+     while there is room for that. */
+  .row {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 0.75rem;
+    height: 3.25rem;
+    padding: 0 1rem;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    min-width: 0;
+    font-size: 1.0625rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+
+  .mark {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: 8px;
+    background-color: var(--accent);
+    color: var(--on-accent);
+    font-size: 0.95rem;
+  }
+
+  .name {
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
-  .stat,
-  .actions {
-    flex-shrink: 0;
+  .stats {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
   }
 
   .stat {
     display: inline-flex;
     align-items: center;
     gap: 0.4rem;
+    padding: 0.25rem 0.7rem;
+    border-radius: 2rem;
+    background-color: var(--sunken);
+    font-weight: 600;
+    line-height: 1.5;
     white-space: nowrap;
+  }
+
+  .sign {
+    display: inline-flex;
+    color: var(--muted);
+    font-size: 0.875rem;
   }
 
   /* Steady width while the digits change. */
@@ -179,30 +207,87 @@
     font-variant-numeric: tabular-nums;
   }
 
-  /* Keep the bar on one line on a phone. */
-  @media (max-width: 400px) {
-    .bar {
-      gap: 0.5rem;
-    }
+  .actions {
+    display: flex;
+    justify-self: end;
+    gap: 0.125rem;
+  }
 
-    .navbar-brand {
-      font-size: 1rem;
+  /* Lit while there is a hint to be had. */
+  .hint:not(:disabled) {
+    color: var(--gold);
+  }
+
+  .notice {
+    padding: 0.3rem 1rem;
+    border-top: 1px solid var(--line);
+    color: var(--muted);
+    font-size: 0.875rem;
+    text-align: center;
+  }
+
+  /* Drops over the board instead of pushing it down. */
+  .panel {
+    position: absolute;
+    top: calc(100% + 0.5rem);
+    right: 0.5rem;
+    width: min(23rem, calc(100vw - 1rem));
+    max-height: calc(100dvh - 100% - 1rem);
+    padding: 1rem;
+    overflow-y: auto;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background-color: var(--surface);
+    box-shadow: var(--shadow);
+    animation: drop 0.14s ease-out;
+  }
+
+  @keyframes drop {
+    from {
+      opacity: 0;
+      transform: translateY(-0.375rem);
     }
   }
 
-  @media (max-width: 340px) {
+  /* Keep the bar on one line on a phone: the figures lose their frames
+     first, then the name goes, then the first figure's sign. */
+  @media (max-width: 560px) {
+    .row {
+      gap: 0.5rem;
+      padding: 0 0.5rem;
+    }
+
+    .stats {
+      gap: 0.625rem;
+    }
+
+    .stat {
+      gap: 0.3rem;
+      padding: 0;
+      background: none;
+      font-size: 0.9375rem;
+    }
+  }
+
+  @media (max-width: 440px) {
     .name {
       display: none;
     }
   }
 
-  /* Drops over the top of the board instead of pushing it down, so the board
-     does not jump each time the pointer crosses the bar. */
-  .panel {
-    position: absolute;
-    top: 100%;
-    left: 0;
-    right: 0;
-    z-index: 1020;
+  @media (max-width: 350px) {
+    .stat:first-child:not(:only-child) .sign {
+      display: none;
+    }
+
+    .actions :global(.icon-btn) {
+      width: 2rem;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .panel {
+      animation: none;
+    }
   }
 </style>

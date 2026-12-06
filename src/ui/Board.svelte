@@ -240,7 +240,7 @@
     min-height: 0;
     display: grid;
     place-items: center;
-    padding: 24px 12px;
+    padding: clamp(10px, 2.4vmin, 28px);
     container-type: size;
   }
 
@@ -250,6 +250,12 @@
     display: grid;
     grid-template-columns: repeat(var(--cols), var(--tile));
     grid-auto-rows: var(--tile);
+    overflow: hidden;
+    border-radius: clamp(3px, calc(var(--tile) * 0.22), 14px);
+    background-color: var(--floor);
+    box-shadow:
+      0 0 0 1px var(--grid),
+      var(--shadow);
     font-size: calc(var(--tile) * 0.5);
   }
 

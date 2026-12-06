@@ -15,9 +15,10 @@ import {
   expectBoard,
   FIRST,
   GUESS_SEED,
-  hoverPanelOpen,
+  HINTED,
   minesOf,
   opened,
+  openPanel,
   resultModal,
   SAFE_SEED,
   safetySlider,
@@ -30,7 +31,6 @@ import {
   win,
 } from './helpers';
 
-const hinted = '[data-index][style*="rgb(0, 0, 255)"]';
 async function press(page: Page, ...keys: string[]): Promise<void> {
   for (const key of keys) await page.keyboard.press(key);
 }
@@ -127,7 +127,7 @@ test.describe('moving with the keyboard', () => {
     await press(page, 'Control+k');
     await expect(tile(page, 0)).toBeFocused();
 
-    await hoverPanelOpen(page);
+    await openPanel(page);
     await safetySlider(page).focus();
     await expect(safetySlider(page)).toHaveValue('10');
     await press(page, 'ArrowRight');
@@ -185,13 +185,13 @@ test.describe('playing with the keyboard', () => {
     await expect(page.getByTitle('Time', { exact: true })).toHaveCount(0);
 
     await win(page, game);
-    await expect(resultModal(page)).toContainText('YOU HAVE WON');
+    await expect(resultModal(page)).toContainText('You won');
     await expect(resultModal(page)).toContainText(NOT_KEPT);
     await expect(resultModal(page)).not.toContainText('New best time');
     expect(await storedBestTimes(page)).toEqual({});
 
     // The next game is an honest one again.
-    await resultModal(page).getByRole('button', { name: 'PLAY AGAIN' }).click();
+    await resultModal(page).getByRole('button', { name: 'Play again' }).click();
     await expect(page.getByTitle('Time', { exact: true })).toBeVisible();
     await expect(page.getByTitle(NOT_KEPT)).toHaveCount(0);
   });
@@ -222,9 +222,9 @@ test.describe('playing with the keyboard', () => {
     await expect(tile(page, FIRST)).toBeFocused();
 
     await press(page, 'Enter');
-    await expect(page.locator(hinted)).toHaveCount(1);
+    await expect(page.locator(HINTED)).toHaveCount(1);
     await press(page, 'h');
-    await expect(page.locator(hinted)).toBeFocused();
+    await expect(page.locator(HINTED)).toBeFocused();
   });
 
   test('Shift+N starts a new game, and N alone does not', async ({ page }) => {
@@ -242,7 +242,7 @@ test.describe('playing with the keyboard', () => {
     // Over a finished game too, where the other keys rest.
     await press(page, 'Space');
     await tile(page, minesOf(opened(SEED))[0]!).click();
-    const again = resultModal(page).getByRole('button', { name: 'PLAY AGAIN' });
+    const again = resultModal(page).getByRole('button', { name: 'Play again' });
     await expect(again).toBeFocused();
     await press(page, 'k', 'ArrowDown', '0');
     await expect(again).toBeFocused();

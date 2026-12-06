@@ -8,11 +8,12 @@ import {
   expect,
   expectBoard,
   FIRST,
+  HINTED,
   minesOf,
-  modePanel,
   opened,
   SAFE_SEED,
   SEED,
+  settingsPanel,
   start,
   test,
   tile,
@@ -62,7 +63,7 @@ test.describe('touch', () => {
     await press(page, mine, 800);
     game = toggleFlag(game, mine);
     await expectBoard(page, game);
-    await expect(page.getByTitle('Bombs left')).toHaveText('9');
+    await expect(page.getByTitle('Mines left')).toHaveText('9');
     // Neither the release nor any late event may open or unflag it.
     await page.waitForTimeout(700);
     await expectBoard(page, game);
@@ -106,25 +107,23 @@ test.describe('touch', () => {
     await start(page, { assist: 'shading' });
     await tile(page, FIRST).tap();
     await page.getByRole('button', { name: 'Hint' }).tap();
-    await expect(
-      page.locator('[data-index][style*="rgb(0, 0, 255)"]'),
-    ).toHaveCount(1);
+    await expect(page.locator(HINTED)).toHaveCount(1);
   });
 
-  test('the mode button opens the panel, and a preset closes it again', async ({
+  test('the settings button opens the panel, and a preset closes it again', async ({
     page,
   }) => {
     await start(page);
-    const panel = modePanel(page);
+    const panel = settingsPanel(page);
     await expect(panel).toBeHidden();
 
-    await page.getByRole('button', { name: 'Game modes' }).tap();
+    await page.getByRole('button', { name: 'Settings' }).tap();
     await expect(panel).toBeVisible();
     await panel.getByRole('button', { name: 'Off' }).tap();
     await expect(panel).toBeVisible();
 
     // Difficult stands upright on a screen that is taller than wide.
-    await panel.getByRole('button', { name: 'DIFFICULT' }).tap();
+    await panel.getByRole('button', { name: 'Difficult' }).tap();
     await expect(panel).toBeHidden();
     const upright = async () => {
       await expect(tiles(page)).toHaveCount(480);
@@ -144,13 +143,53 @@ test.describe('touch', () => {
     await upright();
   });
 
+  test('the panel fits the narrowest phone, and starting a game from it closes it', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await start(page);
+    await page.getByRole('button', { name: 'Settings' }).tap();
+    const panel = settingsPanel(page);
+    await expect(panel).toBeVisible();
+    await panel.getByRole('button', { name: 'Custom' }).tap();
+
+    // Every control is on the screen, sideways; the panel scrolls if it is
+    // taller than the screen.
+    for (const name of [
+      'New game',
+      'Easy',
+      'Custom',
+      'Off',
+      'Auto-flag',
+      'System',
+      'Dark',
+    ]) {
+      const button = panel.getByRole('button', { name, exact: true });
+      await button.scrollIntoViewIfNeeded();
+      await expect(button).toBeInViewport({ ratio: 1 });
+    }
+    for (const id of ['#rowRange', '#columnRange', '#mineRange']) {
+      await expect(panel.locator(id)).toBeInViewport({ ratio: 1 });
+    }
+    expect(
+      await page.evaluate(
+        () =>
+          document.documentElement.scrollWidth <=
+          document.documentElement.clientWidth,
+      ),
+    ).toBe(true);
+
+    await panel.getByRole('button', { name: 'New game' }).tap();
+    await expect(panel).toBeHidden();
+  });
+
   test('the weights slider fits the panel on the narrowest phone', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 320, height: 568 });
     await start(page);
-    await page.getByRole('button', { name: 'Game modes' }).tap();
-    const panel = modePanel(page);
+    await page.getByRole('button', { name: 'Settings' }).tap();
+    const panel = settingsPanel(page);
     await expect(panel).toBeVisible();
 
     const slider = panel.locator('#safetyRange');
@@ -174,7 +213,7 @@ test.describe('touch', () => {
     ).toBe(true);
   });
 
-  test('the navbar stays on one line on a phone, whatever the font', async ({
+  test('the top bar stays on one line on a phone, whatever the font', async ({
     page,
   }) => {
     await start(page);
@@ -184,11 +223,11 @@ test.describe('touch', () => {
       const width = page.viewportSize()!.width;
       const centres: number[] = [];
       for (const part of [
-        page.locator('.navbar-brand'),
+        page.locator('.brand'),
         page.getByTitle('Chance of a mine on a tile away from every number'),
         page.getByTitle('Time', { exact: true }),
-        page.getByTitle('Bombs left'),
-        page.getByRole('button', { name: 'Game modes' }),
+        page.getByTitle('Mines left'),
+        page.getByRole('button', { name: 'Settings' }),
       ]) {
         const box = (await part.boundingBox())!;
         centres.push(box.y + box.height / 2);
@@ -212,7 +251,7 @@ test.describe('touch', () => {
     await oneLine();
   });
 
-  test('the mark of a game the solver opened tiles in fits the navbar too', async ({
+  test('the mark of a game the solver opened tiles in fits the top bar too', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 320, height: 568 });
@@ -226,8 +265,8 @@ test.describe('touch', () => {
     const centres: number[] = [];
     for (const part of [
       mark,
-      page.getByTitle('Bombs left'),
-      page.getByRole('button', { name: 'Game modes' }),
+      page.getByTitle('Mines left'),
+      page.getByRole('button', { name: 'Settings' }),
     ]) {
       const box = (await part.boundingBox())!;
       centres.push(box.y + box.height / 2);
