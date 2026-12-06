@@ -48,6 +48,7 @@ The whole game can be played from the keyboard:
 - 👀 When a game is over, "View board" puts the result aside so that you can look at the board.
 - 💾 Your settings are kept in your browser's local storage: the board, the level of solver help, the slider and the theme are as you left them when you reload the page or come back. The game itself is not kept, so a reload starts a new one.
 - 🏆 Best times are kept in your browser's local storage, separately for each board and each level of solver help. A game counts under the most help that was switched on at any point during it. A game is lost at 59:59.
+- 📊 The games you won and lost are counted the same way, per board and level of solver help, and the result of a game shows them: "12 of 20 · 60%". A game left for a new one is not counted.
 
 ## 🧠 How the solver works
 

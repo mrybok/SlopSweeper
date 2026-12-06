@@ -10,6 +10,7 @@ import type { BoardView, TileIndex } from '../core/types';
 import { ASSIST_STORAGE_KEY } from './assist';
 import { getBestTime, recordTime } from './bestTimes';
 import { BOARD_STORAGE_KEY } from './board';
+import { getTally, recordResult } from './results';
 import { SAFETY_STORAGE_KEY } from './safety';
 import { THEME_STORAGE_KEY } from './theme';
 import type { StorageLike } from './bestTimes';
@@ -621,6 +622,7 @@ describe('GameSession timer and outcome', () => {
       assist: 'auto-flag',
       bestMs: 12_300,
       isNewBest: true,
+      tally: { won: 1, lost: 0 },
       cheated: false,
     });
     expect(session.elapsedMs).toBe(12_300);
@@ -662,6 +664,7 @@ describe('GameSession timer and outcome', () => {
       assist: 'auto-flag',
       bestMs: 9000,
       isNewBest: false,
+      tally: { won: 0, lost: 1 },
       cheated: false,
     });
     expect(getBestTime('3x3x2', storage)).toBe(9000);
@@ -829,9 +832,24 @@ describe('GameSession opening what is proven safe', () => {
       assist: 'auto-flag',
       bestMs: 50_000,
       isNewBest: false,
+      // Counted all the same: the solver's moves were certain ones.
+      tally: { won: 1, lost: 0 },
       cheated: true,
     });
     expect(getBestTime('3x3x2', storage)).toBe(50_000);
+  });
+
+  it('counts a lost game it opened tiles in as lost', async () => {
+    const { session, storage } = setup(SAFE_APART);
+    session.reveal(5);
+    await settle();
+    session.openSafe();
+    session.reveal(0);
+    expect(session.outcome).toMatchObject({
+      status: 'lost',
+      tally: { won: 0, lost: 1 },
+    });
+    expect(getTally('3x4x2', storage)).toEqual({ won: 0, lost: 1 });
   });
 
   it('says so of a lost game too, and starts the next game unmarked', async () => {
@@ -1416,5 +1434,117 @@ describe('GameSession theme', () => {
     expect(session.game).toBe(game);
     expect(session.elapsedMs).toBe(elapsedMs);
     expect(session.outcome).toBeNull();
+  });
+});
+
+describe('GameSession games won and lost', () => {
+  it('counts every game that ends, and none that is given up', () => {
+    const { session, storage } = setup(TWO_MINES);
+    const play = (last: number) => {
+      session.newGame();
+      session.reveal(7);
+      session.reveal(last);
+      return session.outcome?.tally;
+    };
+    expect(play(1)).toEqual({ won: 1, lost: 0 });
+    expect(play(0)).toEqual({ won: 1, lost: 1 });
+    expect(play(0)).toEqual({ won: 1, lost: 2 });
+
+    // A game left for a new one has no result.
+    session.newGame();
+    session.reveal(7);
+    session.newGame();
+    expect(getTally('3x3x2', storage)).toEqual({ won: 1, lost: 2 });
+    expect(play(1)).toEqual({ won: 2, lost: 2 });
+  });
+
+  it('goes on from the games of earlier visits', () => {
+    const { session, storage } = setup(TWO_MINES);
+    recordResult('3x3x2', true, storage);
+    recordResult('3x3x2', false, storage);
+    session.reveal(7);
+    session.reveal(1);
+    expect(session.outcome?.tally).toEqual({ won: 2, lost: 1 });
+  });
+
+  it('counts a game lost at the time limit as lost', () => {
+    const { session, advance } = setup(UNCERTAIN);
+    session.reveal(1);
+    advance(TIME_LIMIT_MS);
+    expect(session.outcome).toMatchObject({
+      status: 'lost',
+      tally: { won: 0, lost: 1 },
+    });
+  });
+
+  it('counts each board and each level of help apart', () => {
+    const { session, storage } = setup(TWO_MINES);
+    const play = (last: number) => {
+      session.newGame();
+      session.reveal(7);
+      session.reveal(last);
+      return session.outcome?.tally;
+    };
+    session.setAssist('off');
+    expect(play(0)).toEqual({ won: 0, lost: 1 });
+    session.setAssist('auto-flag');
+    expect(play(1)).toEqual({ won: 1, lost: 0 });
+    session.setAssist('off');
+    expect(play(1)).toEqual({ won: 1, lost: 1 });
+
+    expect(getTally('3x3x2:off', storage)).toEqual({ won: 1, lost: 1 });
+    expect(getTally('3x3x2', storage)).toEqual({ won: 1, lost: 0 });
+    expect(getTally('9x9x10', storage)).toEqual({ won: 0, lost: 0 });
+  });
+
+  it('counts a game under the most help that was on during it', () => {
+    const { session, storage } = setup(TWO_MINES);
+    session.setAssist('off');
+    session.reveal(7);
+    session.setAssist('percentages');
+    session.setAssist('off');
+    session.reveal(0);
+    expect(session.outcome).toMatchObject({
+      assist: 'percentages',
+      tally: { won: 0, lost: 1 },
+    });
+    expect(getTally('3x3x2:percentages', storage)).toEqual({
+      won: 0,
+      lost: 1,
+    });
+    expect(getTally('3x3x2:off', storage)).toEqual({ won: 0, lost: 0 });
+  });
+
+  it('forgets the games of one board and level only', () => {
+    const { session, storage } = setup(TWO_MINES);
+    recordResult('9x9x10', true, storage);
+    recordResult('3x3x2:off', false, storage);
+    session.reveal(7);
+    session.reveal(1);
+    expect(session.outcome?.tally).toEqual({ won: 1, lost: 0 });
+
+    session.resetTally();
+    expect(session.outcome).toMatchObject({
+      status: 'won',
+      tally: { won: 0, lost: 0 },
+    });
+    expect(getTally('3x3x2', storage)).toEqual({ won: 0, lost: 0 });
+    expect(getTally('9x9x10', storage)).toEqual({ won: 1, lost: 0 });
+    expect(getTally('3x3x2:off', storage)).toEqual({ won: 0, lost: 1 });
+    // The best time is another matter.
+    expect(session.outcome?.bestMs).not.toBeNull();
+    expect(getBestTime('3x3x2', storage)).not.toBeNull();
+  });
+
+  it('counts nothing without storage, and still plays', () => {
+    const { session } = setup(TWO_MINES, undefined, { storage: null });
+    session.reveal(7);
+    session.reveal(1);
+    expect(session.outcome?.tally).toEqual({ won: 1, lost: 0 });
+    session.newGame();
+    session.reveal(7);
+    session.reveal(0);
+    // Nothing was kept, so each game is the first.
+    expect(session.outcome?.tally).toEqual({ won: 0, lost: 1 });
   });
 });

@@ -181,12 +181,15 @@
         {/each}
       </dl>
 
-      <h3>{@render e('⏱️')} Best times</h3>
+      <h3>{@render e('⏱️')} Best times and games won</h3>
       <p>
         Your best time is kept in this browser for each board and each level of
-        solver help. A game counts under the most help that was on at any point
-        during it, and is lost at 59:59 {@render e('⏰')}. A game in which
-        <kbd>0</kbd> opened tiles for you does not count.
+        solver help, and so are the games you won and lost there
+        {@render e('📊')}; the result of a game shows both. A game counts under
+        the most help that was on at any point during it, and is lost at 59:59
+        {@render e('⏰')}. A game in which <kbd>0</kbd> opened tiles for you counts
+        as won or lost, but its time does not count. A game you leave for a new one
+        is not counted at all.
       </p>
     </div>
   </div>

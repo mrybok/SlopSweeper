@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { solve } from '../core/solver';
 import { parseView } from '../core/solver/testing/ascii';
-import { formatPercent, residualText, riskStyle } from './format';
+import { formatPercent, residualText, riskStyle, tallyText } from './format';
 
 describe('formatPercent', () => {
   it('shows one decimal', () => {
@@ -40,5 +40,18 @@ describe('residualText', () => {
     const result = solve(parseView(['....', '11..'], 2), { nodeBudget: 0 });
     expect(result.status).toBe('partial');
     expect(residualText(result)).toBe('–');
+  });
+});
+
+describe('tallyText', () => {
+  it('gives the games won, those played and the share', () => {
+    expect(tallyText({ won: 12, lost: 8 })).toBe('12 of 20 · 60%');
+    expect(tallyText({ won: 1, lost: 2 })).toBe('1 of 3 · 33%');
+    expect(tallyText({ won: 0, lost: 1 })).toBe('0 of 1 · 0%');
+    expect(tallyText({ won: 1, lost: 0 })).toBe('1 of 1 · 100%');
+  });
+
+  it('is a dash of no games', () => {
+    expect(tallyText({ won: 0, lost: 0 })).toBe('–');
   });
 });

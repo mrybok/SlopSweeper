@@ -32,6 +32,7 @@ export const FIRST: TileIndex = 40;
 export const ASSIST_STORAGE_KEY = 'websweeper:assist:v1';
 export const SAFETY_STORAGE_KEY = 'websweeper:safety:v1';
 export const BEST_TIMES_STORAGE_KEY = 'websweeper:bestTimes:v1';
+export const RESULTS_STORAGE_KEY = 'websweeper:results:v1';
 
 export type Assist = 'off' | 'shading' | 'percentages' | 'auto-flag';
 
@@ -288,5 +289,15 @@ export async function storedBestTimes(
     (key) =>
       JSON.parse(localStorage.getItem(key) ?? '{}') as Record<string, number>,
     BEST_TIMES_STORAGE_KEY,
+  );
+}
+
+/** The games won and lost that the page has kept, by board and level. */
+export async function storedResults(
+  page: Page,
+): Promise<Record<string, { won: number; lost: number }>> {
+  return page.evaluate(
+    (key) => JSON.parse(localStorage.getItem(key) ?? '{}'),
+    RESULTS_STORAGE_KEY,
   );
 }

@@ -30,6 +30,8 @@ import { DEFAULT_MODE, loadBoard, modeOf, saveBoard } from './board';
 import type { BoardMode } from './board';
 import { clampConfig, presetConfig } from './modes';
 import type { PresetId } from './modes';
+import { NO_GAMES, recordResult, resetTally } from './results';
+import type { Tally } from './results';
 import { DEFAULT_SAFETY, loadSafety, saveSafety, toSafety } from './safety';
 import { DEFAULT_THEME, loadTheme, saveTheme } from './theme';
 import type { Theme } from './theme';
@@ -52,6 +54,10 @@ export interface Outcome {
    */
   readonly bestMs: number | null;
   readonly isNewBest: boolean;
+  /**
+   * The games won and lost on this board at that level, this game included.
+   */
+  readonly tally: Tally;
   /**
    * Whether the solver opened tiles for the player during the game
    * (`openSafe`). The time of such a game is not kept.
@@ -408,6 +414,18 @@ export class GameSession {
     }
   }
 
+  /**
+   * Forgets the games won and lost on the current board at the level the
+   * finished game counted under, that game included.
+   */
+  resetTally(): void {
+    const level = this.outcome?.assist ?? this.assistUsed;
+    resetTally(timeKey(this.game.config, level), this.#storage);
+    if (this.outcome !== null) {
+      this.outcome = { ...this.outcome, tally: NO_GAMES };
+    }
+  }
+
   /** Stops the timer and the solver worker. The session is not usable after. */
   dispose(): void {
     this.#stopTimer();
@@ -536,6 +554,9 @@ export class GameSession {
     const { cheated } = this;
     const key = timeKey(this.game.config, assist);
     const { status } = this.game;
+    // Every game that ends is counted, one the solver opened tiles in too:
+    // that changes how fast a game is played, not whether it is won.
+    const tally = recordResult(key, status === 'won', this.#storage);
     if (status === 'won' && !cheated) {
       const { best, isNewBest } = recordTime(key, timeMs, this.#storage);
       this.outcome = {
@@ -544,6 +565,7 @@ export class GameSession {
         assist,
         bestMs: best,
         isNewBest,
+        tally,
         cheated,
       };
     } else {
@@ -553,6 +575,7 @@ export class GameSession {
         assist,
         bestMs: getBestTime(key, this.#storage),
         isNewBest: false,
+        tally,
         cheated,
       };
     }

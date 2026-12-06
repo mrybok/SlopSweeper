@@ -319,7 +319,7 @@ test.describe('best times per level', () => {
     ]);
 
     // Reset forgets this level's time and leaves the other.
-    const reset = modal.getByRole('button', { name: 'Reset' });
+    const reset = modal.getByRole('button', { name: 'Reset best time' });
     await reset.click();
     await expect(reset).toBeDisabled();
     expect(Object.keys(await storedBestTimes(page))).toEqual(['9x9x10:off']);

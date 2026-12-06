@@ -10,6 +10,7 @@ import {
 import { hintTiles } from '../src/core/policy/hint';
 import { solve } from '../src/core/solver';
 import {
+  chooseAssist,
   chordable,
   closePanel,
   EASY,
@@ -25,9 +26,11 @@ import {
   SEED,
   settingsPanel,
   start,
+  storedResults,
   test,
   tile,
   tiles,
+  win,
 } from './helpers';
 
 const time = (page: Page) => page.getByTitle('Time', { exact: true });
@@ -159,6 +162,54 @@ test.describe('the end of a game', () => {
       page.locator('[data-index][aria-label$=", closed"]'),
     ).toHaveCount(81);
     await expect(time(page)).toHaveText('00:00');
+  });
+
+  test('the result counts the games won and lost, also between visits', async ({
+    page,
+  }) => {
+    await start(page, { assist: 'off' });
+    const game = opened(SEED);
+    const modal = resultModal(page);
+    const again = modal.getByRole('button', { name: 'Play again' });
+    const lose = async () => {
+      await tile(page, FIRST).click();
+      await tile(page, minesOf(game)[0]!).click();
+      await expect(modal).toContainText('Game over');
+    };
+
+    await lose();
+    await expect(modal).toContainText('0 of 1 · 0%');
+    await again.click();
+    await tile(page, FIRST).click();
+    await win(page, game);
+    await expect(modal).toContainText('You won');
+    await expect(modal).toContainText('1 of 2 · 50%');
+    expect(await storedResults(page)).toEqual({
+      '9x9x10:off': { won: 1, lost: 1 },
+    });
+
+    // A game left unfinished is not counted, and the count is there on the
+    // next visit.
+    await again.click();
+    await tile(page, FIRST).click();
+    await page.reload();
+    await lose();
+    await expect(modal).toContainText('1 of 3 · 33%');
+
+    // Another level of solver help is counted apart.
+    await again.click();
+    await chooseAssist(page, 'Shading');
+    await lose();
+    await expect(modal).toContainText('0 of 1 · 0%');
+
+    // Reset forgets this level's games and leaves the other's.
+    const reset = modal.getByRole('button', { name: 'Reset games won' });
+    await reset.click();
+    await expect(reset).toBeDisabled();
+    await expect(modal).not.toContainText('0 of 1');
+    expect(await storedResults(page)).toEqual({
+      '9x9x10:off': { won: 1, lost: 2 },
+    });
   });
 
   test('the result can be put aside to look at the board, and brought back', async ({

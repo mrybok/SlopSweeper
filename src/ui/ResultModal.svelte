@@ -1,9 +1,10 @@
 <script lang="ts">
   import { ASSIST_LABELS } from '../app/assist';
   import { modeName } from '../app/modes';
+  import { winRate } from '../app/results';
   import type { GameSession, Outcome } from '../app/session.svelte';
   import { formatTime } from '../app/time';
-  import { TIME_NOT_KEPT } from './format';
+  import { tallyText, TIME_NOT_KEPT } from './format';
   import Icon from './Icon.svelte';
   import { sadIcon, starIcon, trophyIcon, viewIcon } from './icons';
 
@@ -18,6 +19,8 @@
   const won = $derived(outcome.status === 'won');
   const config = $derived(session.config);
   const title = $derived(won ? 'You won' : 'Game over');
+  /** The share of this board's games at this level that were won. */
+  const rate = $derived(winRate(outcome.tally));
 
   /**
    * Whether the result has been put aside to look at the board, which it
@@ -86,6 +89,7 @@
           <button
             type="button"
             class="btn small"
+            aria-label="Reset best time"
             title="Forgets the best time for this board and level of solver help"
             disabled={outcome.bestMs === null}
             onclick={() => session.resetBestTime()}
@@ -93,7 +97,25 @@
             Reset
           </button>
         </dd>
+        <dt>Games won</dt>
+        <dd>
+          <span class="figure">{tallyText(outcome.tally)}</span>
+          <button
+            type="button"
+            class="btn small"
+            aria-label="Reset games won"
+            title="Forgets the games won and lost on this board at this level of solver help"
+            disabled={rate === null}
+            onclick={() => session.resetTally()}
+          >
+            Reset
+          </button>
+        </dd>
       </dl>
+      {#if rate !== null}
+        <!-- Won against lost, at a glance; the figures above say the same. -->
+        <div class="split" aria-hidden="true" style:--won="{rate * 100}%"></div>
+      {/if}
 
       <div class="buttons">
         <button
@@ -246,6 +268,20 @@
     min-height: 1.75rem;
     font-weight: 600;
     text-align: right;
+  }
+
+  /* A bar in two parts: the games won, then the games lost. */
+  .split {
+    flex: none;
+    width: 100%;
+    height: 0.375rem;
+    margin-top: 0.625rem;
+    border-radius: 1rem;
+    background: linear-gradient(
+      to right,
+      var(--success) var(--won),
+      var(--danger) var(--won)
+    );
   }
 
   .mode {
