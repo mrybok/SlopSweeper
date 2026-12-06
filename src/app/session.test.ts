@@ -212,7 +212,7 @@ describe('GameSession moves and solving', () => {
     expect(session.view.cells[0]).toBe(FLAGGED);
   });
 
-  it('flags the mines the solver proves, when auto-flag is on', async () => {
+  it('flags the mines the solver proves, at full help', async () => {
     const { session } = setup(TWO_MINES);
     session.reveal(7);
     await settle();
@@ -235,9 +235,9 @@ describe('GameSession moves and solving', () => {
     expect(session.minesRemaining).toBe(-1);
   });
 
-  it('does not flag below the auto-flag level', async () => {
+  it('does not flag below full help', async () => {
     const { session } = setup(TWO_MINES);
-    session.setAssist('percentages');
+    session.setAssist('hints');
     session.reveal(7);
     await settle();
     expect(session.solver?.mines).toEqual([0, 2]);
@@ -364,7 +364,7 @@ describe('GameSession hints', () => {
 
   it('prefers a tile that is proven safe', async () => {
     const { session, setRandom } = setup(TWO_MINES);
-    session.setAssist('percentages');
+    session.setAssist('hints');
     session.reveal(7);
     await settle();
     for (const value of [0, 0.5, 0.99]) {
@@ -548,8 +548,9 @@ describe('GameSession hints', () => {
 
   it('never points at a tile that was flagged since the worker answered', async () => {
     const { calls, hints, client } = manualClient();
-    const { session } = setup(TWO_MINES, client);
-    session.setAssist('percentages');
+    // At full safety, so that full help asks for nothing more than hints do.
+    const { session } = setup(TWO_MINES, client, { safety: 100 });
+    session.setAssist('hints');
     session.reveal(7);
     session.requestHint();
     // Not what the worker would say, but the session has to cope.
@@ -557,7 +558,7 @@ describe('GameSession hints', () => {
     await settle();
     expect(session.hint).toBe(0);
     // The solve's answer flags tiles 0 and 2 without going through toggleFlag.
-    session.setAssist('auto-flag');
+    session.setAssist('full');
     calls[0]!.resolve(solve(calls[0]!.view));
     await settle();
     expect(session.view.cells[0]).toBe(FLAGGED);
@@ -624,8 +625,9 @@ describe('GameSession timer and outcome', () => {
     expect(session.outcome).toEqual({
       status: 'won',
       timeMs: 12_300,
-      assist: 'auto-flag',
+      assist: 'full',
       hinted: false,
+      hints: 0,
       bestMs: 12_300,
       isNewBest: true,
       tally: { won: 1, lost: 0 },
@@ -667,8 +669,9 @@ describe('GameSession timer and outcome', () => {
     expect(session.outcome).toEqual({
       status: 'lost',
       timeMs: 4000,
-      assist: 'auto-flag',
+      assist: 'full',
       hinted: false,
+      hints: 0,
       bestMs: 9000,
       isNewBest: false,
       tally: { won: 0, lost: 1 },
@@ -939,8 +942,9 @@ describe('GameSession having the solver play', () => {
     expect(session.outcome).toEqual({
       status: 'won',
       timeMs: 12_300,
-      assist: 'auto-flag',
+      assist: 'full',
       hinted: false,
+      hints: 0,
       // What the games played by hand left, which this one is not among.
       bestMs: 50_000,
       isNewBest: false,
@@ -1026,6 +1030,71 @@ describe('GameSession games with a hint', () => {
     expect(session.hinted).toBe(false);
   });
 
+  it('counts the hints shown in a game, asking again included', async () => {
+    const { session, storage } = setup(TIED);
+    expect(session.hints).toBe(0);
+    // Before the first move: a corner, at once.
+    session.requestHint();
+    expect(session.hints).toBe(1);
+    session.reveal(0);
+    await settle();
+    session.requestHint();
+    await settle();
+    expect(session.hint).not.toBeNull();
+    expect(session.hints).toBe(2);
+    // Asking again in the same position picks again: another hint.
+    session.requestHint();
+    session.requestHint();
+    expect(session.hints).toBe(4);
+
+    session.reveal(session.hint!);
+    await settle();
+    while (session.outcome === null) {
+      session.autoMove();
+      await settle();
+    }
+    // The solver's own play asks for its hints the same way.
+    expect(session.outcome.hints).toBeGreaterThanOrEqual(4);
+    expect(session.outcome.hints).toBe(session.hints);
+    // The number is the result's alone: nothing of it is stored.
+    for (const key of [RESULTS_STORAGE_KEY, BEST_TIMES_STORAGE_KEY]) {
+      expect(storage.getItem(key) ?? '').not.toMatch(/hints/);
+    }
+
+    session.newGame();
+    expect(session.hints).toBe(0);
+    expect(session.hinted).toBe(false);
+  });
+
+  it('does not count a hint that was only asked for, or found no tile', async () => {
+    const { hints, client } = manualClient();
+    const { session } = setup(TIED, client);
+    session.reveal(0);
+    session.requestHint();
+    // Asked again while the first is on its way: still one question.
+    session.requestHint();
+    expect(hints).toHaveLength(1);
+    expect(session.hints).toBe(0);
+    session.reveal(2);
+    hints[0]!.resolve([2, 6]);
+    await settle();
+    expect(session.hints).toBe(0);
+  });
+
+  it('gives hints with hints only, and shows nothing else of the solver', async () => {
+    const { calls, client } = manualClient();
+    const { session } = setup(TWO_MINES, client, { assist: 'hints' });
+    session.reveal(7);
+    // The tiles show no figure, so the chances behind one are not asked for.
+    expect(calls[0]!.progress).toBe(false);
+    calls[0]!.resolve(solve(calls[0]!.view));
+    await settle();
+    expect(session.solver?.mines).toEqual([0, 2]);
+    expect(session.view.cells[0]).toBe(CLOSED);
+    expect(session.minesRemaining).toBe(2);
+    expect(session.progress).toBeNull();
+  });
+
   it('keeps the times and the games of games with a hint apart', async () => {
     const { session, advance, storage } = setup(TWO_MINES);
     const play = async (ms: number, hint: boolean, last = 1) => {
@@ -1076,39 +1145,40 @@ describe('GameSession games with a hint', () => {
 
   it('keeps them apart at every level of help', async () => {
     const { session, storage } = setup(TWO_MINES, instantClient, {
-      assist: 'shading',
+      assist: 'hints',
     });
     session.reveal(7);
     await settle();
     session.requestHint();
     await settle();
     session.reveal(1);
-    expect(session.outcome).toMatchObject({ assist: 'shading', hinted: true });
-    expect(getBestTime('3x3x2:shading+hint', storage)).not.toBeNull();
-    expect(getBestTime('3x3x2:shading', storage)).toBeNull();
-    expect(getTally('3x3x2:shading+hint', storage)).toEqual({
+    expect(session.outcome).toMatchObject({ assist: 'hints', hinted: true });
+    expect(getBestTime('3x3x2:hints+hint', storage)).not.toBeNull();
+    expect(getBestTime('3x3x2:hints', storage)).toBeNull();
+    expect(getTally('3x3x2:hints+hint', storage)).toEqual({
       won: 1,
       lost: 0,
     });
   });
 
   it('counts a hint before the first move, and the help it was shown at', () => {
-    const { session } = setup(TWO_MINES, instantClient, { assist: 'shading' });
+    const { session } = setup(TWO_MINES, instantClient, { assist: 'hints' });
     session.requestHint();
     expect(session.hint).not.toBeNull();
     expect(session.hinted).toBe(true);
     // No longer free to lower: a hint is help, and it has been shown.
     session.setAssist('off');
     expect(session.hint).toBeNull();
-    expect(session.assistUsed).toBe('shading');
-    session.setAssist('percentages');
-    expect(session.assistUsed).toBe('percentages');
+    expect(session.assistUsed).toBe('hints');
+    session.setAssist('full');
+    expect(session.assistUsed).toBe('full');
 
     session.reveal(7);
     session.reveal(1);
     expect(session.outcome).toMatchObject({
-      assist: 'percentages',
+      assist: 'full',
       hinted: true,
+      hints: 1,
     });
   });
 
@@ -1140,19 +1210,19 @@ describe('GameSession games with a hint', () => {
 describe('GameSession solver help', () => {
   it('starts with full help when nothing is remembered', () => {
     const { session } = setup(TWO_MINES);
-    expect(session.assist).toBe('auto-flag');
-    expect(session.assistUsed).toBe('auto-flag');
+    expect(session.assist).toBe('full');
+    expect(session.assistUsed).toBe('full');
   });
 
   it('starts at the remembered level and remembers a new one', () => {
     const storage = memoryStorage();
-    storage.setItem(ASSIST_STORAGE_KEY, 'shading');
+    storage.setItem(ASSIST_STORAGE_KEY, 'hints');
     const session = new GameSession({
       solverClient: instantClient,
       storage,
       createGame: () => gameFromLayout(TWO_MINES),
     });
-    expect(session.assist).toBe('shading');
+    expect(session.assist).toBe('hints');
 
     session.setAssist('off');
     expect(storage.getItem(ASSIST_STORAGE_KEY)).toBe('off');
@@ -1161,7 +1231,7 @@ describe('GameSession solver help', () => {
 
   it('takes the level it is given over the remembered one', () => {
     const storage = memoryStorage();
-    storage.setItem(ASSIST_STORAGE_KEY, 'shading');
+    storage.setItem(ASSIST_STORAGE_KEY, 'hints');
     const session = new GameSession({
       assist: 'off',
       solverClient: instantClient,
@@ -1186,7 +1256,7 @@ describe('GameSession solver help', () => {
 
   it('drops a standing hint when help is switched off', async () => {
     const { session } = setup(TWO_MINES);
-    session.setAssist('shading');
+    session.setAssist('hints');
     session.reveal(7);
     await settle();
     session.requestHint();
@@ -1207,14 +1277,14 @@ describe('GameSession solver help', () => {
     expect(session.hint).toBeNull();
   });
 
-  it('flags the proven mines as soon as auto-flag is switched on', async () => {
+  it('flags the proven mines as soon as full help is switched on', async () => {
     const { session } = setup(TWO_MINES);
-    session.setAssist('percentages');
+    session.setAssist('hints');
     session.reveal(7);
     await settle();
     expect(session.minesRemaining).toBe(2);
 
-    session.setAssist('auto-flag');
+    session.setAssist('full');
     expect(session.view.cells[0]).toBe(FLAGGED);
     expect(session.view.cells[2]).toBe(FLAGGED);
     expect(session.minesRemaining).toBe(0);
@@ -1238,9 +1308,9 @@ describe('GameSession solver help', () => {
     });
 
     // Slower, but the first at its own level.
-    session.setAssist('auto-flag');
+    session.setAssist('full');
     expect(win(30_000)).toMatchObject({
-      assist: 'auto-flag',
+      assist: 'full',
       hinted: false,
       bestMs: 30_000,
       isNewBest: true,
@@ -1255,21 +1325,21 @@ describe('GameSession solver help', () => {
 
     expect(getBestTime('3x3x2:off', storage)).toBe(20_000);
     expect(getBestTime('3x3x2', storage)).toBe(30_000);
-    expect(getBestTime('3x3x2:shading', storage)).toBeNull();
+    expect(getBestTime('3x3x2:hints', storage)).toBeNull();
   });
 
   it('counts a game under the most help it has had', () => {
     const { session } = setup(TWO_MINES);
     session.setAssist('off');
     session.reveal(7);
-    session.setAssist('percentages');
+    session.setAssist('hints');
     session.setAssist('off');
     expect(session.assist).toBe('off');
-    expect(session.assistUsed).toBe('percentages');
+    expect(session.assistUsed).toBe('hints');
     session.reveal(1);
     expect(session.outcome).toMatchObject({
       status: 'won',
-      assist: 'percentages',
+      assist: 'hints',
     });
   });
 
@@ -1286,7 +1356,7 @@ describe('GameSession solver help', () => {
     const { session } = setup(TWO_MINES);
     session.reveal(7);
     session.setAssist('off');
-    expect(session.assistUsed).toBe('auto-flag');
+    expect(session.assistUsed).toBe('full');
     session.newGame();
     expect(session.assistUsed).toBe('off');
   });
@@ -1296,7 +1366,7 @@ describe('GameSession solver help', () => {
     session.setAssist('off');
     session.reveal(7);
     session.reveal(1);
-    session.setAssist('auto-flag');
+    session.setAssist('full');
     expect(session.outcome?.assist).toBe('off');
     expect(session.assistUsed).toBe('off');
   });
@@ -1307,7 +1377,7 @@ describe('GameSession solver help', () => {
     session.setAssist('off');
     session.reveal(7);
     session.reveal(1);
-    session.setAssist('auto-flag');
+    session.setAssist('full');
 
     session.resetBestTime();
     expect(session.outcome).toMatchObject({ bestMs: null, isNewBest: false });
@@ -1318,13 +1388,13 @@ describe('GameSession solver help', () => {
   it('reports a loss with the best time of its own level', () => {
     const { session, storage } = setup(TWO_MINES);
     recordTime('3x3x2', 9000, storage);
-    recordTime('3x3x2:shading', 15_000, storage);
-    session.setAssist('shading');
+    recordTime('3x3x2:hints', 15_000, storage);
+    session.setAssist('hints');
     session.reveal(7);
     session.reveal(0);
     expect(session.outcome).toMatchObject({
       status: 'lost',
-      assist: 'shading',
+      assist: 'hints',
       bestMs: 15_000,
     });
   });
@@ -1700,17 +1770,21 @@ describe('GameSession safety against progress', () => {
     expect(session.progress).toBe(chances);
   });
 
-  it('solves the position again when help is switched on', async () => {
+  it('solves the position again when full help is switched on', async () => {
     const { calls, client } = manualClient();
     const { session } = setup(TIED, client, { assist: 'off' });
     session.reveal(0);
     calls[0]!.resolve(solve(calls[0]!.view));
     await settle();
 
-    session.setAssist('shading');
+    // With hints only the tiles show no figure: nothing to work out.
+    session.setAssist('hints');
+    expect(calls).toHaveLength(1);
+    session.setAssist('full');
     expect(calls).toHaveLength(2);
     expect(calls[1]!.progress).toBe(true);
-    session.setAssist('percentages');
+    session.setAssist('hints');
+    session.setAssist('full');
     expect(calls).toHaveLength(2);
   });
 
@@ -1896,7 +1970,7 @@ describe('GameSession games won and lost', () => {
     };
     session.setAssist('off');
     expect(play(0)).toEqual({ won: 0, lost: 1 });
-    session.setAssist('auto-flag');
+    session.setAssist('full');
     expect(play(1)).toEqual({ won: 1, lost: 0 });
     session.setAssist('off');
     expect(play(1)).toEqual({ won: 1, lost: 1 });
@@ -1910,14 +1984,14 @@ describe('GameSession games won and lost', () => {
     const { session, storage } = setup(TWO_MINES);
     session.setAssist('off');
     session.reveal(7);
-    session.setAssist('percentages');
+    session.setAssist('hints');
     session.setAssist('off');
     session.reveal(0);
     expect(session.outcome).toMatchObject({
-      assist: 'percentages',
+      assist: 'hints',
       tally: { won: 0, lost: 1 },
     });
-    expect(getTally('3x3x2:percentages', storage)).toEqual({
+    expect(getTally('3x3x2:hints', storage)).toEqual({
       won: 0,
       lost: 1,
     });
@@ -1947,10 +2021,10 @@ describe('GameSession games won and lost', () => {
 
   it('forgets every record at once, and keeps the settings and the game', () => {
     const { session, storage } = setup(TWO_MINES);
-    session.setAssist('percentages');
+    session.setAssist('hints');
     session.setSafety(70);
     session.setTheme('dark');
-    session.setAssist('auto-flag');
+    session.setAssist('full');
     recordResult('9x9x10', true, storage);
     recordResult('16x16x40:off+hint+area', false, storage);
     recordTime('9x9x10', 42_000, storage);
@@ -1961,7 +2035,7 @@ describe('GameSession games won and lost', () => {
       SAFETY_STORAGE_KEY,
       THEME_STORAGE_KEY,
     ].map((key) => storage.getItem(key));
-    expect(settings).toEqual(['auto-flag', '70', 'dark']);
+    expect(settings).toEqual(['full', '70', 'dark']);
 
     // In the middle of a game: the game goes on.
     session.reveal(7);

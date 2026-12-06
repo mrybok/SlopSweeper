@@ -11,9 +11,8 @@
 
   const LEVEL_EMOJI: Readonly<Record<AssistLevel, string>> = {
     off: '🙈',
-    shading: '🎨',
-    percentages: '🔢',
-    'auto-flag': '🚩',
+    hints: '💡',
+    full: '🔢',
   };
 
   /** Called when the dialog has closed, however it was closed. */
@@ -132,6 +131,10 @@
               <kbd>Shift</kbd> + <kbd>N</kbd>, or <em>New game</em> in the settings
             </td>
           </tr>
+          <tr>
+            <th scope="row">{@render e('🎛️')} Show or hide the settings</th>
+            <td><kbd>M</kbd>, or <Icon svg={slidersIcon} /></td>
+          </tr>
         </tbody>
       </table>
       <ul>
@@ -158,6 +161,7 @@
           Near the end of a game it tries every way the game could go and points
           at the tile that wins most often, which is sometimes not the one with
           the lowest figure. The first hint is always a corner {@render e('📐')}
+          The result of a game says how many hints it took.
         </li>
       </ul>
 
@@ -169,14 +173,17 @@
         that the move after it is not a guess.
       </p>
       <p>
-        A tile's risk weighs the two: the lower, the better the tile. Tiles are
-        shaded by it, the redder the riskier {@render e('🔴')}, and show it as a
-        percentage; a tile that is certainly safe is green {@render e('🟢')}.
-        The slider under <em> Solver help </em> sets the weights, for the
-        figures and for hints. It starts at 90% safety, which wins the most
-        games {@render e('🏆')}. At 100% the risk is the plain chance of a mine,
-        shown on the tiles next to a number. While some tile is certainly safe
-        there is nothing to weigh, and the figures are the plain chances too.
+        A tile's risk weighs the two: the lower, the better the tile. With
+        <em>Solver help</em> on <em>{ASSIST_LABELS.full}</em>, tiles are shaded
+        by it, the redder the riskier {@render e('🔴')}, and show it as a
+        percentage; a tile that is certainly safe is green {@render e('🟢')},
+        and a tile that is certainly a mine is flagged for you
+        {@render e('🚩')}. The slider under <em>Solver help</em> sets the
+        weights, for the figures and for hints. It starts at 90% safety, which
+        wins the most games {@render e('🏆')}. At 100% the risk is the plain
+        chance of a mine, shown on the tiles next to a number. While some tile
+        is certainly safe there is nothing to weigh, and the figures are the
+        plain chances too.
       </p>
       <p>
         The percentage in the top bar is always the chance of a mine on a tile
@@ -189,7 +196,7 @@
         more games each of them wins {@render e('📖')}. The game waits for you.
       </p>
       <p>
-        <Icon svg={slidersIcon} /> opens the settings, where
+        <Icon svg={slidersIcon} /> or <kbd>M</kbd> opens the settings, where
         <em>Solver help</em> sets how much of this you get:
       </p>
       <dl class="levels">
@@ -214,7 +221,8 @@
       <p>
         The result of a game can reset the time and the games of its own board.
         <em>Reset all records</em> in the settings erases all of them at once
-        {@render e('🗑️')}, after asking once more; your settings stay.
+        {@render e('🗑️')}, after asking once more; your settings stay. How many
+        hints a game took is shown with its result and kept nowhere.
       </p>
     </div>
   </div>

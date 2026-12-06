@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { tick } from 'svelte';
   import {
     ASSIST_DESCRIPTIONS,
     ASSIST_LABELS,
@@ -22,7 +21,13 @@
   import { START_RULES } from '../core/types';
   import type { StartRule } from '../core/types';
   import Icon from './Icon.svelte';
-  import { darkIcon, lightIcon, restartIcon, systemIcon } from './icons';
+  import {
+    darkIcon,
+    lightIcon,
+    restartIcon,
+    systemIcon,
+    warningIcon,
+  } from './icons';
 
   interface Props {
     session: GameSession;
@@ -88,36 +93,57 @@
     onplay?.();
   }
 
-  // Erasing the records takes two presses: the first only asks. The button
-  // that erases is not where the first was, so a double click erases nothing.
+  // Erasing the records takes two presses: the first only asks, in a dialog
+  // of its own over the page.
   let confirming = $state(false);
   /** Whether the records were erased since the panel was opened. */
   let erased = $state(false);
-  let resetButton = $state<HTMLButtonElement>();
-  let question = $state<HTMLElement>();
+  let question = $state<HTMLDialogElement>();
+  /** When the question was asked, on the clock of the events. */
+  let askedAt = -Infinity;
+  /** An answer by the pointer this soon after the question is a slip. */
+  const SLIP_MS = 400;
 
-  /** Shows the question, or puts it away again. */
-  async function askToErase(event: MouseEvent): Promise<void> {
-    // The second click of a double click: the question stays.
-    if (event.detail > 1) return;
-    confirming = !confirming;
+  function askToErase(event: MouseEvent): void {
+    askedAt = event.timeStamp;
     erased = false;
-    // It may open below the edge of a panel that scrolls.
-    await tick();
-    question?.scrollIntoView({ block: 'nearest' });
+    confirming = true;
   }
 
-  async function answer(erase: boolean): Promise<void> {
+  // A native modal dialog, as the help is: it holds the focus, closes on
+  // Escape and gives the focus back to the button that asked.
+  function show(node: HTMLDialogElement): void {
+    node.showModal();
+  }
+
+  /**
+   * Whether a click is the rest of the double click that asked, or of a
+   * double tap: the dialog may come up under the pointer, and no slip is to
+   * erase anything. A click made by the keyboard has no such history.
+   */
+  function slip(event: MouseEvent): boolean {
+    return (
+      event.detail > 1 ||
+      (event.detail > 0 && event.timeStamp - askedAt < SLIP_MS)
+    );
+  }
+
+  function answer(event: MouseEvent, erase: boolean): void {
+    if (slip(event)) return;
     if (erase) session.resetRecords();
     erased = erase;
-    confirming = false;
-    await tick();
-    resetButton?.focus();
+    question?.close();
+  }
+
+  /** A click on the backdrop lands on the dialog element itself: no. */
+  function onbackdrop(event: MouseEvent): void {
+    if (event.target === event.currentTarget) answer(event, false);
   }
 
   // A question left open does not wait in a panel that was closed.
   $effect(() => {
     if (!shown) {
+      question?.close();
       confirming = false;
       erased = false;
     }
@@ -285,51 +311,65 @@
   </div>
 </section>
 
-<section>
+<!-- Red, as the one place here that destroys something. -->
+<section class="danger-zone">
   <div class="head">
-    <h2 id="recordsLabel">Records</h2>
+    <h2 id="recordsLabel"><Icon svg={warningIcon} /> Records</h2>
     <button
-      bind:this={resetButton}
       type="button"
-      class="btn small"
+      class="btn small danger"
       title="Erases every best time and every game counted, on all boards. Asks first."
-      aria-expanded={confirming}
-      aria-controls="eraseQuestion"
+      aria-haspopup="dialog"
       onclick={askToErase}
     >
       Reset all records
     </button>
   </div>
-  {#if confirming}
-    <div
-      bind:this={question}
-      class="confirm"
-      role="group"
-      aria-labelledby="eraseQuestion"
-    >
-      <p id="eraseQuestion" class="note">
-        Erase every best time and every game won and lost, on all boards? This
-        cannot be undone. Your settings stay.
-      </p>
-      <button type="button" class="btn small" onclick={() => answer(false)}>
-        Cancel
-      </button>
-      <button
-        type="button"
-        class="btn small danger"
-        onclick={() => answer(true)}
-      >
-        Erase all
-      </button>
-    </div>
-  {:else}
-    <p class="note" role="status">
-      {erased
-        ? 'All records erased.'
-        : 'Your best times and the games you won and lost, kept in this browser.'}
-    </p>
-  {/if}
+  <p class="note" role="status">
+    {erased
+      ? 'All records erased.'
+      : 'Your best times and the games you won and lost, kept in this browser.'}
+  </p>
 </section>
+
+{#if confirming}
+  <dialog
+    bind:this={question}
+    class="confirm"
+    role="alertdialog"
+    aria-labelledby="eraseTitle"
+    aria-describedby="eraseText"
+    use:show
+    onclose={() => (confirming = false)}
+    onclick={onbackdrop}
+  >
+    <div class="sheet">
+      <span class="emblem"><Icon svg={warningIcon} /></span>
+      <h2 id="eraseTitle">Erase all records?</h2>
+      <p id="eraseText">
+        Every best time and every game won and lost, on all boards, will be
+        gone. This cannot be undone. Your settings stay.
+      </p>
+      <div class="answers">
+        <!-- First in the dialog, so the focus starts on it. -->
+        <button
+          type="button"
+          class="btn"
+          onclick={(event) => answer(event, false)}
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          class="btn danger solid"
+          onclick={(event) => answer(event, true)}
+        >
+          Erase all
+        </button>
+      </div>
+    </div>
+  </dialog>
+{/if}
 
 <style>
   section + section {
@@ -369,16 +409,19 @@
     margin-right: auto;
   }
 
-  /* The question, and under it the two answers. */
-  .confirm {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: 0.5rem;
+  /* What destroys something has a red frame of its own, not a line above. */
+  section.danger-zone {
+    padding: 0.625rem 0.75rem 0.75rem;
+    border: 1px solid color-mix(in srgb, var(--danger) 45%, transparent);
+    border-radius: 12px;
+    background-color: color-mix(in srgb, var(--danger) 8%, transparent);
   }
 
-  .confirm .note {
-    flex-basis: 100%;
+  .danger-zone h2 {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    color: var(--danger);
   }
 
   p.note {
@@ -387,9 +430,65 @@
   }
 
   /* Straight under a heading, whose own margin is room enough. */
-  .head + p.note,
-  .confirm p.note {
+  .head + p.note {
     margin-top: 0;
+  }
+
+  /* The question before the records go: over the whole page. */
+  .confirm {
+    width: 22rem;
+    max-width: calc(100vw - 1.5rem);
+    padding: 0;
+    border: 1px solid var(--line);
+    border-top: 4px solid var(--danger);
+    border-radius: 18px;
+    background-color: var(--surface);
+    color: var(--text);
+    box-shadow: var(--shadow);
+  }
+
+  .confirm::backdrop {
+    background-color: rgb(4 8 16 / 55%);
+  }
+
+  /* The padding is on the sheet, so that a click on the dialog element
+     itself can only be one on the backdrop. */
+  .sheet {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 1.25rem;
+    text-align: center;
+  }
+
+  .emblem {
+    display: inline-flex;
+    color: var(--danger);
+    font-size: 1.75rem;
+  }
+
+  .confirm h2 {
+    margin-top: 0.5rem;
+    font-size: 1.125rem;
+    font-weight: 700;
+    letter-spacing: normal;
+    text-transform: none;
+    color: var(--text);
+  }
+
+  .confirm p {
+    margin-top: 0.5rem;
+    color: var(--muted);
+    font-size: 0.9375rem;
+    line-height: 1.4;
+  }
+
+  .answers {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.5rem;
+    width: 100%;
+    margin-top: 1.25rem;
   }
 
   /* A slider between its name and its value. */

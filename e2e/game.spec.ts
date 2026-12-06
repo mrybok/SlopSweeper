@@ -115,10 +115,11 @@ test.describe('playing', () => {
   test('Enter points at a tile of the hint rule without opening the focused one', async ({
     page,
   }) => {
-    await start(page, { assist: 'percentages' });
+    // With hints only, the board is the engine's own: no flags placed.
+    await start(page, { assist: 'hints' });
     await tile(page, FIRST).click();
     const game = opened(SEED);
-    await expect(page.locator('.chance').first()).toBeVisible();
+    await expectBoard(page, game);
 
     const focused = minesOf(game)[0]!;
     await tile(page, focused).focus();
@@ -199,7 +200,7 @@ test.describe('the end of a game', () => {
 
     // Another level of solver help is counted apart.
     await again.click();
-    await chooseAssist(page, 'Shading');
+    await chooseAssist(page, 'Hints only');
     await lose();
     await expect(modal).toContainText('0 of 1 · 0%');
 
@@ -225,7 +226,7 @@ test.describe('the end of a game', () => {
     await expect(page.locator(HINTED)).toHaveCount(1);
     await win(page, game);
     await expect(modal).toContainText('You won');
-    await expect(modal.getByText('Hints').locator('+ dd')).toHaveText('Used');
+    await expect(modal.getByText('Hints used').locator('+ dd')).toHaveText('1');
     await expect(modal).toContainText('1 of 1 · 100%');
     await expect(modal).toContainText('New best time');
 
@@ -234,8 +235,8 @@ test.describe('the end of a game', () => {
     await tile(page, FIRST).click();
     await win(page, game);
     await expect(modal).toContainText('You won');
-    await expect(modal.getByText('Hints').locator('+ dd')).toHaveText(
-      'Not used',
+    await expect(modal.getByText('Hints used').locator('+ dd')).toHaveText(
+      'None',
     );
     await expect(modal).toContainText('1 of 1 · 100%');
     await expect(modal).toContainText('New best time');
@@ -555,7 +556,7 @@ test.describe('the first click', () => {
   });
 });
 
-test.describe('auto-flag, the default', () => {
+test.describe('full solver help, the default', () => {
   test('flags exactly the tiles the solver proves to be mines', async ({
     page,
   }) => {

@@ -71,6 +71,51 @@ test.describe('the settings panel', () => {
     await expect(panel).toBeHidden();
   });
 
+  test('M shows and hides it, and the focus goes with it and comes back', async ({
+    page,
+  }) => {
+    await start(page);
+    const panel = settingsPanel(page);
+    await tile(page, FIRST).click();
+    await expect(tile(page, FIRST)).toBeFocused();
+
+    await page.keyboard.press('m');
+    await expect(panel).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Settings' }),
+    ).toHaveAttribute('aria-expanded', 'true');
+    // The panel has the focus, so Tab goes on inside it.
+    await expect(panel).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(panel.getByRole('button', { name: 'New game' })).toBeFocused();
+    await page.keyboard.press('m');
+    await expect(panel).toBeHidden();
+    await expect(tile(page, FIRST)).toBeFocused();
+
+    // A capital is the same key. On one of the panel's sliders it still
+    // closes the panel: a slider has no use for the letter.
+    await page.keyboard.press('Shift+M');
+    await expect(panel).toBeVisible();
+    await panel.locator('#safetyRange').focus();
+    await page.keyboard.press('m');
+    await expect(panel).toBeHidden();
+    await expect(tile(page, FIRST)).toBeFocused();
+
+    // Escape gives the focus back as well.
+    await page.keyboard.press('m');
+    await expect(panel).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(panel).toBeHidden();
+    await expect(tile(page, FIRST)).toBeFocused();
+
+    // Opened by its button, the panel leaves the focus where the click put
+    // it, and M closes it all the same.
+    await page.getByRole('button', { name: 'Settings' }).click();
+    await expect(panel).toBeVisible();
+    await page.keyboard.press('m');
+    await expect(panel).toBeHidden();
+  });
+
   test('says which board is in play, and its button starts that board over', async ({
     page,
   }) => {
@@ -139,41 +184,51 @@ test.describe('the settings panel', () => {
     await openPanel(page);
     const panel = settingsPanel(page);
     const reset = panel.getByRole('button', { name: 'Reset all records' });
-    const question = panel.getByRole('group', {
-      name: /^Erase every best time/,
+    // A dialog of its own, over the whole page.
+    const question = page.getByRole('alertdialog', {
+      name: 'Erase all records?',
     });
-    const erase = panel.getByRole('button', { name: 'Erase all' });
-    const cancel = panel.getByRole('button', { name: 'Cancel' });
+    const erase = question.getByRole('button', { name: 'Erase all' });
+    const cancel = question.getByRole('button', { name: 'Cancel' });
     await expect(question).toHaveCount(0);
+    /** Asks, and lets pass the moment in which an answer counts as a slip. */
+    const ask = async () => {
+      await reset.click();
+      await expect(question).toBeVisible();
+      await page.waitForTimeout(450);
+    };
 
-    // The first press only asks, and so does a double click: the button that
-    // erases is not under the one that was pressed.
+    // The first press only asks, and so does a double click: its second
+    // click answers nothing, wherever the dialog has come up.
     await reset.dblclick();
     await expect(question).toBeVisible();
     await expect(question).toContainText('cannot be undone');
-    await expect(reset).toHaveAttribute('aria-expanded', 'true');
     await kept();
 
-    // Cancel takes the question back, and so does the button that asked.
+    // Cancel takes the question back, and the panel is still there.
+    await page.waitForTimeout(450);
     await cancel.click();
     await expect(question).toHaveCount(0);
     await expect(reset).toBeFocused();
-    await expect(reset).toHaveAttribute('aria-expanded', 'false');
-    await reset.click();
-    await expect(question).toBeVisible();
-    await reset.click();
-    await expect(question).toHaveCount(0);
+    await expect(panel).toBeVisible();
     await kept();
 
-    // A question left open is not waiting when the panel opens again.
-    await reset.click();
-    await expect(question).toBeVisible();
-    await closePanel(page);
-    await openPanel(page);
+    // So does Escape, which closes the question and not the panel under it,
+    // and so does a click beside the dialog.
+    await ask();
+    // The focus starts on the answer that erases nothing.
+    await expect(cancel).toBeFocused();
+    await page.keyboard.press('Escape');
     await expect(question).toHaveCount(0);
+    await expect(panel).toBeVisible();
+    await expect(reset).toBeFocused();
+    await ask();
+    await page.mouse.click(5, page.viewportSize()!.height - 5);
+    await expect(question).toHaveCount(0);
+    await expect(panel).toBeVisible();
     await kept();
 
-    await reset.click();
+    await ask();
     await erase.click();
     await expect(question).toHaveCount(0);
     await expect(panel.getByRole('status')).toHaveText('All records erased.');
@@ -201,19 +256,20 @@ test.describe('the settings panel', () => {
     ).toBeDisabled();
 
     // The settings are not records: a level of help chosen stays chosen.
-    await panel.getByRole('button', { name: 'Shading' }).click();
-    await reset.click();
+    await panel.getByRole('button', { name: 'Hints only' }).click();
+    await ask();
     await erase.click();
+    await expect(question).toHaveCount(0);
     expect(
       await page.evaluate(
         (key) => localStorage.getItem(key),
         ASSIST_STORAGE_KEY,
       ),
-    ).toBe('shading');
+    ).toBe('hints');
     await page.reload();
     await openPanel(page);
     await expect(
-      settingsPanel(page).getByRole('button', { name: 'Shading' }),
+      settingsPanel(page).getByRole('button', { name: 'Hints only' }),
     ).toHaveAttribute('aria-pressed', 'true');
   });
 });
@@ -316,7 +372,7 @@ test.describe('the theme', () => {
     // one shade works for both.
     for (const scheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme: scheme });
-      await start(page, { assist: 'percentages', safety: 100 });
+      await start(page, { safety: 100 });
       await tile(page, FIRST).click();
       const figure = page.locator('.tile.rated:has(.chance)').first();
       await expect(figure).toBeVisible();

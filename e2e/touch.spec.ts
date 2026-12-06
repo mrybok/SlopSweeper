@@ -104,7 +104,7 @@ test.describe('touch', () => {
   });
 
   test('the hint button gives touch players a hint', async ({ page }) => {
-    await start(page, { assist: 'shading' });
+    await start(page, { assist: 'hints' });
     await tile(page, FIRST).tap();
     await page.getByRole('button', { name: 'Hint' }).tap();
     await expect(page.locator(HINTED)).toHaveCount(1);
@@ -162,7 +162,8 @@ test.describe('touch', () => {
       'Safe tile',
       'Safe area',
       'Off',
-      'Auto-flag',
+      'Hints only',
+      'Percentages',
       'System',
       'Dark',
       'Reset all records',
@@ -182,6 +183,17 @@ test.describe('touch', () => {
           document.documentElement.clientWidth,
       ),
     ).toBe(true);
+
+    // The question before the records go fits too, and a tap answers it.
+    await panel.getByRole('button', { name: 'Reset all records' }).tap();
+    const question = page.getByRole('alertdialog');
+    await expect(question).toBeInViewport({ ratio: 1 });
+    const answer = question.getByRole('button', { name: 'Cancel' });
+    // A second tap straight after the first is a slip, and answers nothing.
+    await page.waitForTimeout(450);
+    await answer.tap();
+    await expect(question).toHaveCount(0);
+    await expect(panel).toBeVisible();
 
     await panel.getByRole('button', { name: 'New game' }).tap();
     await expect(panel).toBeHidden();

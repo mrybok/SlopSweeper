@@ -16,7 +16,6 @@ import type {
   TileIndex,
 } from '../core/types';
 import {
-  assistAtLeast,
   DEFAULT_ASSIST,
   higherAssist,
   loadAssist,
@@ -64,6 +63,11 @@ export interface Outcome {
   readonly assist: AssistLevel;
   /** Whether a hint was shown at any point of the game. */
   readonly hinted: boolean;
+  /**
+   * How many times a hint was shown during the game. For the result only:
+   * it is not stored, and records know only `hinted`.
+   */
+  readonly hints: number;
   /**
    * Best time for this board at that level, with hints or without as this
    * game was, this game included; `null` if there is none.
@@ -155,8 +159,9 @@ export class GameSession {
   /**
    * For the position `solver` describes: per tile, the chance that it is safe
    * and that opening it proves another tile safe. `null` when it was not
-   * asked for (help off, or safety at 100), when a tile is proven safe, and
-   * when it could not be worked out. Arrives with `solver`, in one answer.
+   * asked for (help below full, or safety at 100), when a tile is proven
+   * safe, and when it could not be worked out. Arrives with `solver`, in one
+   * answer.
    */
   progress: Float64Array | null = $state.raw(null);
   /** True while a solve is in flight. */
@@ -197,10 +202,16 @@ export class GameSession {
    */
   start: StartRule = $state(DEFAULT_START);
   /**
+   * How many times a hint has been shown in the current game: every asking
+   * that lit a tile, asking again in the same position included, and the
+   * hints `autoMove` asks for. It is for the game's result and is not stored.
+   */
+  hints = $state(0);
+  /**
    * Whether a hint has been shown in the current game. Games with a hint
    * have best times and a count of their own.
    */
-  hinted = $state(false);
+  readonly hinted = $derived.by(() => this.hints > 0);
   /**
    * Whether the player has had the solver play in the current game
    * (`autoMove`). Such a game counts for nothing.
@@ -279,7 +290,7 @@ export class GameSession {
     this.#dropHint();
     this.outcome = null;
     this.assistUsed = this.assist;
-    this.hinted = false;
+    this.hints = 0;
     this.cheated = false;
   }
 
@@ -348,7 +359,7 @@ export class GameSession {
     } else if (status === 'ready' || status === 'playing') {
       this.assistUsed = higherAssist(this.assistUsed, level);
       // A mine proven for an earlier position is still a mine.
-      if (level === 'auto-flag' && this.solver !== null) {
+      if (level === 'full' && this.solver !== null) {
         this.#flagProvenMines(this.solver);
       }
     }
@@ -565,7 +576,7 @@ export class GameSession {
       this.#answered = true;
       this.solver = solved.result;
       this.progress = solved.progress;
-      if (!again && assistAtLeast(this.assist, 'auto-flag')) {
+      if (!again && this.assist === 'full') {
         this.#flagProvenMines(solved.result);
       }
     });
@@ -573,15 +584,16 @@ export class GameSession {
 
   /**
    * Whether the tiles show anything that needs the progress chances. They
-   * cost many solves, so they are not worked out for nothing.
+   * cost many solves, so they are not worked out for nothing: below full
+   * help the tiles show no figure at all.
    */
   #wantsProgress(): boolean {
-    return this.assist !== 'off' && this.safety < 100;
+    return this.assist === 'full' && this.safety < 100;
   }
 
   /**
    * Solves the position again when its progress chances have become wanted
-   * since it was solved: help was switched on, or safety moved off 100.
+   * since it was solved: full help was switched on, or safety moved off 100.
    */
   #askForProgress(): void {
     if (this.game.status !== 'playing') return;
@@ -601,7 +613,7 @@ export class GameSession {
     const cells = this.view.cells;
     const closed = tiles.filter((tile) => cells[tile] === CLOSED);
     this.hint = closed[Math.floor(this.#random() * closed.length)] ?? null;
-    if (this.hint !== null) this.hinted = true;
+    if (this.hint !== null) this.hints++;
   }
 
   /** Drops what is known or on its way about the hint of an earlier position. */
@@ -655,7 +667,7 @@ export class GameSession {
     this.#dropHint();
 
     const assist = this.assistUsed;
-    const { hinted, cheated } = this;
+    const { hinted, hints, cheated } = this;
     const key = timeKey(this.game.config, assist, hinted, this.start);
     const won = this.game.status === 'won';
     // A game the solver played in is neither won nor lost: the count and the
@@ -672,6 +684,7 @@ export class GameSession {
       timeMs,
       assist,
       hinted,
+      hints,
       bestMs: best,
       isNewBest,
       tally,

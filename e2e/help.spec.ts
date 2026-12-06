@@ -43,7 +43,9 @@ test.describe('how to play', () => {
       'Page Down',
       'Shift',
       'is not counted',
-      'Auto-flag',
+      'Show or hide the settings',
+      'Hints only',
+      'Percentages',
       'Best times',
     ]) {
       await expect(dialog).toContainText(text);
@@ -85,9 +87,9 @@ test.describe('how to play', () => {
   test('keys pressed in the instructions do not reach the game', async ({
     page,
   }) => {
-    await start(page, { assist: 'percentages' });
+    await start(page, { assist: 'hints' });
     await tile(page, FIRST).click();
-    await expect(page.locator('.chance').first()).toBeVisible();
+    await expectBoard(page, game);
     await page.getByRole('button', { name: 'How to play' }).click();
     await page
       .getByRole('dialog', { name: 'How to play' })
@@ -97,7 +99,9 @@ test.describe('how to play', () => {
     await page.keyboard.press('0');
     await page.keyboard.press('k');
     await page.keyboard.press('Shift+N');
+    await page.keyboard.press('m');
     await expect(tile(page, 80)).not.toBeFocused();
+    await expect(settingsPanel(page)).toBeHidden();
     await page.keyboard.press('Escape');
     await expect(page.locator(HINTED)).toHaveCount(0);
     await expectBoard(page, game);
@@ -106,10 +110,10 @@ test.describe('how to play', () => {
 
 test.describe('the hint button', () => {
   test('points at a tile of the hint rule, like Enter', async ({ page }) => {
-    await start(page, { assist: 'percentages' });
+    await start(page, { assist: 'hints' });
     const button = page.getByRole('button', { name: 'Hint' });
     await tile(page, FIRST).click();
-    await expect(page.locator('.chance').first()).toBeVisible();
+    await expectBoard(page, game);
 
     await button.click();
     await expect(page.locator(HINTED)).toHaveCount(1);
@@ -124,11 +128,14 @@ test.describe('the hint button', () => {
     page,
   }) => {
     await start(page, { assist: 'off' });
-    const button = page.getByRole('button', { name: 'Hint' });
+    // Exactly: with the panel open there is a "Hints only" as well.
+    const button = page.getByRole('button', { name: 'Hint', exact: true });
     await expect(button).toBeDisabled();
 
     await openPanel(page);
-    await settingsPanel(page).getByRole('button', { name: 'Shading' }).click();
+    await settingsPanel(page)
+      .getByRole('button', { name: 'Hints only' })
+      .click();
     await expect(button).toBeEnabled();
 
     await tile(page, FIRST).click({ force: true });
@@ -152,7 +159,7 @@ test.describe('the hint button', () => {
     await expect(
       panel.getByRole('button', { name: 'Difficult' }),
     ).toHaveAttribute('title', '16 × 30, 99 mines');
-    for (const level of ['Off', 'Shading', 'Percentages', 'Auto-flag']) {
+    for (const level of ['Off', 'Hints only', 'Percentages']) {
       await expect(
         panel.getByRole('button', { name: level, exact: true }),
       ).toHaveAttribute('title', /\w/);

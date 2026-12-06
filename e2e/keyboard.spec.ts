@@ -10,6 +10,7 @@ import {
 import { hintTiles } from '../src/core/policy/hint';
 import { solve } from '../src/core/solver';
 import {
+  autoFlagged,
   chordable,
   EASY,
   expect,
@@ -173,16 +174,18 @@ test.describe('playing with the keyboard', () => {
   test('0 opens every tile proven safe, and that game is not counted', async ({
     page,
   }) => {
-    await start(page, { seed: SAFE_SEED, assist: 'percentages' });
+    await start(page, { seed: SAFE_SEED });
     await tile(page, FIRST).click();
     let game = opened(SAFE_SEED);
+    // Full help flags the mines it proves, on the page only.
+    await expectBoard(page, autoFlagged(game));
     await expect(page.locator('.chance').first()).toBeVisible();
     await expect(page.getByTitle('Time', { exact: true })).toBeVisible();
 
     await press(page, '0');
     for (const safe of solve(toView(game)).safe) game = reveal(game, safe);
     expect(game).not.toBe(opened(SAFE_SEED));
-    await expectBoard(page, game);
+    await expectBoard(page, autoFlagged(game));
     await expect(page.getByTitle(NOT_COUNTED)).toContainText('😛');
     await expect(page.getByTitle('Time', { exact: true })).toHaveCount(0);
 
@@ -203,11 +206,12 @@ test.describe('playing with the keyboard', () => {
   test('0 shows a hint when no tile is proven safe, and then opens it', async ({
     page,
   }) => {
-    // Without the flags, which the engine's account of the game has none of.
-    await start(page, { seed: GUESS_SEED, assist: 'percentages' });
+    // With hints only: no flags, which the engine's account of the game has
+    // none of.
+    await start(page, { seed: GUESS_SEED, assist: 'hints' });
     await tile(page, FIRST).click();
     const game = opened(GUESS_SEED);
-    await expect(page.locator('.chance').first()).toBeVisible();
+    await expectBoard(page, game);
 
     await press(page, '0');
     await expect(page.locator(HINTED)).toHaveCount(1);

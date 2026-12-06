@@ -1,7 +1,7 @@
 import { test as base, expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import { neighbours } from '../src/core/board';
-import { createGame, reveal, toView } from '../src/core/game';
+import { createGame, reveal, toggleFlag, toView } from '../src/core/game';
 import { solve } from '../src/core/solver';
 import type { SolverResult } from '../src/core/solver';
 import { CLOSED, FLAGGED, MINE } from '../src/core/types';
@@ -40,7 +40,7 @@ export const START_STORAGE_KEY = 'websweeper:start:v1';
 export const BEST_TIMES_STORAGE_KEY = 'websweeper:bestTimes:v1';
 export const RESULTS_STORAGE_KEY = 'websweeper:results:v1';
 
-export type Assist = 'off' | 'shading' | 'percentages' | 'auto-flag';
+export type Assist = 'off' | 'hints' | 'full';
 
 /**
  * The engine's own account of a seeded game after its first click, which is
@@ -53,6 +53,17 @@ export function opened(
   rule: StartRule = 'tile',
 ): GameState {
   return reveal(createGame(config, seed, rule), first);
+}
+
+/**
+ * A game as the page shows it with full solver help, which is what a fresh
+ * visit has: the tiles the solver proves to be mines are flagged. Mines
+ * flagged for an earlier position of the game are proven still.
+ */
+export function autoFlagged(game: GameState): GameState {
+  let shown = game;
+  for (const mine of solve(toView(game)).mines) shown = toggleFlag(shown, mine);
+  return shown;
 }
 
 /**

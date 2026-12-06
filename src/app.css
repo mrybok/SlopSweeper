@@ -270,6 +270,22 @@ kbd {
   background-color: color-mix(in srgb, var(--danger) 12%, var(--raised));
 }
 
+/* The one that does it, once it has been asked about. */
+.btn.danger.solid {
+  background-color: var(--danger);
+  color: var(--surface);
+}
+
+.btn.danger.solid:hover:not(:disabled) {
+  background-color: var(--danger);
+  filter: brightness(1.08);
+}
+
+.btn.danger.solid:active:not(:disabled) {
+  background-color: var(--danger);
+  filter: brightness(0.94);
+}
+
 .btn.small {
   padding: 0.25em 0.6em;
   border-radius: 8px;

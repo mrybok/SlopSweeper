@@ -3,40 +3,40 @@ import type { StorageLike } from './bestTimes';
 import { bestTimeKey } from './modes';
 
 /**
- * How much of the solver the player sees, least first. Each level includes
- * the ones before it.
+ * How much of the solver the player gets, least first. Each level includes
+ * the one before it.
  *
  * - `off`: plain Minesweeper. Nothing from the solver, hints included.
- * - `shading`: closed tiles are shaded by their risk: the chance of a mine,
- *   weighed against progress as the player has set it (`safety.ts`).
- * - `percentages`: the figures as well, on the tiles and in the top bar.
- * - `auto-flag`: tiles proven to be mines are flagged for the player.
+ * - `hints`: the board shows nothing of the solver, but a hint can be asked
+ *   for.
+ * - `full`: closed tiles are shaded by their risk and show it as a figure
+ *   (the chance of a mine, weighed against progress as the player has set it,
+ *   `safety.ts`), the top bar has the chance of a mine away from the numbers,
+ *   and tiles proven to be mines are flagged for the player.
+ *
+ * There used to be four (`off`, `shading`, `percentages`, `auto-flag`). A
+ * remembered level that is not one of today's is read as the default, and
+ * records kept under `:shading` and `:percentages` are no longer read: they
+ * lie in storage until all records are reset.
  */
-export const ASSIST_LEVELS = [
-  'off',
-  'shading',
-  'percentages',
-  'auto-flag',
-] as const;
+export const ASSIST_LEVELS = ['off', 'hints', 'full'] as const;
 
 export type AssistLevel = (typeof ASSIST_LEVELS)[number];
 
 /** Everything on: how the game played before there was a choice. */
-export const DEFAULT_ASSIST: AssistLevel = 'auto-flag';
+export const DEFAULT_ASSIST: AssistLevel = 'full';
 
 export const ASSIST_LABELS: Readonly<Record<AssistLevel, string>> = {
   off: 'Off',
-  shading: 'Shading',
-  percentages: 'Percentages',
-  'auto-flag': 'Auto-flag',
+  hints: 'Hints only',
+  full: 'Percentages',
 };
 
 /** One line on what each level gives, for tooltips and the help text. */
 export const ASSIST_DESCRIPTIONS: Readonly<Record<AssistLevel, string>> = {
   off: 'Plain Minesweeper: nothing from the solver, and no hints.',
-  shading: 'Closed tiles are shaded by their risk: the redder, the riskier.',
-  percentages: 'Shading, plus the risk as a figure.',
-  'auto-flag': 'Percentages, plus a flag on every tile proven to be a mine.',
+  hints: 'Nothing is shown on the tiles, but you can ask for a hint.',
+  full: 'Hints, plus every closed tile shaded by its risk and showing it as a figure, and a flag on every tile proven to be a mine.',
 };
 
 export function isAssistLevel(value: unknown): value is AssistLevel {

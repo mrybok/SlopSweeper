@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { assistAtLeast } from '../app/assist';
+  import { tick } from 'svelte';
   import { GAME_HASH, HEURISTICS_HASH } from '../app/route';
   import type { Route } from '../app/route';
   import type { GameSession } from '../app/session.svelte';
@@ -28,6 +28,10 @@
   /** Whether the settings panel is showing. */
   let open = $state(false);
   let bar = $state<HTMLElement>();
+  let panel = $state<HTMLElement>();
+  let settingsButton = $state<HTMLButtonElement>();
+  /** What had the focus when a key opened the panel: it gets it back. */
+  let cameFrom: HTMLElement | null = null;
   /** Whether the "How to play" dialog is showing. */
   let help = $state(false);
 
@@ -48,16 +52,63 @@
       : 'Hint: point at the best tile to open (Enter)',
   );
 
-  // The panel is opened and closed by its button; a press anywhere else on
-  // the page, or Escape, closes it too.
+  // The panel is opened and closed by its button or the M key; a press
+  // anywhere else on the page, or Escape, closes it too.
   function onpointerdown(event: PointerEvent): void {
     if (open && event.target instanceof Node && !bar?.contains(event.target)) {
       open = false;
     }
   }
 
+  /** Opened by a key, the panel takes the focus, so that Tab goes on in it. */
+  async function openByKey(): Promise<void> {
+    cameFrom =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+    open = true;
+    await tick();
+    panel?.focus();
+  }
+
+  /**
+   * Closed by a key, the focus must not be lost with the panel: it goes back
+   * to where it was, or to the panel's button.
+   */
+  function closeByKey(): void {
+    if (!open) return;
+    const inside = panel?.contains(document.activeElement) ?? false;
+    open = false;
+    if (inside) {
+      (cameFrom?.isConnected && cameFrom !== document.body
+        ? cameFrom
+        : settingsButton
+      )?.focus();
+    }
+    cameFrom = null;
+  }
+
   function onkeydown(event: KeyboardEvent): void {
-    if (event.key === 'Escape') open = false;
+    const target = event.target instanceof Element ? event.target : null;
+    // A dialog keeps its keys to itself: Escape closes it, and not the panel
+    // under it as well.
+    if (target?.closest('dialog') != null) return;
+    if (event.key === 'Escape') {
+      closeByKey();
+      return;
+    }
+    if (event.key !== 'm' && event.key !== 'M') return;
+    // With one of these held the key belongs to the browser.
+    if (event.ctrlKey || event.altKey || event.metaKey || event.repeat) return;
+    // A text field types the letter. A slider does nothing with it, and the
+    // panel's own inputs are sliders.
+    if (
+      target?.closest('textarea, select, input:not([type="range"])') != null
+    ) {
+      return;
+    }
+    if (open) closeByKey();
+    else void openByKey();
   }
 
   /**
@@ -79,7 +130,7 @@
       <span class="name">WebSweeper</span>
     </span>
     <div class="stats">
-      {#if assistAtLeast(session.assist, 'percentages')}
+      {#if session.assist === 'full'}
         <span
           class={[
             'stat',
@@ -145,12 +196,14 @@
         <Icon svg={bookIcon} />
       </a>
       <button
+        bind:this={settingsButton}
         type="button"
         class="icon-btn"
         aria-label="Settings"
         aria-expanded={open}
         aria-controls="settings"
-        title="Board, solver help and theme"
+        aria-keyshortcuts="M"
+        title="Board, solver help and theme (M)"
         onclick={() => (open = !open)}
       >
         <Icon svg={slidersIcon} />
@@ -158,8 +211,15 @@
     </div>
   </div>
 
-  <!-- Kept mounted while hidden: the button's `aria-controls` names it. -->
-  <div id="settings" class="panel" hidden={!open}>
+  <!-- Kept mounted while hidden: the button's `aria-controls` names it. It
+       can take the focus itself, which is where the M key puts it. -->
+  <div
+    bind:this={panel}
+    id="settings"
+    class="panel"
+    tabindex="-1"
+    hidden={!open}
+  >
     <ModeControls {session} {onplay} shown={open} />
   </div>
 </header>
@@ -284,6 +344,11 @@
     background-color: var(--surface);
     box-shadow: var(--shadow);
     animation: drop 0.14s ease-out;
+  }
+
+  /* The panel appearing says where the keyboard is; it needs no ring. */
+  .panel:focus {
+    outline: none;
   }
 
   @keyframes drop {

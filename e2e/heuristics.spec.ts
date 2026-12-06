@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import {
+  autoFlagged,
   expect,
   expectBoard,
   FIRST,
@@ -80,9 +81,10 @@ test.describe('the text on how the solver guesses', () => {
   test('keeps the keys of the game from a board nobody is looking at', async ({
     page,
   }) => {
-    await start(page, { seed: SAFE_SEED, assist: 'percentages' });
+    await start(page, { seed: SAFE_SEED });
     await tile(page, FIRST).click();
-    const game = opened(SAFE_SEED);
+    // As the page shows it: full help flags the mines it proves.
+    const game = autoFlagged(opened(SAFE_SEED));
     await expectBoard(page, game);
     await expect(page.locator('.chance').first()).toBeVisible();
 

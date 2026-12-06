@@ -20,8 +20,6 @@
     weighed: boolean;
     /** Whether the tile touches an open number. */
     onFrontier: boolean;
-    /** Whether the risk is given as a figure, not only as a shade. */
-    showPercent: boolean;
     hint: boolean;
     /** Whether the keyboard is on this tile: the board's one stop for Tab. */
     current: boolean;
@@ -37,7 +35,6 @@
     risk,
     weighed,
     onFrontier,
-    showPercent,
     hint,
     current,
     exploded,
@@ -48,7 +45,7 @@
   const percent = $derived(Math.round(risk * 100));
   // The plain chance is the same for every tile away from the numbers, and
   // the top bar has it. Weighed against progress, those tiles differ.
-  const figure = $derived(rated && showPercent && (onFrontier || weighed));
+  const figure = $derived(rated && (onFrontier || weighed));
   // After a loss the mines are laid open, as the numbers are.
   const closed = $derived(cell === CLOSED || cell === FLAGGED);
 
@@ -58,7 +55,7 @@
     if (cell === MINE) return `${where}, mine`;
     if (cell === 0) return `${where}, open, empty`;
     if (cell > 0) return `${where}, open, ${cell}`;
-    if (!rated || !showPercent) return `${where}, closed`;
+    if (!rated) return `${where}, closed`;
     return weighed
       ? `${where}, closed, risk ${percent}%`
       : `${where}, closed, ${percent}% mine`;

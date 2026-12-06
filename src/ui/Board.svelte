@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { assistAtLeast } from '../app/assist';
   import type { GameSession } from '../app/session.svelte';
   import { riskFigure } from '../core/policy/risk';
   import { cursorAfter, isStep } from './keys';
@@ -17,15 +16,14 @@
     Array.from({ length: view.rows * view.cols }, (_, index) => index),
   );
   // Probabilities describe a position still in play; once the game is over
-  // the board shows only what happened. With solver help off they are never
-  // shown at all.
+  // the board shows only what happened. Below full solver help they are
+  // never shown at all: a hint is all the board has of the solver then.
   const solver = $derived(
     (session.status === 'ready' || session.status === 'playing') &&
-      session.assist !== 'off'
+      session.assist === 'full'
       ? session.solver
       : null,
   );
-  const showPercent = $derived(assistAtLeast(session.assist, 'percentages'));
   // The progress chances of the same position, when there are any to weigh
   // against the mine chances. With safety at 100 they count for nothing.
   const progress = $derived(
@@ -223,7 +221,6 @@
         risk={risk(index)}
         weighed={progress !== null}
         onFrontier={solver?.frontier[index] === 1}
-        {showPercent}
         hint={session.hint === index}
         current={index === at}
         exploded={session.game.exploded === index}

@@ -87,8 +87,9 @@
         <dd>{START_LABELS[session.start]}</dd>
         <dt>Solver help</dt>
         <dd>{ASSIST_LABELS[outcome.assist]}</dd>
-        <dt>Hints</dt>
-        <dd>{outcome.hinted ? 'Used' : 'Not used'}</dd>
+        <!-- Of this game alone: nothing keeps the number. -->
+        <dt>Hints used</dt>
+        <dd class="figure">{outcome.hints === 0 ? 'None' : outcome.hints}</dd>
         <dt>Best time</dt>
         <dd>
           <span class="figure">

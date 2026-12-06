@@ -69,7 +69,8 @@ const giveUp = (page: Page, on: boolean) =>
 test.describe('when the solver gives up', () => {
   test('a message says so for a while, once', async ({ page }) => {
     await givesUpOnDemand(page);
-    await start(page, { assist: 'percentages', safety: 100 });
+    // With hints only, where the board stays the engine's own: no flags.
+    await start(page, { assist: 'hints' });
     const toast = page.getByRole('alert');
     let game = opened(SEED);
     /** Opens one more safe tile, and waits for the solver's answer to it. */
@@ -84,7 +85,7 @@ test.describe('when the solver gives up', () => {
 
     await tile(page, FIRST).click();
     await expectBoard(page, game);
-    await expect(page.locator('.chance').first()).toBeVisible();
+    await page.waitForTimeout(400);
     await expect(toast).toHaveCount(0);
     const barHeight = async () =>
       (await page.getByRole('banner').boundingBox())!.height;
@@ -133,8 +134,8 @@ test.describe('when the solver gives up', () => {
     await page.waitForTimeout(400);
     await expect(toast).toHaveCount(0);
 
-    // With help on there are tiles that show nothing, and why is said.
-    await chooseAssist(page, 'Shading');
+    // With help on a hint goes by what the solver worked out, so it is said.
+    await chooseAssist(page, 'Hints only');
     await expect(toast).toBeVisible();
 
     await tile(page, minesOf(game)[0]!).click({ force: true });
@@ -145,7 +146,7 @@ test.describe('when the solver gives up', () => {
   test('the message fits the narrowest phone', async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 568 });
     await givesUpOnDemand(page);
-    await start(page, { assist: 'percentages' });
+    await start(page);
     await giveUp(page, true);
     await tile(page, FIRST).click();
     const toast = page.getByRole('alert');
