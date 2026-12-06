@@ -215,7 +215,7 @@ export const POLICIES: ReadonlyMap<string, NamedPolicy> = new Map([
     'endgame-corner',
     {
       summary:
-        'as progress-corner, but once few layouts are left, the tile that wins the most of them with the best play after it; how the hint button plays',
+        'as progress-corner, but once few layouts are left, the tile that wins the most of them with the best play after it',
       guess: opening(corner, endgame(lookahead(progressLayouts))),
     },
   ],
@@ -233,7 +233,7 @@ export const POLICIES: ReadonlyMap<string, NamedPolicy> = new Map([
     'trade-corner',
     {
       summary:
-        'as endgame-corner, but while many layouts are left, the tile that is best by its chance of being safe and, for a ninth as much, its chance of proving another safe',
+        'as endgame-corner, but while many layouts are left, the tile that is best by its chance of being safe and, for a ninth as much, its chance of proving another safe; how the hint button plays',
       guess: opening(corner, endgame(trade)),
     },
   ],

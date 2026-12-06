@@ -1,7 +1,6 @@
 import { toView } from '../src/core/game';
 import { hintTiles } from '../src/core/policy/hint';
 import { solve } from '../src/core/solver';
-import { CLOSED } from '../src/core/types';
 import {
   expect,
   expectBoard,
@@ -97,7 +96,7 @@ test.describe('how to play', () => {
 });
 
 test.describe('the hint button', () => {
-  test('points at the safest tile, like Enter', async ({ page }) => {
+  test('points at a tile of the hint rule, like Enter', async ({ page }) => {
     await start(page, { assist: 'percentages' });
     const button = page.getByRole('button', { name: 'Hint' });
     await tile(page, FIRST).click();
@@ -106,16 +105,8 @@ test.describe('the hint button', () => {
     await button.click();
     await expect(page.locator(hinted)).toHaveCount(1);
     const index = Number(await page.locator(hinted).getAttribute('data-index'));
-    const { probabilities } = solve(toView(game));
-    const cells = toView(game).cells;
-    const lowest = Math.min(
-      ...[...cells.keys()]
-        .filter((i) => cells[i] === CLOSED)
-        .map((i) => probabilities[i]!),
-    );
-    // This early in a game the hint is one of the least likely mines.
-    expect(probabilities[index]).toBe(lowest);
-    // And of the tiles that share the lowest, one the lookahead rates best.
+    // Not always a tile with the lowest percentage, so the rule itself is
+    // asked.
     expect(hintTiles(toView(game), solve(toView(game)))).toContain(index);
     await expectBoard(page, game);
   });

@@ -1,8 +1,8 @@
 import type { Page } from '@playwright/test';
 import { neighbours } from '../src/core/board';
 import { chord, reveal, toggleFlag, toView } from '../src/core/game';
+import { hintTiles } from '../src/core/policy/hint';
 import { solve } from '../src/core/solver';
-import { CLOSED } from '../src/core/types';
 import {
   chordable,
   EASY,
@@ -101,13 +101,12 @@ test.describe('playing', () => {
     await expectBoard(page, toggleFlag(game, mine));
   });
 
-  test('Enter points at the safest tile without opening the focused one', async ({
+  test('Enter points at a tile of the hint rule without opening the focused one', async ({
     page,
   }) => {
     await start(page, { assist: 'percentages' });
     await tile(page, FIRST).click();
     const game = opened(SEED);
-    const { probabilities } = solve(toView(game));
     await expect(page.locator('.chance').first()).toBeVisible();
 
     const focused = minesOf(game)[0]!;
@@ -117,11 +116,7 @@ test.describe('playing', () => {
     const hinted = page.locator('[data-index][style*="rgb(0, 0, 255)"]');
     await expect(hinted).toHaveCount(1);
     const index = Number(await hinted.getAttribute('data-index'));
-    const closed = [...toView(game).cells.keys()].filter(
-      (i) => toView(game).cells[i] === CLOSED,
-    );
-    const lowest = Math.min(...closed.map((i) => probabilities[i]!));
-    expect(probabilities[index]).toBe(lowest);
+    expect(hintTiles(toView(game), solve(toView(game)))).toContain(index);
     // The focused tile is a mine: had Enter pressed it, the game would be over.
     await expectBoard(page, game);
   });

@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { solve } from '../solver';
+import { solve, solveCounted } from '../solver';
 import { parseView } from '../solver/testing/ascii';
-import { endgameChoice } from './endgame';
+import { randomPosition } from '../solver/testing/randomView';
+import { ENDGAME_MAX_LAYOUTS, endgameChoice } from './endgame';
 import { hintTiles } from './hint';
-import { lookaheadTiles, progressLayouts } from './lookahead';
 import { borderTiles, safestTiles } from './safest';
+import { tradeTiles } from './trade';
 
 describe('hintTiles', () => {
   it('is the proven safe tiles when there are any', () => {
@@ -13,7 +14,7 @@ describe('hintTiles', () => {
     expect(hintTiles(view, solve(view))).toEqual([2, 5]);
   });
 
-  it('is the least likely mines most likely to prove another safe, while many layouts are left', () => {
+  it('is the tiles worth the most by safety and progress, while many layouts are left', () => {
     const view = parseView(
       ['1.....', '......', '......', '......', '......', '......'],
       8,
@@ -21,15 +22,30 @@ describe('hintTiles', () => {
     const solver = solve(view);
     expect(endgameChoice(view)).toBeNull();
     const tiles = hintTiles(view, solver);
-    expect(tiles).toEqual(lookaheadTiles(view, solver, progressLayouts));
+    expect(tiles).toEqual(tradeTiles(view, solver));
     expect(tiles.length).toBeGreaterThan(1);
     expect(safestTiles(view, solver)).toEqual(expect.arrayContaining(tiles));
+  });
+
+  it('may pass over the least likely mines for a tile that tells more', () => {
+    // Positions with too many layouts for the endgame search.
+    let passedOver = 0;
+    for (let seed = 0; seed < 150; seed++) {
+      const view = randomPosition({ rows: 7, cols: 7, mines: 12 }, seed, 4);
+      const solver = solve(view);
+      if (solver.status !== 'ok' || solver.safe.length > 0) continue;
+      if (solveCounted(view).layouts! <= BigInt(ENDGAME_MAX_LAYOUTS)) continue;
+      const tiles = hintTiles(view, solver);
+      expect(tiles).toEqual(tradeTiles(view, solver));
+      if (!safestTiles(view, solver).includes(tiles[0]!)) passedOver++;
+    }
+    expect(passedOver).toBeGreaterThan(5);
   });
 
   it('is those of them that win the most layouts, once few are left', () => {
     const view = parseView(['1...', '....'], 2);
     const solver = solve(view);
-    expect(lookaheadTiles(view, solver, progressLayouts)).toEqual([2, 6]);
+    expect(tradeTiles(view, solver)).toEqual([2, 6]);
     expect(endgameChoice(view)).not.toBeNull();
     expect(hintTiles(view, solver)).toEqual([2, 6]);
     // A coin flip: either tile.

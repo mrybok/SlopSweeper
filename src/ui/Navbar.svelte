@@ -27,7 +27,7 @@
   const hintTitle = $derived(
     session.assist === 'off'
       ? 'No hints while solver help is off'
-      : 'Hint: point at the safest tile (Enter)',
+      : 'Hint: point at the best tile to open (Enter)',
   );
 
   // With a mouse the panel follows the pointer, as in the original. A touch
