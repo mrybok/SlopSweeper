@@ -45,10 +45,13 @@
      grows. */
   --tile-hot: light-dark(#d42a3a, #e5484d);
   --tile-safe: light-dark(#0c8a5b, #1e9e70);
-  /* The line round closed tiles drawn as one because they show one figure. */
-  --tile-frame: rgb(255 255 255 / 34%);
-  /* The seam between two tiles of such a group. */
-  --tile-seam: rgb(4 8 16 / 42%);
+  /* The line round closed tiles drawn as one because they show one figure:
+     it has to stand out from the floor the slab lies on, which is pale in
+     one theme and dark in the other. */
+  --tile-frame: light-dark(rgb(16 24 40 / 55%), rgb(255 255 255 / 34%));
+  /* The seam between two tiles of such a group: a thin gap, so of the
+     floor's own tone. */
+  --tile-seam: light-dark(rgb(255 255 255 / 55%), rgb(4 8 16 / 42%));
   --tile-hint: #f7b32b;
   --tile-hint-glow: #ffd36e;
   --on-tile-hint: #2b1d00;
