@@ -45,6 +45,8 @@
      grows. */
   --tile-hot: light-dark(#d42a3a, #e5484d);
   --tile-safe: light-dark(#0c8a5b, #1e9e70);
+  /* The line round closed tiles drawn as one because they show one figure. */
+  --tile-frame: rgb(255 255 255 / 34%);
   --tile-hint: #f7b32b;
   --tile-hint-glow: #ffd36e;
   --on-tile-hint: #2b1d00;

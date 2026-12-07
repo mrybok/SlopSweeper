@@ -1,6 +1,7 @@
 <script lang="ts">
   import { CLOSED, FLAGGED, MINE } from '../core/types';
   import { riskStyle } from './format';
+  import type { Joined } from './groups';
   import Icon from './Icon.svelte';
   import { flagIcon, mineIcon } from './icons';
 
@@ -20,6 +21,12 @@
     weighed: boolean;
     /** Whether the tile touches an open number. */
     onFrontier: boolean;
+    /**
+     * How the tile is joined to the tiles beside it that show the same
+     * figure, with which it is drawn as one slab; `null` for a tile on its
+     * own.
+     */
+    group: Joined | null;
     hint: boolean;
     /** Whether the keyboard is on this tile: the board's one stop for Tab. */
     current: boolean;
@@ -35,6 +42,7 @@
     risk,
     weighed,
     onFrontier,
+    group,
     hint,
     current,
     exploded,
@@ -45,7 +53,12 @@
   const percent = $derived(Math.round(risk * 100));
   // The plain chance is the same for every tile away from the numbers, and
   // the top bar has it. Weighed against progress, those tiles differ.
-  const figure = $derived(rated && (onFrontier || weighed));
+  // A group has one figure, on the one tile that carries it.
+  const figure = $derived(
+    rated &&
+      (onFrontier || weighed) &&
+      (group === null || group.label !== null),
+  );
   // After a loss the mines are laid open, as the numbers are.
   const closed = $derived(cell === CLOSED || cell === FLAGGED);
 
@@ -76,6 +89,16 @@
       // Exactly nothing: the solver has proven the tile safe.
       safe: rated && risk === 0,
       hint: cell === CLOSED && hint,
+      joined: group !== null,
+      jt: group?.top,
+      jr: group?.right,
+      jb: group?.bottom,
+      jl: group?.left,
+      ctl: group?.topLeft,
+      ctr: group?.topRight,
+      cbl: group?.bottomLeft,
+      cbr: group?.bottomRight,
+      anchor: group != null && group.label !== null,
       flagged: cell === FLAGGED,
       mine: cell === MINE,
       exploded,
@@ -85,6 +108,8 @@
   tabindex={current ? 0 : -1}
   aria-label={label}
   style:--risk={rated ? riskStyle(risk) : null}
+  style:--dx={group?.label?.right ?? null}
+  style:--dy={group?.label?.down ?? null}
 >
   {#if cell > 0}
     {cell}
@@ -126,13 +151,22 @@
      place, with rounded corners, a lit top edge and a shaded bottom one. The
      gap is a transparent border, so a click in it still lands on the tile. */
   .tile.closed {
-    border: clamp(0.5px, calc(var(--tile) * 0.04), 3px) solid transparent;
-    border-radius: clamp(2px, calc(var(--tile) * 0.2), 12px);
+    --gap: clamp(0.5px, calc(var(--tile) * 0.04), 3px);
+    --radius: clamp(2px, calc(var(--tile) * 0.2), 12px);
+    --lit: 1px;
+    --drop: calc(var(--tile) * -0.06);
+    /* Whether the tile is joined to the one above, right, below, left. */
+    --jt: 0;
+    --jr: 0;
+    --jb: 0;
+    --jl: 0;
+    border: var(--gap) solid transparent;
+    border-radius: var(--radius);
     background-color: var(--tile-closed);
     background-clip: padding-box;
     box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 16%),
-      inset 0 calc(var(--tile) * -0.06) 0 rgb(0 0 0 / 16%);
+      inset 0 var(--lit) 0 rgb(255 255 255 / 16%),
+      inset 0 var(--drop) 0 rgb(0 0 0 / 16%);
     color: var(--tile-text);
     font-size: 1em;
     font-weight: 600;
@@ -155,6 +189,133 @@
       inset 0 0 0 1px var(--grid),
       inset 0 calc(var(--tile) * -0.06) 0 rgb(0 0 0 / 8%);
     color: var(--flag);
+  }
+
+  /* Tiles side by side that show the same figure are one slab: no gap
+     between them, no corner where they meet, and one lit and one shaded
+     edge for the whole of it. */
+  .tile.jt {
+    --jt: 1;
+    --lit: 0px;
+    border-top-width: 0;
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+  }
+
+  .tile.jr {
+    --jr: 1;
+    border-right-width: 0;
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+
+  .tile.jb {
+    --jb: 1;
+    --drop: 0px;
+    border-bottom-width: 0;
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+
+  .tile.jl {
+    --jl: 1;
+    border-left-width: 0;
+    border-top-left-radius: 0;
+    border-bottom-left-radius: 0;
+  }
+
+  .tile.ctl {
+    --ctl: 1;
+  }
+
+  .tile.ctr {
+    --ctr: 1;
+  }
+
+  .tile.cbl {
+    --cbl: 1;
+  }
+
+  .tile.cbr {
+    --cbr: 1;
+  }
+
+  /* A line runs round the slab, just inside its edge. Each tile draws its
+     own part: its sides that are the slab's, and, where the slab turns
+     inwards at one of its corners, the bend that joins the lines of the two
+     tiles beside it. */
+  .tile.joined {
+    position: relative;
+  }
+
+  .tile.joined::after {
+    --frame: clamp(1px, calc(var(--tile) * 0.035), 2px);
+    --inner: calc(var(--radius) - var(--gap));
+    --bend: calc(var(--gap) + var(--frame));
+    --line: linear-gradient(var(--tile-frame), var(--tile-frame));
+    --gapped: linear-gradient(var(--floor), var(--floor));
+    content: '';
+    position: absolute;
+    inset: 0;
+    border: 0 solid var(--tile-frame);
+    border-width: calc(var(--frame) * (1 - var(--jt)))
+      calc(var(--frame) * (1 - var(--jr))) calc(var(--frame) * (1 - var(--jb)))
+      calc(var(--frame) * (1 - var(--jl)));
+    border-radius: calc(var(--inner) * (1 - max(var(--jt), var(--jl))))
+      calc(var(--inner) * (1 - max(var(--jt), var(--jr))))
+      calc(var(--inner) * (1 - max(var(--jb), var(--jr))))
+      calc(var(--inner) * (1 - max(var(--jb), var(--jl))));
+    /* Per corner at which the slab turns inwards: the bend's piece across,
+       its piece down, and the floor in the corner itself, where the gap
+       between the slab and the tile it turns round would be. */
+    background-image:
+      var(--line), var(--line), var(--gapped), var(--line), var(--line),
+      var(--gapped), var(--line), var(--line), var(--gapped), var(--line),
+      var(--line), var(--gapped);
+    background-repeat: no-repeat;
+    background-position:
+      left 0 top var(--gap),
+      left var(--gap) top 0,
+      left 0 top 0,
+      right 0 top var(--gap),
+      right var(--gap) top 0,
+      right 0 top 0,
+      left 0 bottom var(--gap),
+      left var(--gap) bottom 0,
+      left 0 bottom 0,
+      right 0 bottom var(--gap),
+      right var(--gap) bottom 0,
+      right 0 bottom 0;
+    background-size:
+      calc(var(--bend) * var(--ctl, 0)) calc(var(--frame) * var(--ctl, 0)),
+      calc(var(--frame) * var(--ctl, 0)) calc(var(--gap) * var(--ctl, 0)),
+      calc(var(--gap) * var(--ctl, 0)) calc(var(--gap) * var(--ctl, 0)),
+      calc(var(--bend) * var(--ctr, 0)) calc(var(--frame) * var(--ctr, 0)),
+      calc(var(--frame) * var(--ctr, 0)) calc(var(--gap) * var(--ctr, 0)),
+      calc(var(--gap) * var(--ctr, 0)) calc(var(--gap) * var(--ctr, 0)),
+      calc(var(--bend) * var(--cbl, 0)) calc(var(--frame) * var(--cbl, 0)),
+      calc(var(--frame) * var(--cbl, 0)) calc(var(--gap) * var(--cbl, 0)),
+      calc(var(--gap) * var(--cbl, 0)) calc(var(--gap) * var(--cbl, 0)),
+      calc(var(--bend) * var(--cbr, 0)) calc(var(--frame) * var(--cbr, 0)),
+      calc(var(--frame) * var(--cbr, 0)) calc(var(--gap) * var(--cbr, 0)),
+      calc(var(--gap) * var(--cbr, 0)) calc(var(--gap) * var(--cbr, 0));
+    pointer-events: none;
+  }
+
+  /* The slab's one figure may stand on the line between two of its tiles,
+     or where four meet: it is moved there from the tile that carries it,
+     which lets it out and lifts it over the tiles it reaches onto. A tile
+     with no gap on one side has its middle a little to that side. */
+  .tile.anchor {
+    z-index: 2;
+    overflow: visible;
+  }
+
+  .tile.anchor .chance {
+    transform: translate(
+      calc(var(--tile) * var(--dx) + var(--gap) * (var(--jl) - var(--jr)) / 2),
+      calc(var(--tile) * var(--dy) + var(--gap) * (var(--jt) - var(--jb)) / 2)
+    );
   }
 
   /* The tile a hint points at is lit like the bulb that asked for it. */

@@ -1,6 +1,8 @@
 <script lang="ts">
   import type { GameSession } from '../app/session.svelte';
   import { riskFigure } from '../core/policy/risk';
+  import { CLOSED } from '../core/types';
+  import { joinFigures } from './groups';
   import { cursorAfter, isStep } from './keys';
   import Tile from './Tile.svelte';
 
@@ -37,6 +39,22 @@
       ? mine
       : riskFigure(mine, progress[index]!, session.safety);
   }
+
+  // Closed tiles side by side that show the same figure are drawn as one
+  // slab with one figure on it. The hinted tile stands on its own.
+  const groups = $derived.by(() => {
+    const weighed = progress !== null;
+    return joinFigures(
+      indices.map((index) => {
+        if (view.cells[index] !== CLOSED || index === session.hint) return null;
+        if (!weighed && solver?.frontier[index] !== 1) return null;
+        const figure = Math.round(risk(index) * 100);
+        return Number.isNaN(figure) ? null : figure;
+      }),
+      view.rows,
+      view.cols,
+    );
+  });
 
   let board = $state<HTMLElement>();
   /**
@@ -221,6 +239,7 @@
         risk={risk(index)}
         weighed={progress !== null}
         onFrontier={solver?.frontier[index] === 1}
+        group={groups[index] ?? null}
         hint={session.hint === index}
         current={index === at}
         exploded={session.game.exploded === index}

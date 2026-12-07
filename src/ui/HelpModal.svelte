@@ -186,6 +186,11 @@
         plain chances too.
       </p>
       <p>
+        Tiles side by side with the same figure are drawn as one, with the
+        figure on it once {@render e('🧱')}. Each of them still opens on its
+        own.
+      </p>
+      <p>
         The percentage in the top bar is always the chance of a mine on a tile
         that touches no number.
       </p>

@@ -11,6 +11,7 @@ import {
   closePanel,
   expect,
   expectBoard,
+  expectFigures,
   findSeed,
   FIRST,
   flagged,
@@ -69,10 +70,20 @@ test.describe('solver help', () => {
         'aria-label',
         new RegExp(`, closed, ${percent}% mine$`),
       );
-      await expect(tile(page, i)).toHaveText(
-        solver.frontier[i] === 1 ? String(percent) : '',
-      );
     }
+    // The figure is on the tiles next to a number, once for tiles side by
+    // side that share it.
+    await expectFigures(
+      page,
+      new Map(
+        rated.map((i) => [
+          i,
+          solver.frontier[i] === 1
+            ? Math.round(solver.probabilities[i]! * 100)
+            : null,
+        ]),
+      ),
+    );
     expect(await shades(page)).toEqual(expectedShades);
     // The tiles the solver has proven safe are picked out, and no others.
     expect(solver.safe.length).toBeGreaterThan(0);
@@ -192,7 +203,10 @@ test.describe('safety against progress', () => {
   const riskShades = (safety: number) =>
     Object.fromEntries(guessClosed.map((i) => [i, shadeOf(risk(i, safety))]));
 
-  /** Every closed tile shows the weighed figure, on the frontier or not. */
+  /**
+   * Every closed tile stands for the weighed figure, on the frontier or not,
+   * and shows it, or the slab it is part of does.
+   */
   async function expectWeighed(page: Page, safety: number): Promise<void> {
     await expect.poll(() => shades(page)).toEqual(riskShades(safety));
     for (const i of guessClosed) {
@@ -201,8 +215,11 @@ test.describe('safety against progress', () => {
         'aria-label',
         new RegExp(`, closed, risk ${percent}%$`),
       );
-      await expect(tile(page, i)).toHaveText(String(percent));
     }
+    await expectFigures(
+      page,
+      new Map(guessClosed.map((i) => [i, Math.round(risk(i, safety) * 100)])),
+    );
   }
 
   test('the tiles weigh the mine chance 90 to 10 against progress', async ({
@@ -259,10 +276,18 @@ test.describe('safety against progress', () => {
         'aria-label',
         new RegExp(`, closed, ${percent}% mine$`),
       );
-      await expect(tile(page, i)).toHaveText(
-        guessSolver.frontier[i] === 1 ? String(percent) : '',
-      );
     }
+    await expectFigures(
+      page,
+      new Map(
+        guessClosed.map((i) => [
+          i,
+          guessSolver.frontier[i] === 1
+            ? Math.round(guessSolver.probabilities[i]! * 100)
+            : null,
+        ]),
+      ),
+    );
 
     // Progress alone, worked out for the position already on the board.
     await setSafety(page, 0);

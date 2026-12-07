@@ -234,6 +234,72 @@ export async function flagged(page: Page): Promise<TileIndex[]> {
     );
 }
 
+/**
+ * Waits until the board shows these figures. `figures` has, by tile, the
+ * figure the tile stands for, or `null` for a tile that shows none. Closed
+ * tiles side by side with one figure are drawn as one slab that shows it
+ * once: of such a group exactly one tile has the figure as its text, and a
+ * tile with no equal beside it has its own.
+ */
+export async function expectFigures(
+  page: Page,
+  figures: ReadonlyMap<TileIndex, number | null>,
+  config = EASY,
+): Promise<void> {
+  // The groups, worked out here: tiles that touch along a side and stand for
+  // the same figure.
+  const groups: TileIndex[][] = [];
+  const seen = new Set<TileIndex>();
+  for (const [first, figure] of figures) {
+    if (figure === null || seen.has(first)) continue;
+    const members = [first];
+    seen.add(first);
+    for (const member of members) {
+      const row = Math.floor(member / config.cols);
+      const col = member % config.cols;
+      const beside = [
+        row > 0 ? member - config.cols : -1,
+        col < config.cols - 1 ? member + 1 : -1,
+        row < config.rows - 1 ? member + config.cols : -1,
+        col > 0 ? member - 1 : -1,
+      ];
+      for (const other of beside) {
+        if (!seen.has(other) && figures.get(other) === figure) {
+          seen.add(other);
+          members.push(other);
+        }
+      }
+    }
+    groups.push(members);
+  }
+
+  await expect
+    .poll(async () => {
+      const texts = await tiles(page).evaluateAll((elements) =>
+        elements.map((element) => element.textContent.trim()),
+      );
+      const wrong: string[] = [];
+      for (const [index, figure] of figures) {
+        if (figure === null && texts[index] !== '') {
+          wrong.push(`tile ${index} shows "${texts[index]}", not nothing`);
+        }
+      }
+      for (const members of groups) {
+        const figure = String(figures.get(members[0]!));
+        const shown = members.filter((member) => texts[member] !== '');
+        if (shown.length !== 1 || texts[shown[0]!] !== figure) {
+          wrong.push(
+            `tiles ${members.join(', ')} show ${JSON.stringify(
+              members.map((member) => texts[member]),
+            )}, not "${figure}" once`,
+          );
+        }
+      }
+      return wrong;
+    })
+    .toEqual([]);
+}
+
 /** The panel of settings: the board, solver help and the theme. */
 export function settingsPanel(page: Page): Locator {
   return page.locator('#settings');
