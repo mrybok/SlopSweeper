@@ -250,6 +250,7 @@
 
   .tile.joined::after {
     --frame: clamp(1px, calc(var(--tile) * 0.035), 2px);
+    --seam: clamp(1px, calc(var(--tile) * 0.03), 2px);
     --inner: calc(var(--radius) - var(--gap));
     --bend: calc(var(--gap) + var(--frame));
     --line: linear-gradient(var(--tile-frame), var(--tile-frame));
@@ -258,8 +259,11 @@
     position: absolute;
     inset: 0;
     border: 0 solid var(--tile-frame);
+    /* The slab's line on the sides that are its own. On a side shared with
+       the tile to the right or below, the seam that tells the two apart. */
     border-width: calc(var(--frame) * (1 - var(--jt)))
-      calc(var(--frame) * (1 - var(--jr))) calc(var(--frame) * (1 - var(--jb)))
+      calc(var(--frame) * (1 - var(--jr)) + var(--seam) * var(--jr))
+      calc(var(--frame) * (1 - var(--jb)) + var(--seam) * var(--jb))
       calc(var(--frame) * (1 - var(--jl)));
     border-radius: calc(var(--inner) * (1 - max(var(--jt), var(--jl))))
       calc(var(--inner) * (1 - max(var(--jt), var(--jr))))
@@ -273,6 +277,8 @@
       var(--gapped), var(--line), var(--line), var(--gapped), var(--line),
       var(--line), var(--gapped);
     background-repeat: no-repeat;
+    /* Measured from the tile's own edge, whatever line lies along it. */
+    background-origin: border-box;
     background-position:
       left 0 top var(--gap),
       left var(--gap) top 0,
@@ -302,6 +308,16 @@
     pointer-events: none;
   }
 
+  /* A slab is still so many tiles, each opened on its own: a seam is drawn
+     between two of them, once, by the one on the left or above. */
+  .tile.jr::after {
+    border-right-color: var(--tile-seam);
+  }
+
+  .tile.jb::after {
+    border-bottom-color: var(--tile-seam);
+  }
+
   /* The slab's one figure may stand on the line between two of its tiles,
      or where four meet: it is moved there from the tile that carries it,
      which lets it out and lifts it over the tiles it reaches onto. A tile
@@ -311,7 +327,14 @@
     overflow: visible;
   }
 
+  /* The figure has a patch of the slab's colour under it, so that no seam
+     runs through its digits. */
   .tile.anchor .chance {
+    position: relative;
+    z-index: 1;
+    padding: 0.12em 0.3em;
+    border-radius: 0.4em;
+    background-color: inherit;
     transform: translate(
       calc(var(--tile) * var(--dx) + var(--gap) * (var(--jl) - var(--jr)) / 2),
       calc(var(--tile) * var(--dy) + var(--gap) * (var(--jt) - var(--jb)) / 2)

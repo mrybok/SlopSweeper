@@ -47,6 +47,8 @@
   --tile-safe: light-dark(#0c8a5b, #1e9e70);
   /* The line round closed tiles drawn as one because they show one figure. */
   --tile-frame: rgb(255 255 255 / 34%);
+  /* The seam between two tiles of such a group. */
+  --tile-seam: rgb(4 8 16 / 42%);
   --tile-hint: #f7b32b;
   --tile-hint-glow: #ffd36e;
   --on-tile-hint: #2b1d00;
