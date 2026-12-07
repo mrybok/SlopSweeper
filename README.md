@@ -4,7 +4,7 @@ Minesweeper in the browser with a solver looking over your shoulder: after every
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshot-dark.png">
-  <img src="docs/screenshot-light.png" alt="A game in progress: closed tiles are shaded and labelled with their risk, and one is lit up as a hint">
+  <img src="docs/screenshot-light.png" alt="A game on the difficult board in progress: closed tiles are shaded by their risk, tiles side by side with the same risk are drawn as one with the figure on it once, and one tile is lit up as a hint">
 </picture>
 
 It is a static page (HTML, CSS and JavaScript only), so it can be hosted anywhere, GitHub Pages included.

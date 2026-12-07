@@ -292,13 +292,13 @@ The game shows the same thing. The figure on a tile is its risk, which is the sc
     <td>
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="heuristics/app-safety-90-dark.png">
-        <img src="heuristics/app-safety-90-light.png" width="380" alt="The same position at 90% safety: every closed tile shows its risk, tile A shows 11, and the hint lights tile B, which shows 9">
+        <img src="heuristics/app-safety-90-light.png" width="380" alt="The same position at 90% safety: every closed tile shows its risk, tiles side by side with the same figure drawn as one, tile A shows 11, and the hint lights tile B, which shows 9">
       </picture>
     </td>
   </tr>
 </table>
 
-At 100% the hint (in yellow) is tile A. At 90% every closed tile has a figure of its own, since tiles away from the numbers differ in what they would tell. A's risk is now 11 and B's is 9, and the hint has moved to B.
+At 100% the hint (in yellow) is tile A. At 90% every closed tile has a figure, since tiles away from the numbers differ in what they would tell; tiles side by side with the same figure are drawn as one, with the figure on it once. A's risk is now 11 and B's is 9, and the hint has moved to B.
 
 | While more than 1,000 layouts are left                              | Safe tile            | Safe area            |
 | ------------------------------------------------------------------- | -------------------- | -------------------- |
