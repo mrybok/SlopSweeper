@@ -198,7 +198,8 @@
         <Icon svg={bookIcon} /> opens
         <a href={HEURISTICS_HASH} onclick={leave}>How the solver guesses</a>:
         the rules a hint goes by, one by one, with pictures and with how many
-        more games each of them wins {@render e('📖')}. The game waits for you.
+        more games each of them wins {@render e('📖')}. The game waits for you:
+        the same button leads back to it, and so does the name WebSweeper.
       </p>
       <p>
         <Icon svg={slidersIcon} /> or <kbd>M</kbd> opens the settings, where

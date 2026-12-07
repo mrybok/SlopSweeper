@@ -68,6 +68,19 @@ test.describe('the text on how the solver guesses', () => {
     await expectBoard(page, game);
     await expect(page).toHaveTitle('WebSweeper');
 
+    // The name in the top bar leads back too, and is a link only over the
+    // text: over the game it would lead nowhere.
+    await expect(inBar(page, 'WebSweeper')).toHaveCount(0);
+    await inBar(page, TITLE).click();
+    await expect(inBar(page, 'WebSweeper')).toHaveAttribute(
+      'title',
+      'Back to the game',
+    );
+    await inBar(page, 'WebSweeper').click();
+    await expectBoard(page, game);
+    await expect(page).toHaveTitle('WebSweeper');
+    await expect(inBar(page, 'WebSweeper')).toHaveCount(0);
+
     // The text has a way back of its own, and so has the browser.
     await inBar(page, TITLE).click();
     await text(page).getByRole('link', { name: 'Back to the game' }).click();

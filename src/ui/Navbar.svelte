@@ -125,10 +125,20 @@
 
 <header bind:this={bar} class="bar">
   <div class="row">
-    <span class="brand">
+    {#snippet brand()}
       <span class="mark"><Icon svg={mineIcon} /></span>
       <span class="name">WebSweeper</span>
-    </span>
+    {/snippet}
+    <!-- Over the text the name leads back to the game, as the name of a site
+         leads home. Over the game it leads nowhere, so it is no link there:
+         a link that does nothing would only be one more stop for Tab. -->
+    {#if reading}
+      <a class="brand" href={GAME_HASH} title="Back to the game">
+        {@render brand()}
+      </a>
+    {:else}
+      <span class="brand">{@render brand()}</span>
+    {/if}
     <div class="stats">
       {#if session.assist === 'full'}
         <span
@@ -257,6 +267,18 @@
     font-size: 1.0625rem;
     font-weight: 700;
     letter-spacing: -0.01em;
+  }
+
+  /* The link back to the game looks as the name does anywhere else; the
+     pointer and the focus ring say that it is one. It is no wider than the
+     name, so the empty part of the bar beside it leads nowhere. */
+  a.brand {
+    justify-self: start;
+    max-width: 100%;
+    padding-right: 0.375rem;
+    border-radius: 8px;
+    color: inherit;
+    text-decoration: none;
   }
 
   .mark {
