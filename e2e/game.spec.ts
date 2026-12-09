@@ -571,3 +571,33 @@ test.describe('full solver help, the default', () => {
     await expect(bombsLeft(page)).toHaveText(String(10 - mines.length));
   });
 });
+
+test.describe('the link to the project', () => {
+  test('is in the top bar where there is room, and opens GitHub in a tab of its own', async ({
+    page,
+  }) => {
+    await start(page);
+    const link = page
+      .getByRole('banner')
+      .getByRole('link', { name: 'Source code on GitHub' });
+    await expect(link).toHaveAttribute(
+      'href',
+      'https://github.com/mrybok/SlopSweeper',
+    );
+    // In this tab it would end the game in progress.
+    await expect(link).toHaveAttribute('target', '_blank');
+
+    // The narrowest bar that has it: still one line, nothing off the page.
+    await page.setViewportSize({ width: 561, height: 800 });
+    const box = (await link.boundingBox())!;
+    const settings = (await page
+      .getByRole('button', { name: 'Settings' })
+      .boundingBox())!;
+    expect(box.x + box.width).toBeLessThanOrEqual(561);
+    expect(Math.abs(box.y - settings.y)).toBeLessThan(2);
+
+    // A phone's bar has no room for it.
+    await page.setViewportSize({ width: 412, height: 839 });
+    await expect(link).toBeHidden();
+  });
+});

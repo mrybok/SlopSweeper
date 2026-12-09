@@ -1,6 +1,7 @@
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { defineConfig } from 'vitest/config';
 import { markdown } from './build/markdown.ts';
+import { REPOSITORY } from './src/app/route.ts';
 
 export default defineConfig({
   // Relative asset paths, so the build works from any GitHub Pages sub-path.
@@ -9,7 +10,7 @@ export default defineConfig({
     svelte(),
     // The page on how the solver guesses is `docs/heuristics.md`, shown by
     // the app as well; its links to other files lead to the repository.
-    markdown({ files: 'https://github.com/mrybok/SlopSweeper/blob/main/' }),
+    markdown({ files: `${REPOSITORY}/blob/main/` }),
   ],
   test: {
     include: ['src/**/*.test.ts', 'sim/**/*.test.ts', 'build/**/*.test.ts'],

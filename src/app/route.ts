@@ -10,6 +10,9 @@ export type Route =
 export const GAME_HASH = '#';
 export const HEURISTICS_HASH = '#heuristics';
 
+/** The project on GitHub: the one address the app has outside itself. */
+export const REPOSITORY = 'https://github.com/mrybok/SlopSweeper';
+
 /** What `location.hash` asks for. Anything unknown is the game. */
 export function routeOf(hash: string): Route {
   if (hash === HEURISTICS_HASH) return { page: 'heuristics', section: null };

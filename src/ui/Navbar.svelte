@@ -1,7 +1,7 @@
 <script lang="ts">
   import { tick } from 'svelte';
   import { showsFigures } from '../app/assist';
-  import { GAME_HASH, HEURISTICS_HASH } from '../app/route';
+  import { GAME_HASH, HEURISTICS_HASH, REPOSITORY } from '../app/route';
   import type { Route } from '../app/route';
   import type { GameSession } from '../app/session.svelte';
   import { NOT_COUNTED, residualText, riskStyle } from './format';
@@ -11,6 +11,7 @@
     bookIcon,
     chanceIcon,
     clockIcon,
+    githubIcon,
     helpIcon,
     hintIcon,
     mineIcon,
@@ -212,6 +213,18 @@
       >
         <Icon svg={slidersIcon} />
       </button>
+      <!-- Out of the app, so in a tab of its own: in this one it would end
+           the game in progress. -->
+      <a
+        class="icon-btn source"
+        href={REPOSITORY}
+        target="_blank"
+        rel="noopener"
+        aria-label="Source code on GitHub"
+        title="Source code on GitHub (opens in a new tab)"
+      >
+        <Icon svg={githubIcon} />
+      </a>
     </div>
   </div>
 
@@ -398,6 +411,12 @@
     /* The shade needs something to lie on. */
     .stat.rated {
       padding: 0.0625rem 0.45rem;
+    }
+
+    /* A phone's bar has no room for a fifth button, and the link out of the
+       app is the one to do without. */
+    .source {
+      display: none;
     }
   }
 
