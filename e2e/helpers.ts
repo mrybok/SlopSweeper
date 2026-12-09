@@ -2,7 +2,7 @@ import { test as base, expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import { neighbours } from '../src/core/board';
 import { createGame, reveal, toggleFlag, toView } from '../src/core/game';
-import { solve } from '../src/core/solver';
+import { needsGuess, solve } from '../src/core/solver';
 import type { SolverResult } from '../src/core/solver';
 import { CLOSED, FLAGGED, MINE } from '../src/core/types';
 import type {
@@ -97,7 +97,7 @@ export const SEED = findSeed((_game, solver) => {
  */
 export const GUESS_SEED = findSeed((_game, solver) => {
   const uncertain = solver.probabilities.filter((p) => p > 0 && p < 1).length;
-  return solver.status === 'ok' && solver.safe.length === 0 && uncertain >= 5;
+  return needsGuess(solver) && uncertain >= 5;
 });
 
 /** A seed whose opening proves some tiles safe and leaves a game to play. */

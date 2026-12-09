@@ -1,3 +1,4 @@
+import { needsGuess } from '../solver';
 import type { SolverResult } from '../solver';
 import type { BoardView, TileIndex } from '../types';
 import { endgameChoice } from './endgame';
@@ -64,7 +65,7 @@ export function hintTiles(
   safety: number = HINT_SAFETY,
 ): TileIndex[] {
   const safest = (): TileIndex[] => chanceHintTiles(view, solver);
-  if (solver === null || solver.status !== 'ok' || solver.safe.length > 0) {
+  if (solver === null || !needsGuess(solver)) {
     return safest();
   }
   const tiles =

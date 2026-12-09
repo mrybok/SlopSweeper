@@ -1,4 +1,4 @@
-import { solveCounted } from '../solver';
+import { needsGuess, solveCounted } from '../solver';
 import type { SolverResult } from '../solver';
 import { CLOSED } from '../types';
 import type { BoardView, TileIndex } from '../types';
@@ -66,7 +66,7 @@ export function tradeTiles(
   safetyWeight: bigint = SAFETY_WEIGHT,
   progressWeight: bigint = 1n,
 ): TileIndex[] | null {
-  if (solver.status !== 'ok' || solver.safe.length > 0) return null;
+  if (!needsGuess(solver)) return null;
   const layouts = solveCounted(view).layouts;
   if (layouts === null || layouts === 0n) return null;
 

@@ -1,4 +1,4 @@
-import { solveCounted } from '../solver';
+import { needsGuess, solveCounted } from '../solver';
 import type { SolverResult } from '../solver';
 import { isCovered } from '../types';
 import type { BoardView } from '../types';
@@ -26,7 +26,7 @@ export function progressChances(
   solver: SolverResult,
   nodeBudget: number = PROGRESS_NODE_BUDGET,
 ): Float64Array | null {
-  if (solver.status !== 'ok' || solver.safe.length > 0) return null;
+  if (!needsGuess(solver)) return null;
   const options = { budget: { remaining: nodeBudget } };
   const layouts = solveCounted(view, options).layouts;
   if (layouts === null || layouts === 0n) return null;

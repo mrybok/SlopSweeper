@@ -39,6 +39,14 @@ export interface SolverResult {
   mines: TileIndex[];
 }
 
+/**
+ * Whether the next move has to be a guess, and the answer is fit to choose
+ * one by: it is complete (`ok`) and proves no tile safe.
+ */
+export function needsGuess(result: SolverResult): boolean {
+  return result.status === 'ok' && result.safe.length === 0;
+}
+
 /** A solve, and the number of mine layouts it was counted over. */
 export interface CountedResult {
   readonly result: SolverResult;

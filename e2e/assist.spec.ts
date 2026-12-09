@@ -4,7 +4,7 @@ import { chanceHintTiles, hintTiles } from '../src/core/policy/hint';
 import { safestTiles } from '../src/core/policy/safest';
 import { progressChances } from '../src/core/policy/progress';
 import { riskFigure } from '../src/core/policy/risk';
-import { solve } from '../src/core/solver';
+import { needsGuess, solve } from '../src/core/solver';
 import type { SolverResult } from '../src/core/solver';
 import { CLOSED } from '../src/core/types';
 import type { BoardView } from '../src/core/types';
@@ -415,7 +415,7 @@ test.describe('a hint goes by the level of solver help', () => {
   const guess = (): NonNullable<typeof found> => {
     if (found === null) {
       const seed = findSeed((state, answer) => {
-        if (answer.status !== 'ok' || answer.safe.length > 0) return false;
+        if (!needsGuess(answer)) return false;
         const seen = toView(state);
         // Most first clicks show one number and no more, and the rules
         // hardly ever part there: not worth the many solves it takes to see.

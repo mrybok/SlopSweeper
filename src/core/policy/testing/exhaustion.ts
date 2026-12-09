@@ -1,5 +1,5 @@
 import { tileCount } from '../../board';
-import { solve } from '../../solver';
+import { needsGuess, solve } from '../../solver';
 import { bruteForce } from '../../solver/testing/oracle';
 import { randomPosition } from '../../solver/testing/randomView';
 import { CLOSED } from '../../types';
@@ -50,7 +50,7 @@ export function* guessPositions({
         const closed = closedTiles(view).length;
         if (closed === view.mines || closed > maxClosed) continue;
         const solver = solve(view);
-        if (solver.status !== 'ok' || solver.safe.length > 0) continue;
+        if (!needsGuess(solver)) continue;
         yield view;
       }
     }

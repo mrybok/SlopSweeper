@@ -1,5 +1,5 @@
 import { neighbours } from '../board';
-import { solveCounted } from '../solver';
+import { needsGuess, solveCounted } from '../solver';
 import type { SolveOptions, SolverResult } from '../solver';
 import { isCovered } from '../types';
 import type { BoardView, TileIndex } from '../types';
@@ -205,7 +205,7 @@ export function lookaheadTiles(
   solver: SolverResult | null,
   score: Score,
 ): TileIndex[] {
-  if (solver !== null && solver.status === 'ok' && solver.safe.length === 0) {
+  if (solver !== null && needsGuess(solver)) {
     const tied = safestTiles(view, solver);
     if (tied.length > 1) {
       const best = bestScored(view, solver, tied, score);
