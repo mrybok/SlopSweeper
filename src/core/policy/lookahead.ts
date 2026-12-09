@@ -1,7 +1,7 @@
 import { neighbours } from '../board';
 import { solveCounted } from '../solver';
 import type { SolveOptions, SolverResult } from '../solver';
-import { CLOSED, FLAGGED } from '../types';
+import { isCovered } from '../types';
 import type { BoardView, TileIndex } from '../types';
 import { borderTiles, safestTiles } from './safest';
 
@@ -54,7 +54,7 @@ function shownRange(
   let undecided = 0;
   for (const next of neighbours(view, tile)) {
     const cell = view.cells[next];
-    if (cell !== CLOSED && cell !== FLAGGED) continue;
+    if (!isCovered(cell)) continue;
     if (solver.probabilities[next] === 1) lowest++;
     else undecided++;
   }

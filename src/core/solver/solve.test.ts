@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { tileCount } from '../board';
 import { reveal, toggleFlag, toView } from '../game';
 import { gameFromLayout } from '../testing/layout';
-import { CLOSED, FLAGGED } from '../types';
+import { CLOSED, isCovered } from '../types';
 import type { BoardConfig, BoardView } from '../types';
 import { solve, solveCounted } from './index';
 import { formatView, parseView } from './testing/ascii';
@@ -31,7 +31,7 @@ function expectMatchesOracle(view: BoardView): boolean {
   for (let tile = 0; tile < tileCount(view); tile++) {
     const cell = view.cells[tile];
     const actual = result.probabilities[tile]!;
-    if (cell !== CLOSED && cell !== FLAGGED) {
+    if (!isCovered(cell)) {
       expect(actual, `open tile ${tile}${where}`).toBeNaN();
       continue;
     }
@@ -76,7 +76,7 @@ function expectReportedMatchesOracle(
   for (let tile = 0; tile < tileCount(view); tile++) {
     const cell = view.cells[tile];
     const actual = result.probabilities[tile]!;
-    if (cell !== CLOSED && cell !== FLAGGED) {
+    if (!isCovered(cell)) {
       expect(actual, `open tile ${tile}${where}`).toBeNaN();
       continue;
     }
@@ -106,11 +106,6 @@ function expectReportedMatchesOracle(
   expect(result.mines, `mines${where}`).toEqual(mines);
   if (partial) expect(result.residual, where).toBeNull();
   return { partial, figures, certain: safe.length + mines.length };
-}
-
-function closedCount(view: BoardView): number {
-  return view.cells.filter((cell) => cell === CLOSED || cell === FLAGGED)
-    .length;
 }
 
 /** Tile index on a 9×9 board from legacy's 1-based `row,col` ids. */
@@ -175,7 +170,7 @@ describe('solve against the oracle', () => {
             seed * 7919 + tiles,
             1 + (seed % 9),
           );
-          if (closedCount(view) > ORACLE_MAX_CLOSED) continue;
+          if (view.cells.filter(isCovered).length > ORACLE_MAX_CLOSED) continue;
           const propagated = expectReportedMatchesOracle(view, 0);
           for (const nodeBudget of [1, 2, 3, 5, 8, 13, 21]) {
             const reported = expectReportedMatchesOracle(view, nodeBudget);

@@ -34,6 +34,15 @@ export const FLAGGED = -2;
 export const MINE = -3;
 
 /**
+ * Whether a `BoardView` cell is a tile not opened yet, flagged or not. The
+ * solver and the policies go by this: a flag is the player's guess and says
+ * nothing. ("Closed" alone means `CLOSED`: a tile a move may open.)
+ */
+export function isCovered(cell: number | undefined): boolean {
+  return cell === CLOSED || cell === FLAGGED;
+}
+
+/**
  * What a player can see. The solver only ever receives this, so it cannot
  * learn where the mines are.
  */

@@ -1,6 +1,6 @@
 import { neighbours, tileCount } from '../board';
 import { listLayouts, solveCounted } from '../solver';
-import { CLOSED, FLAGGED } from '../types';
+import { FLAGGED, isCovered } from '../types';
 import type { BoardView, TileIndex } from '../types';
 
 export interface EndgameOptions {
@@ -108,7 +108,7 @@ export function endgameChoice(
   const shown: Uint8Array[] = [];
   for (let index = 0; index < tileCount(view); index++) {
     const cell = view.cells[index];
-    if (cell !== CLOSED && cell !== FLAGGED) continue;
+    if (!isCovered(cell)) continue;
     const around = neighbours(view, index);
     const row = new Uint8Array(count);
     let mines = 0;

@@ -1,6 +1,6 @@
 import { neighbours } from '../board';
 import type { SolverResult } from '../solver';
-import { CLOSED, FLAGGED } from '../types';
+import { CLOSED, isCovered } from '../types';
 import type { BoardView, TileIndex } from '../types';
 
 /**
@@ -25,7 +25,7 @@ export function safestTiles(
   let knownMines = 0;
   let unknownTiles = 0;
   for (let index = 0; index < cells.length; index++) {
-    if (cells[index] !== CLOSED && cells[index] !== FLAGGED) continue;
+    if (!isCovered(cells[index])) continue;
     const p = probabilities?.[index] ?? Number.NaN;
     if (Number.isNaN(p)) unknownTiles++;
     else knownMines += p;

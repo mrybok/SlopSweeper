@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { CLOSED, FLAGGED, MINE } from '../core/types';
+  import { CLOSED, FLAGGED, MINE, isCovered } from '../core/types';
   import { riskStyle } from './format';
   import type { Joined } from './groups';
   import Icon from './Icon.svelte';
@@ -52,7 +52,7 @@
   // tile that carries it.
   const figure = $derived(rated && (group === null || group.label !== null));
   // After a loss the mines are laid open, as the numbers are.
-  const closed = $derived(cell === CLOSED || cell === FLAGGED);
+  const closed = $derived(isCovered(cell));
 
   const label = $derived.by(() => {
     const where = `Row ${row + 1}, column ${col + 1}`;

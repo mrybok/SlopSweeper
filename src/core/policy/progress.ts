@@ -1,7 +1,7 @@
 import { neighbours } from '../board';
 import { solveCounted } from '../solver';
 import type { SolverResult } from '../solver';
-import { CLOSED, FLAGGED } from '../types';
+import { isCovered } from '../types';
 import type { BoardView } from '../types';
 import { awayFromNumbers, provenAfter } from './lookahead';
 import { share } from './trade';
@@ -36,7 +36,7 @@ export function progressChances(
   const away = new Map<number, number>();
   for (let tile = 0; tile < view.cells.length; tile++) {
     const cell = view.cells[tile];
-    if (cell !== CLOSED && cell !== FLAGGED) continue;
+    if (!isCovered(cell)) continue;
     if (solver.probabilities[tile] === 1) {
       chances[tile] = 0;
       continue;

@@ -1,5 +1,5 @@
 import { tileCount } from '../board';
-import { CLOSED, FLAGGED } from '../types';
+import { isCovered } from '../types';
 import type { BoardView, TileIndex } from '../types';
 import { ratio } from './bigmath';
 import { combine } from './combine';
@@ -222,7 +222,7 @@ export function solveCounted(
   const mines: TileIndex[] = [];
   for (let index = 0; index < size; index++) {
     const cell = view.cells[index];
-    if (cell !== CLOSED && cell !== FLAGGED) continue;
+    if (!isCovered(cell)) continue;
     if (front.frontier[index] === 0) {
       probabilities[index] = residualProbability ?? Number.NaN;
     }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { tileCount } from '../board';
-import { CLOSED, FLAGGED } from '../types';
+import { isCovered } from '../types';
 import type { BoardConfig, BoardView } from '../types';
 import { solveCounted } from './index';
 import { listLayouts } from './layouts';
@@ -9,11 +9,6 @@ import { bruteForce } from './testing/oracle';
 import { randomPosition } from './testing/randomView';
 
 const ALL = { maxLayouts: 1_000_000 };
-
-function closedCount(view: BoardView): number {
-  return view.cells.filter((cell) => cell === CLOSED || cell === FLAGGED)
-    .length;
-}
 
 /**
  * Checks the listing against the oracle: as many layouts as it counts, no
@@ -31,7 +26,7 @@ function expectMatchesOracle(view: BoardView): number {
   );
   for (let tile = 0; tile < tileCount(view); tile++) {
     const cell = view.cells[tile];
-    const closed = cell === CLOSED || cell === FLAGGED;
+    const closed = isCovered(cell);
     const inMine = layouts!.filter((layout) => layout[tile] === 1).length;
     if (!closed) expect(inMine, where).toBe(0);
     expect(BigInt(inMine), where).toBe(mineCounts[tile]);
@@ -75,7 +70,7 @@ describe('listLayouts', () => {
         for (let seed = 0; seed < 30; seed++) {
           const view = randomPosition(config, seed * 104729 + tiles, seed % 9);
           // Enough tiles for thousands of layouts, few enough to stay quick.
-          if (closedCount(view) > 16) continue;
+          if (view.cells.filter(isCovered).length > 16) continue;
           if (expectMatchesOracle(view) > 1) severalLayouts++;
           views++;
         }

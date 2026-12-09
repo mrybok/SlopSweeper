@@ -1,5 +1,5 @@
 import { neighbours, tileCount } from '../board';
-import { CLOSED, FLAGGED } from '../types';
+import { isCovered } from '../types';
 import type { BoardView, TileIndex } from '../types';
 
 /** Exactly `count` of `vars` are mines. `vars` is sorted ascending. */
@@ -35,11 +35,6 @@ export interface Frontier {
   readonly unconstrainedCount: number;
 }
 
-/** Flags are the player's guesses, so a flagged tile is just a closed one. */
-function isClosed(cell: number | undefined): boolean {
-  return cell === CLOSED || cell === FLAGGED;
-}
-
 /**
  * One constraint per open tile that has at least one closed neighbour, in
  * tile order, before any reasoning. A number above zero with no closed
@@ -54,7 +49,7 @@ export function rawConstraints(view: BoardView): Constraint[] {
     const cell = view.cells[index]!;
     if (cell < 0) continue;
     const vars = neighbours(view, index).filter((next) =>
-      isClosed(view.cells[next]),
+      isCovered(view.cells[next]),
     );
     if (vars.length > 0 || cell > 0) constraints.push({ vars, count: cell });
   }
@@ -202,7 +197,7 @@ export function buildFrontier(view: BoardView): Frontier {
   }
   let unconstrainedCount = 0;
   for (let index = 0; index < total; index++) {
-    if (isClosed(view.cells[index]) && frontier[index] === 0) {
+    if (isCovered(view.cells[index]) && frontier[index] === 0) {
       unconstrainedCount++;
     }
   }
