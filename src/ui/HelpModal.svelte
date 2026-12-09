@@ -12,7 +12,8 @@
   const LEVEL_EMOJI: Readonly<Record<AssistLevel, string>> = {
     off: '🙈',
     hints: '💡',
-    full: '🔢',
+    chances: '🔢',
+    full: '⚖️',
   };
 
   /** Called when the dialog has closed, however it was closed. */
@@ -157,11 +158,16 @@
         </li>
         <li>
           A hint lights one tile up in yellow: a tile that is certainly safe if
-          there is one, otherwise the tile with the lowest risk (see below).
-          Near the end of a game it tries every way the game could go and points
-          at the tile that wins most often, which is sometimes not the one with
-          the lowest figure. The first hint is always a corner {@render e('📐')}
-          The result of a game says how many hints it took.
+          there is one. Otherwise it goes by the level of <em>Solver help</em>.
+          With <em>{ASSIST_LABELS.chances}</em> it is a tile least likely to be
+          a mine, and of several the one most likely to prove another tile safe.
+          With <em>{ASSIST_LABELS.full}</em> and with
+          <em>{ASSIST_LABELS.hints}</em> it is the best move the solver knows:
+          the tile with the lowest risk (see below), and near the end of a game
+          the tile that wins most often when every way the game could go is
+          tried, which is sometimes not the one with the lowest figure. The
+          first hint is always a corner {@render e('📐')} The result of a game says
+          how many hints it took.
         </li>
       </ul>
 
@@ -169,26 +175,30 @@
       <p>
         After every move the solver works out, from the numbers you can see, the
         exact chance that each closed tile is a mine. When you have to guess, it
-        also works out how likely each tile is to prove another tile safe, so
+        can also work out how likely each tile is to prove another tile safe, so
         that the move after it is not a guess.
       </p>
       <p>
-        A tile's risk weighs the two: the lower, the better the tile. With
-        <em>Solver help</em> on <em>{ASSIST_LABELS.full}</em>, tiles are shaded
-        by it, the redder the riskier {@render e('🔴')}, and show it as a
-        percentage; a tile that is certainly safe is green {@render e('🟢')},
-        and a tile that is certainly a mine is flagged for you
-        {@render e('🚩')}. The slider under <em>Solver help</em> sets the
+        With <em>Solver help</em> on <em>{ASSIST_LABELS.chances}</em>, every
+        closed tile is shaded by its chance of being a mine, the redder the
+        likelier {@render e('🔴')}, and shows it as a percentage; a tile that is
+        certainly safe is green {@render e('🟢')}, and a tile that is certainly
+        a mine is flagged for you {@render e('🚩')}.
+      </p>
+      <p>
+        <em>{ASSIST_LABELS.full}</em> does the same with a tile's risk, which
+        weighs the two: the lower, the better the tile. The slider under
+        <em>Solver help</em>, which is there at this level only, sets the
         weights, for the figures and for hints. It starts at 90% safety, which
-        wins the most games {@render e('🏆')}. At 100% the risk is the plain
-        chance of a mine, shown on the tiles next to a number. While some tile
-        is certainly safe there is nothing to weigh, and the figures are the
-        plain chances too.
+        wins the most games {@render e('🏆')}. At 100% the risk is the chance of
+        a mine. While some tile is certainly safe there is nothing to weigh, and
+        the risk of every other tile is its chance of a mine too.
       </p>
       <p>
         Tiles side by side with the same figure are drawn as one, with the
         figure on it once {@render e('🧱')}. A thin seam tells them apart, and
-        each still opens on its own.
+        each still opens on its own. The tiles that touch no number are all as
+        likely mines, so they are often one.
       </p>
       <p>
         The percentage in the top bar is always the chance of a mine on a tile

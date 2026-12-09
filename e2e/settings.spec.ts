@@ -140,10 +140,13 @@ test.describe('the settings panel', () => {
     await start(page);
     await openPanel(page);
     const panel = settingsPanel(page);
-    await expect(panel).toContainText('a flag on every tile proven');
+    await expect(panel).toContainText('weighed against');
+    await panel.getByRole('button', { name: 'Chances' }).click();
+    await expect(panel).toContainText('least likely mine');
+    await expect(panel).not.toContainText('weighed against');
     await panel.getByRole('button', { name: 'Off' }).click();
     await expect(panel).toContainText('Plain Minesweeper');
-    await expect(panel).not.toContainText('a flag on every tile proven');
+    await expect(panel).not.toContainText('least likely mine');
   });
 
   test('erases every record, but only after asking', async ({ page }) => {

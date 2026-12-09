@@ -107,7 +107,7 @@ describe('imageSize', () => {
       width: 760,
       height: 468,
     });
-    const png = imageSize('docs/heuristics/app-safety-100-light.png');
+    const png = imageSize('docs/heuristics/app-chances-light.png');
     expect(png.width).toBeGreaterThan(100);
     expect(png.height).toBeGreaterThan(100);
   });

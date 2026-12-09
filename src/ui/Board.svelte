@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { showsFigures } from '../app/assist';
   import type { GameSession } from '../app/session.svelte';
   import { riskFigure } from '../core/policy/risk';
   import { CLOSED } from '../core/types';
@@ -18,18 +19,21 @@
     Array.from({ length: view.rows * view.cols }, (_, index) => index),
   );
   // Probabilities describe a position still in play; once the game is over
-  // the board shows only what happened. Below full solver help they are
-  // never shown at all: a hint is all the board has of the solver then.
+  // the board shows only what happened. At the levels of solver help without
+  // figures they are never shown at all: a hint is all the board has of the
+  // solver then.
   const solver = $derived(
     (session.status === 'ready' || session.status === 'playing') &&
-      session.assist === 'full'
+      showsFigures(session.assist)
       ? session.solver
       : null,
   );
-  // The progress chances of the same position, when there are any to weigh
-  // against the mine chances. With safety at 100 they count for nothing.
+  // The progress chances of the same position, where the figures are weighed
+  // against them and there are any. Where a tile is proven safe there are
+  // none: every other tile then tells as much as it is safe, and its risk is
+  // its chance of a mine at any weight.
   const progress = $derived(
-    solver !== null && session.safety < 100 ? session.progress : null,
+    solver !== null && session.weighs ? session.progress : null,
   );
 
   /** What the tile is shaded by and shows: the lower, the better to open. */
@@ -40,21 +44,21 @@
       : riskFigure(mine, progress[index]!, session.safety);
   }
 
-  // Closed tiles side by side that show the same figure are drawn as one
-  // slab with one figure on it. The hinted tile stands on its own.
-  const groups = $derived.by(() => {
-    const weighed = progress !== null;
-    return joinFigures(
+  // Every closed tile with a known risk shows it, and closed tiles side by
+  // side that show the same figure are drawn as one slab with one figure on
+  // it: the tiles away from the numbers, which are all as likely mines, are
+  // one slab at most places. The hinted tile stands on its own.
+  const groups = $derived(
+    joinFigures(
       indices.map((index) => {
         if (view.cells[index] !== CLOSED || index === session.hint) return null;
-        if (!weighed && solver?.frontier[index] !== 1) return null;
         const figure = Math.round(risk(index) * 100);
         return Number.isNaN(figure) ? null : figure;
       }),
       view.rows,
       view.cols,
-    );
-  });
+    ),
+  );
 
   let board = $state<HTMLElement>();
   /**
@@ -238,7 +242,6 @@
         cell={view.cells[index]!}
         risk={risk(index)}
         weighed={progress !== null}
-        onFrontier={solver?.frontier[index] === 1}
         group={groups[index] ?? null}
         hint={session.hint === index}
         current={index === at}

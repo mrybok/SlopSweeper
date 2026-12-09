@@ -45,7 +45,8 @@ test.describe('how to play', () => {
       'is not counted',
       'Show or hide the settings',
       'Hints only',
-      'Percentages',
+      'Chances',
+      'Scores',
       'Best times',
     ]) {
       await expect(dialog).toContainText(text);
@@ -159,7 +160,7 @@ test.describe('the hint button', () => {
     await expect(
       panel.getByRole('button', { name: 'Difficult' }),
     ).toHaveAttribute('title', '16 × 30, 99 mines');
-    for (const level of ['Off', 'Hints only', 'Percentages']) {
+    for (const level of ['Off', 'Hints only', 'Chances', 'Scores']) {
       await expect(
         panel.getByRole('button', { name: level, exact: true }),
       ).toHaveAttribute('title', /\w/);

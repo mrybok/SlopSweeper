@@ -1,10 +1,13 @@
 import type { Locator, Page } from '@playwright/test';
 import { toView } from '../src/core/game';
-import { hintTiles } from '../src/core/policy/hint';
+import { chanceHintTiles, hintTiles } from '../src/core/policy/hint';
+import { safestTiles } from '../src/core/policy/safest';
 import { progressChances } from '../src/core/policy/progress';
 import { riskFigure } from '../src/core/policy/risk';
 import { solve } from '../src/core/solver';
+import type { SolverResult } from '../src/core/solver';
 import { CLOSED } from '../src/core/types';
+import type { BoardView } from '../src/core/types';
 import {
   autoFlagged,
   chooseAssist,
@@ -71,17 +74,12 @@ test.describe('solver help', () => {
         new RegExp(`, closed, ${percent}% mine$`),
       );
     }
-    // The figure is on the tiles next to a number, once for tiles side by
-    // side that share it.
+    // The figure is on every one of them, next to a number or not, once for
+    // tiles side by side that share it.
     await expectFigures(
       page,
       new Map(
-        rated.map((i) => [
-          i,
-          solver.frontier[i] === 1
-            ? Math.round(solver.probabilities[i]! * 100)
-            : null,
-        ]),
+        rated.map((i) => [i, Math.round(solver.probabilities[i]! * 100)]),
       ),
     );
     expect(await shades(page)).toEqual(expectedShades);
@@ -166,11 +164,18 @@ test.describe('solver help', () => {
     await expect(page.locator('.chance')).toHaveCount(0);
     expect(await flagged(page)).toEqual([]);
 
-    await chooseAssist(page, 'Percentages');
+    // The chances of a mine on the tiles, and the mines flagged.
+    await chooseAssist(page, 'Chances');
     await expect.poll(() => shades(page)).toEqual(expectedShades);
     await expect(page.locator('.chance')).not.toHaveCount(0);
     await expect(residual(page)).toBeVisible();
     await expect.poll(() => flagged(page)).toEqual(solver.mines);
+
+    await chooseAssist(page, 'Scores');
+    await expect.poll(() => shades(page)).toEqual(expectedShades);
+    await expect(page.locator('.chance')).not.toHaveCount(0);
+    await expect(residual(page)).toBeVisible();
+    expect(await flagged(page)).toEqual(solver.mines);
 
     // Back down: the figures go, and the flags that were placed stay.
     await chooseAssist(page, 'Hints only');
@@ -183,6 +188,70 @@ test.describe('solver help', () => {
     await expect(
       settingsPanel(page).getByRole('button', { name: 'Hints only' }),
     ).toHaveAttribute('aria-pressed', 'true');
+  });
+});
+
+test.describe('the chances of a mine on the tiles', () => {
+  // A position in which the next move is a guess: where the risk would
+  // differ from the chance of a mine.
+  const guessGame = opened(GUESS_SEED);
+  const guessView = toView(guessGame);
+  const guessSolver = solve(guessView);
+  const guessClosed = [...guessView.cells.keys()].filter(
+    (i) => guessView.cells[i] === CLOSED && !guessSolver.mines.includes(i),
+  );
+
+  test('every closed tile shows its chance of a mine, whatever the weights', async ({
+    page,
+  }) => {
+    // A weight remembered from the other level counts for nothing here.
+    await start(page, { seed: GUESS_SEED, assist: 'chances', safety: 50 });
+    await tile(page, FIRST).click();
+    await expectBoard(page, autoFlagged(guessGame));
+
+    await expect
+      .poll(() => shades(page))
+      .toEqual(
+        Object.fromEntries(
+          guessClosed.map((i) => [i, shadeOf(guessSolver.probabilities[i]!)]),
+        ),
+      );
+    for (const i of guessClosed) {
+      const percent = Math.round(guessSolver.probabilities[i]! * 100);
+      await expect(tile(page, i)).toHaveAttribute(
+        'aria-label',
+        new RegExp(`, closed, ${percent}% mine$`),
+      );
+    }
+    await expect(page.locator('[aria-label*="risk"]')).toHaveCount(0);
+    // On every tile, away from the numbers too, where the tiles are all as
+    // likely mines and so are drawn as one.
+    await expectFigures(
+      page,
+      new Map(
+        guessClosed.map((i) => [
+          i,
+          Math.round(guessSolver.probabilities[i]! * 100),
+        ]),
+      ),
+    );
+    expect(guessClosed.some((i) => guessSolver.frontier[i] !== 1)).toBe(true);
+    await expect(residual(page)).toHaveText(
+      `${(guessSolver.residual! * 100).toFixed(1)}%`,
+    );
+    expect(await flagged(page)).toEqual(guessSolver.mines);
+  });
+
+  test('a win is recorded under the level', async ({ page }) => {
+    await start(page, { assist: 'chances' });
+    await tile(page, FIRST).click();
+    await win(page, game);
+    const modal = resultModal(page);
+    await expect(modal).toContainText('You won');
+    await expect(modal.getByText('Chances', { exact: true })).toBeVisible();
+    expect(Object.keys(await storedBestTimes(page))).toEqual([
+      '9x9x10:chances',
+    ]);
   });
 });
 
@@ -244,16 +313,24 @@ test.describe('safety against progress', () => {
     );
   });
 
-  test('when a tile is proven safe, the figures are the plain chances', async ({
+  test('when a tile is proven safe, the risk of every tile is its chance of a mine', async ({
     page,
   }) => {
-    // Nothing is weighed then: the safe tile is the one to open.
+    // Nothing is weighed then: the safe tile is the one to open, and every
+    // other tile tells as much as it is safe.
     expect(solver.safe.length).toBeGreaterThan(0);
     await start(page);
     await tile(page, FIRST).click();
     await expectBoard(page, shown);
     await expect.poll(() => shades(page)).toEqual(expectedShades);
     await expect(page.locator('[aria-label*="risk"]')).toHaveCount(0);
+    // Shown on every tile all the same, as the risk is.
+    await expectFigures(
+      page,
+      new Map(
+        rated.map((i) => [i, Math.round(solver.probabilities[i]! * 100)]),
+      ),
+    );
   });
 
   test('the slider sets the weights, and they are remembered', async ({
@@ -268,7 +345,7 @@ test.describe('safety against progress', () => {
     await tile(page, FIRST).click();
     await expectWeighed(page, 90);
 
-    // Safety alone: the chance of a mine, as a figure next to the numbers.
+    // Safety alone: the chance of a mine, still on every tile.
     await setSafety(page, 100);
     for (const i of guessClosed) {
       const percent = Math.round(guessSolver.probabilities[i]! * 100);
@@ -282,9 +359,7 @@ test.describe('safety against progress', () => {
       new Map(
         guessClosed.map((i) => [
           i,
-          guessSolver.frontier[i] === 1
-            ? Math.round(guessSolver.probabilities[i]! * 100)
-            : null,
+          Math.round(guessSolver.probabilities[i]! * 100),
         ]),
       ),
     );
@@ -304,46 +379,121 @@ test.describe('safety against progress', () => {
     await expectWeighed(page, 35);
   });
 
-  test('a hint goes by the weights', async ({ page }) => {
-    // A position in which safety alone and progress alone name other tiles.
-    const seed = findSeed((state, solved) => {
-      if (solved.status !== 'ok' || solved.safe.length > 0) return false;
-      const seen = toView(state);
-      const safest = hintTiles(seen, solved, 100);
-      return hintTiles(seen, solved, 0).every((i) => !safest.includes(i));
-    });
-    const position = toView(opened(seed));
-    const hinted = page.locator(HINTED);
-    const hintedIndex = async () =>
-      Number(await hinted.getAttribute('data-index'));
-
-    // With hints only: the slider is theirs as well.
-    await start(page, { seed, assist: 'hints', safety: 100 });
-    await tile(page, FIRST).click();
-    await page.getByRole('button', { name: 'Hint' }).click();
-    await expect(hinted).toHaveCount(1);
-    expect(hintTiles(position, solve(position), 100)).toContain(
-      await hintedIndex(),
-    );
-
-    // The hint showing was chosen by the old weights.
-    await setSafety(page, 0);
-    await expect(hinted).toHaveCount(0);
-    await page.getByRole('button', { name: 'Hint' }).click();
-    await expect(hinted).toHaveCount(1);
-    expect(hintTiles(position, solve(position), 0)).toContain(
-      await hintedIndex(),
-    );
-  });
-
-  test('there is nothing to set while solver help is off', async ({ page }) => {
+  test('the slider is there only where the tiles show the risk', async ({
+    page,
+  }) => {
     await start(page, { assist: 'off' });
     await openPanel(page);
-    await expect(safetySlider(page)).toBeDisabled();
-    await settingsPanel(page)
-      .getByRole('button', { name: 'Hints only' })
-      .click();
+    const panel = settingsPanel(page);
+    for (const level of ['Off', 'Hints only', 'Chances']) {
+      await panel.getByRole('button', { name: level, exact: true }).click();
+      await expect(safetySlider(page)).toHaveCount(0);
+      await expect(panel.getByText(/Safety \d+%/)).toHaveCount(0);
+    }
+    await panel.getByRole('button', { name: 'Scores' }).click();
+    await expect(safetySlider(page)).toBeVisible();
     await expect(safetySlider(page)).toBeEnabled();
+  });
+});
+
+test.describe('a hint goes by the level of solver help', () => {
+  // A position in which the best move known is no least likely mine, so that
+  // the rules name other tiles. Looked for when a test first needs it, and
+  // once: the search takes a moment, and not every worker runs these tests.
+  let found: {
+    seed: number;
+    position: BoardView;
+    solved: SolverResult;
+  } | null = null;
+  const guess = (): NonNullable<typeof found> => {
+    if (found === null) {
+      const seed = findSeed((state, solver) => {
+        if (solver.status !== 'ok' || solver.safe.length > 0) return false;
+        const seen = toView(state);
+        // Most first clicks show one number and no more, and the rules
+        // hardly ever part there: not worth the many solves it takes to see.
+        if (seen.cells.filter((cell) => cell !== CLOSED).length < 2) {
+          return false;
+        }
+        const best = hintTiles(seen, solver);
+        return [
+          hintTiles(seen, solver, 100),
+          chanceHintTiles(seen, solver),
+        ].every((others) => best.every((i) => !others.includes(i)));
+      });
+      const position = toView(opened(seed));
+      found = { seed, position, solved: solve(position) };
+    }
+    return found;
+  };
+  const hinted = (page: Page): Locator => page.locator(HINTED);
+  const hintedIndex = async (page: Page): Promise<number> =>
+    Number(await hinted(page).getAttribute('data-index'));
+  const askForHint = async (page: Page): Promise<void> => {
+    await page.getByRole('button', { name: 'Hint', exact: true }).click();
+    await expect(hinted(page)).toHaveCount(1);
+  };
+
+  test('where the tiles show the risk, by the weights of the slider', async ({
+    page,
+  }) => {
+    const { seed, position, solved } = guess();
+    await start(page, { seed, safety: 100 });
+    await tile(page, FIRST).click();
+    await askForHint(page);
+    expect(hintTiles(position, solved, 100)).toContain(await hintedIndex(page));
+
+    // The hint showing was chosen by the old weights.
+    await setSafety(page, 90);
+    await expect(hinted(page)).toHaveCount(0);
+    await askForHint(page);
+    expect(hintTiles(position, solved, 90)).toContain(await hintedIndex(page));
+  });
+
+  test('where they show the chance of a mine, by that chance alone', async ({
+    page,
+  }) => {
+    // The weights, left where they start, would name another tile.
+    const { seed, position, solved } = guess();
+    await start(page, { seed, assist: 'chances' });
+    await tile(page, FIRST).click();
+    await askForHint(page);
+    const at = await hintedIndex(page);
+    expect(chanceHintTiles(position, solved)).toContain(at);
+    expect(safestTiles(position, solved)).toContain(at);
+    // The tile with the lowest figure on the board, then.
+    const lowest = Math.min(
+      ...[...position.cells.keys()]
+        .filter((i) => position.cells[i] === CLOSED)
+        .map((i) => solved.probabilities[i]!),
+    );
+    expect(solved.probabilities[at]).toBe(lowest);
+  });
+
+  test('where they show nothing, by the weights that win the most games', async ({
+    page,
+  }) => {
+    // Whatever weight is remembered from the level that has the slider.
+    const { seed, position, solved } = guess();
+    await start(page, { seed, assist: 'hints', safety: 100 });
+    await tile(page, FIRST).click();
+    await askForHint(page);
+    expect(hintTiles(position, solved)).toContain(await hintedIndex(page));
+  });
+
+  test('a hint that is showing goes when the level changes', async ({
+    page,
+  }) => {
+    const { seed, position, solved } = guess();
+    await start(page, { seed, assist: 'hints' });
+    await tile(page, FIRST).click();
+    await askForHint(page);
+    await chooseAssist(page, 'Chances');
+    await expect(hinted(page)).toHaveCount(0);
+    await askForHint(page);
+    expect(chanceHintTiles(position, solved)).toContain(
+      await hintedIndex(page),
+    );
   });
 });
 
@@ -410,7 +560,7 @@ test.describe('best times per level', () => {
     await win(page, game);
 
     const modal = resultModal(page);
-    await expect(modal.getByText('Percentages', { exact: true })).toBeVisible();
+    await expect(modal.getByText('Scores', { exact: true })).toBeVisible();
     await expect(modal).not.toContainText('New best time');
     expect(await storedBestTimes(page)).toEqual({ '9x9x10': 1 });
   });

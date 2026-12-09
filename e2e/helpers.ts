@@ -40,7 +40,7 @@ export const START_STORAGE_KEY = 'websweeper:start:v1';
 export const BEST_TIMES_STORAGE_KEY = 'websweeper:bestTimes:v1';
 export const RESULTS_STORAGE_KEY = 'websweeper:results:v1';
 
-export type Assist = 'off' | 'hints' | 'full';
+export type Assist = 'off' | 'hints' | 'chances' | 'full';
 
 /**
  * The engine's own account of a seeded game after its first click, which is
@@ -329,7 +329,10 @@ export async function chooseAssist(page: Page, label: string): Promise<void> {
   await closePanel(page);
 }
 
-/** The slider that weighs safety against progress, in the settings panel. */
+/**
+ * The slider that weighs safety against progress, in the settings panel. It
+ * is there only at the level of solver help that shows the risk ("Scores").
+ */
 export function safetySlider(page: Page): Locator {
   return settingsPanel(page).locator('#safetyRange');
 }

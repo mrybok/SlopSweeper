@@ -14,8 +14,11 @@ export type WorkerRequest =
       readonly id: number;
       readonly kind: 'hint';
       readonly view: BoardView;
-      /** How much being safe counts against progress, in percent. */
-      readonly safety: number;
+      /**
+       * How much being safe counts against progress, in percent; `null` for
+       * a hint that goes by the chance of a mine alone.
+       */
+      readonly safety: number | null;
     };
 
 export type WorkerResponse =
@@ -56,13 +59,14 @@ export interface SolverClient {
    */
   solve(view: BoardView, progress: boolean): Promise<Solved | null>;
   /**
-   * The tiles a hint may point at in `view` (`hintTiles`) when being safe
-   * counts `safety` percent, worked out off the main thread. It waits its
+   * The tiles a hint may point at in `view`, worked out off the main thread:
+   * the best move known when being safe counts `safety` percent (`hintTiles`),
+   * or with `null` the least likely mines (`chanceHintTiles`). It waits its
    * turn behind a solve in flight and leaves that solve alone. Resolves to
    * `null` when overtaken by a newer hint request or by a solve, when
    * cancelled, or when the worker fails.
    */
-  hint(view: BoardView, safety: number): Promise<TileIndex[] | null>;
+  hint(view: BoardView, safety: number | null): Promise<TileIndex[] | null>;
   /** Abandons the requests in flight, if any. */
   cancel(): void;
   /** Cancels and refuses further requests. */

@@ -20,6 +20,7 @@ import {
   higherAssist,
   loadAssist,
   saveAssist,
+  showsFigures,
   timeKey,
 } from './assist';
 import type { AssistLevel } from './assist';
@@ -159,9 +160,10 @@ export class GameSession {
   /**
    * For the position `solver` describes: per tile, the chance that it is safe
    * and that opening it proves another tile safe. `null` when it was not
-   * asked for (help below full, or safety at 100), when a tile is proven
-   * safe, and when it could not be worked out. Arrives with `solver`, in one
-   * answer.
+   * asked for (a level that shows no risk, or safety at 100), when a tile is
+   * proven safe, and when it could not be worked out. Arrives with `solver`,
+   * in one answer. It may be left from a level that showed the risk: what
+   * the tiles show goes by `weighs`.
    */
   progress: Float64Array | null = $state.raw(null);
   /** True while a solve is in flight. */
@@ -180,7 +182,8 @@ export class GameSession {
   assistUsed: AssistLevel = $state(DEFAULT_ASSIST);
   /**
    * How much being safe counts against progress, in percent (`safety.ts`):
-   * in the figures on the tiles and in hints. Set with `setSafety`.
+   * in the figures on the tiles and in hints, at the one level that weighs
+   * the two as the player says (`full`). Set with `setSafety`.
    */
   safety: number = $state(DEFAULT_SAFETY);
   /**
@@ -227,6 +230,14 @@ export class GameSession {
     () => this.game.config.mines - this.game.flagCount,
   );
   readonly timeText = $derived.by(() => formatTime(this.elapsedMs));
+  /**
+   * Whether the figures on the tiles are the chance of a mine weighed
+   * against progress, and not that chance alone: at full help, with some
+   * weight on progress.
+   */
+  readonly weighs = $derived.by(
+    () => this.assist === 'full' && this.safety < 100,
+  );
 
   readonly #client: SolverClient;
   readonly #clock: Clock;
@@ -349,6 +360,7 @@ export class GameSession {
    * switched on for a look and off again before the time is recorded.
    */
   setAssist(level: AssistLevel): void {
+    const changed = level !== this.assist;
     this.assist = level;
     saveAssist(level, this.#storage);
     const { status } = this.game;
@@ -359,26 +371,29 @@ export class GameSession {
     } else if (status === 'ready' || status === 'playing') {
       this.assistUsed = higherAssist(this.assistUsed, level);
       // A mine proven for an earlier position is still a mine.
-      if (level === 'full' && this.solver !== null) {
+      if (showsFigures(level) && this.solver !== null) {
         this.#flagProvenMines(this.solver);
       }
     }
-    if (level === 'off') this.#dropHint();
+    // Each level has a rule of its own for hints, and off has none: a hint
+    // that is showing was chosen by the rule of the level left.
+    if (changed) this.#dropHint();
     this.#askForProgress();
   }
 
   /**
    * Changes how much being safe counts against progress, in percent, and
-   * remembers the choice. The figures on the tiles follow at once, and so
-   * does the next hint.
+   * remembers the choice. At full help the figures on the tiles follow at
+   * once, and so does the next hint; the other levels do not go by it.
    */
   setSafety(percent: number): void {
     const safety = toSafety(percent);
     if (safety === this.safety) return;
     this.safety = safety;
     saveSafety(safety, this.#storage);
-    // A hint that is showing was chosen by the old weight.
-    this.#dropHint();
+    // A hint that is showing was chosen by the old weight, where hints go
+    // by the player's weight at all.
+    if (this.assist === 'full') this.#dropHint();
     this.#askForProgress();
   }
 
@@ -451,12 +466,22 @@ export class GameSession {
 
   /**
    * Suggests a tile to open: one the solver has proven safe if there is one,
-   * otherwise the tile that is best by its chance of being safe and its
-   * chance of proving another tile safe, weighed by `safety`; a random one of
-   * equals. Near the end of a game it is the tile that wins most often with
-   * the best play after it. Either may be a tile that is not a least likely
-   * mine (`hintTiles` has the rule in full). Before the first move it is a
-   * corner. With solver help off there are no hints.
+   * and otherwise by the rule of the level of help that is on, a random one
+   * of equals:
+   *
+   * - where the tiles show the chance of a mine (`chances`), a least likely
+   *   mine, and of those one most likely to prove another tile safe
+   *   (`chanceHintTiles`). Nothing is weighed against the chance of a mine;
+   * - where they show the risk (`full`), the tile that is best by its chance
+   *   of being safe and its chance of proving another tile safe, weighed by
+   *   `safety`, and near the end of a game the tile that wins most often
+   *   with the best play after it. Either may be a tile that is not a least
+   *   likely mine (`hintTiles` has the rule in full);
+   * - where they show nothing (`hints`), the same at the weight that wins
+   *   the most games, whatever the player's own is.
+   *
+   * Before the first move it is a corner. With solver help off there are no
+   * hints.
    *
    * Before the first move the hint is set at once. After it the worker names
    * the tiles, so `hint` is set a moment later; asking again in the same
@@ -477,7 +502,7 @@ export class GameSession {
     if (this.#hintAsked) return;
     this.#hintAsked = true;
     const position = this.#hintPosition;
-    void this.#client.hint(this.view, this.safety).then((tiles) => {
+    void this.#client.hint(this.view, this.#hintSafety()).then((tiles) => {
       if (position !== this.#hintPosition) return;
       this.#hintAsked = false;
       // `null`: the worker failed. The next request asks again.
@@ -530,6 +555,15 @@ export class GameSession {
     }
   }
 
+  /**
+   * The weight of safety a hint goes by at the level that is on, in percent;
+   * `null` where it goes by the chance of a mine alone.
+   */
+  #hintSafety(): number | null {
+    if (this.assist === 'chances') return null;
+    return this.assist === 'full' ? this.safety : DEFAULT_SAFETY;
+  }
+
   /** What the finished game is kept under, or else the game in play. */
   #recordKey(): string {
     return timeKey(
@@ -576,7 +610,7 @@ export class GameSession {
       this.#answered = true;
       this.solver = solved.result;
       this.progress = solved.progress;
-      if (!again && this.assist === 'full') {
+      if (!again && showsFigures(this.assist)) {
         this.#flagProvenMines(solved.result);
       }
     });
@@ -584,11 +618,11 @@ export class GameSession {
 
   /**
    * Whether the tiles show anything that needs the progress chances. They
-   * cost many solves, so they are not worked out for nothing: below full
-   * help the tiles show no figure at all.
+   * cost many solves, so they are not worked out for nothing: only full
+   * help shows a figure they are part of.
    */
   #wantsProgress(): boolean {
-    return this.assist === 'full' && this.safety < 100;
+    return this.weighs;
   }
 
   /**

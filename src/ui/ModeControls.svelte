@@ -268,26 +268,29 @@
   </div>
   <p class="note">{ASSIST_DESCRIPTIONS[session.assist]}</p>
 
-  <!-- The slider runs from safety alone on the left to progress alone on the
-       right, so its value is the share of progress. -->
-  <div class="weights">
-    <label for="safetyRange">Safety {session.safety}%</label>
-    <label for="safetyRange">Progress {100 - session.safety}%</label>
-  </div>
-  <input
-    id="safetyRange"
-    class="range marked"
-    type="range"
-    min="0"
-    max="100"
-    step={SAFETY_STEP}
-    value={100 - session.safety}
-    disabled={session.assist === 'off'}
-    style:--mark={(100 - DEFAULT_SAFETY) / 100}
-    aria-valuetext="Safety {session.safety}%, progress {100 - session.safety}%"
-    title="What the tiles show and hints go by: how much a tile's chance of being safe counts against its chance of proving another tile safe. {DEFAULT_SAFETY}% safety wins the most games; 100% shows the plain chance of a mine."
-    oninput={(event) => session.setSafety(100 - valueOf(event))}
-  />
+  <!-- Only where the tiles show the risk: no other level goes by the
+       weights. The slider runs from safety alone on the left to progress
+       alone on the right, so its value is the share of progress. -->
+  {#if session.assist === 'full'}
+    <div class="weights">
+      <label for="safetyRange">Safety {session.safety}%</label>
+      <label for="safetyRange">Progress {100 - session.safety}%</label>
+    </div>
+    <input
+      id="safetyRange"
+      class="range marked"
+      type="range"
+      min="0"
+      max="100"
+      step={SAFETY_STEP}
+      value={100 - session.safety}
+      style:--mark={(100 - DEFAULT_SAFETY) / 100}
+      aria-valuetext="Safety {session.safety}%, progress {100 -
+        session.safety}%"
+      title="What the tiles show and hints go by: how much a tile's chance of being safe counts against its chance of proving another tile safe. {DEFAULT_SAFETY}% safety wins the most games; at 100% the risk is the chance of a mine."
+      oninput={(event) => session.setSafety(100 - valueOf(event))}
+    />
+  {/if}
 </section>
 
 <section>

@@ -3,10 +3,85 @@ import { solve, solveCounted } from '../solver';
 import { parseView } from '../solver/testing/ascii';
 import { randomPosition } from '../solver/testing/randomView';
 import { ENDGAME_MAX_LAYOUTS, endgameChoice } from './endgame';
-import { HINT_SAFETY, hintTiles } from './hint';
+import { chanceHintTiles, HINT_SAFETY, hintTiles } from './hint';
 import { lookaheadTiles, progressLayouts } from './lookahead';
 import { borderTiles, safestTiles } from './safest';
 import { tradeTiles } from './trade';
+
+describe('chanceHintTiles', () => {
+  it('is the proven safe tiles when there are any', () => {
+    const view = parseView(['1..', '...'], 1);
+    expect(chanceHintTiles(view, solve(view))).toEqual([2, 5]);
+  });
+
+  it('is always among the least likely mines, however many layouts are left', () => {
+    let guesses = 0;
+    let narrowed = 0;
+    for (let seed = 0; seed < 150; seed++) {
+      const view = randomPosition({ rows: 7, cols: 7, mines: 12 }, seed, 4);
+      const solver = solve(view);
+      if (solver.status !== 'ok' || solver.safe.length > 0) continue;
+      const safest = safestTiles(view, solver);
+      const tiles = chanceHintTiles(view, solver);
+      expect(tiles.length).toBeGreaterThan(0);
+      expect(safest).toEqual(expect.arrayContaining(tiles));
+      // What decides among them is the progress rule, and nothing else.
+      expect(tiles).toEqual(lookaheadTiles(view, solver, progressLayouts));
+      if (tiles.length < safest.length) narrowed++;
+      guesses++;
+    }
+    expect(guesses).toBeGreaterThan(40);
+    expect(narrowed).toBeGreaterThan(5);
+  });
+
+  it('takes, of equally likely mines, the ones most likely to prove another tile safe', () => {
+    // Tiles 2, 3, 6 and 7 are equally likely mines; a corner tells nothing.
+    const view = parseView(['1...', '....'], 2);
+    const solver = solve(view);
+    expect(safestTiles(view, solver)).toEqual([2, 3, 6, 7]);
+    expect(chanceHintTiles(view, solver)).toEqual([2, 6]);
+  });
+
+  it('keeps to the least likely mines where the search would take another tile', () => {
+    // Tile 3 wins more layouts than any other, and is a likelier mine.
+    const view = parseView(['....', '.2..'], 3);
+    const solver = solve(view);
+    expect(hintTiles(view, solver, 100)).toEqual([3]);
+    const tiles = chanceHintTiles(view, solver);
+    expect(tiles).not.toContain(3);
+    expect(safestTiles(view, solver)).toEqual(expect.arrayContaining(tiles));
+  });
+
+  it('keeps to them where the weights would take a tile that tells more', () => {
+    let passedOver = 0;
+    for (let seed = 0; seed < 150; seed++) {
+      const view = randomPosition({ rows: 7, cols: 7, mines: 12 }, seed, 4);
+      const solver = solve(view);
+      if (solver.status !== 'ok' || solver.safe.length > 0) continue;
+      if (solveCounted(view).layouts! <= BigInt(ENDGAME_MAX_LAYOUTS)) continue;
+      const safest = safestTiles(view, solver);
+      if (safest.includes(hintTiles(view, solver)[0]!)) continue;
+      expect(safest).toContain(chanceHintTiles(view, solver)[0]);
+      passedOver++;
+    }
+    expect(passedOver).toBeGreaterThan(5);
+  });
+
+  it('leaves out flagged tiles', () => {
+    const flagged = parseView(['1.F.', '....'], 2);
+    expect(chanceHintTiles(flagged, solve(flagged))).toEqual([6]);
+    const all = parseView(['FF', '11'], 1);
+    expect(chanceHintTiles(all, solve(all))).toEqual([]);
+  });
+
+  it('follows the border rule without a complete answer', () => {
+    const view = parseView(['1...', '....'], 2);
+    expect(chanceHintTiles(view, null)).toEqual(borderTiles(view, null));
+    const partial = solve(view, { nodeBudget: 0 });
+    expect(partial.status).toBe('partial');
+    expect(chanceHintTiles(view, partial)).toEqual(borderTiles(view, partial));
+  });
+});
 
 describe('hintTiles', () => {
   it('is the proven safe tiles when there are any', () => {

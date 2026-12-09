@@ -3,7 +3,9 @@ import type { StorageLike } from './bestTimes';
 /**
  * How much being safe counts against progress, in percent, in the figures on
  * the tiles and in hints: from 0 (progress alone) to 100 (the plain chance of
- * a mine), in steps of `SAFETY_STEP`.
+ * a mine), in steps of `SAFETY_STEP`. It is the player's to set at the one
+ * level of solver help that shows the risk (`full` in `assist.ts`); hints
+ * where the board shows nothing go by the default, whatever is remembered.
  *
  * The default is the weight of the policy that wins the most games
  * (`HINT_SAFETY` in `core/policy/hint.ts`; a test holds the two together).

@@ -20,7 +20,7 @@ The game has two rules for the first click, and every guessing rule was measured
 
 The figures are expert games won, and each gain is over the row above. The players of the Safe tile columns open a corner first and those of the Safe area columns the middle of the board: each is the best of the four [first clicks](#-the-first-click) measured under its rule. In the simulator their names end in `-corner` and `-centre`.
 
-The last row is how the hint button plays after the first click. Two more rules were tried and gained little or nothing; they are described too, because a rule that sounds right and does not help says something about the others.
+The last row is how the hint button plays after the first click, with the game's solver help on **Scores** or **Hints only**. With **Chances**, where the tiles show the chance of a mine and the hint keeps to it, the hint plays as the fourth row. Two more rules were tried and gained little or nothing; they are described too, because a rule that sounds right and does not help says something about the others.
 
 What the second rule changes, in short:
 
@@ -275,30 +275,30 @@ The tile with the highest score is opened. As chances, that is nine parts safety
 
 In this position (an easy board, three moves in) the least likely mine is A, at 7.9%. B is a mine in 9.1% of the layouts, a little over one point more often. But B and the tile marked 91 share one mine: the numbers between them say that exactly one of the two holds it. So whenever B is safe, that mine is found, and the tile at the end of the row is certainly safe: progress in 90.9% of the layouts against 56.2% for A. B has the higher score and is opened.
 
-The game shows the same thing. The figure on a tile is its risk, which is the score turned upside down (`100 − score`, so the lowest risk is the highest score), and the slider in the settings sets the two weights:
+The game shows both. With solver help on **Chances** the figure on a tile is its chance of being a mine, and a hint keeps to the least likely. With **Scores** the figure is the tile's risk, which is the score turned upside down (`100 − score`, so the lowest risk is the highest score), and a slider in the settings sets the two weights:
 
 <table>
   <tr>
-    <th>Safety 100%: the figures are the chances of a mine</th>
-    <th>Safety 90%, where the slider starts</th>
+    <th>Chances: the figures are the chances of a mine</th>
+    <th>Scores, at 90% safety, where the slider starts</th>
   </tr>
   <tr>
     <td>
       <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="heuristics/app-safety-100-dark.png">
-        <img src="heuristics/app-safety-100-light.png" width="380" alt="The game at 100% safety: the tiles next to the numbers show their chance of a mine, and the hint lights tile A, which shows 8">
+        <source media="(prefers-color-scheme: dark)" srcset="heuristics/app-chances-dark.png">
+        <img src="heuristics/app-chances-light.png" width="380" alt="The game with solver help on Chances: every closed tile shows its chance of a mine, tiles side by side with the same figure drawn as one, and the hint lights tile A, which shows 8">
       </picture>
     </td>
     <td>
       <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="heuristics/app-safety-90-dark.png">
-        <img src="heuristics/app-safety-90-light.png" width="380" alt="The same position at 90% safety: every closed tile shows its risk, tiles side by side with the same figure drawn as one, tile A shows 11, and the hint lights tile B, which shows 9">
+        <source media="(prefers-color-scheme: dark)" srcset="heuristics/app-scores-dark.png">
+        <img src="heuristics/app-scores-light.png" width="380" alt="The same position with solver help on Scores, at 90% safety: every closed tile shows its risk, tile A shows 11, and the hint lights tile B, which shows 9">
       </picture>
     </td>
   </tr>
 </table>
 
-At 100% the hint (in yellow) is tile A. At 90% every closed tile has a figure, since tiles away from the numbers differ in what they would tell; tiles side by side with the same figure are drawn as one, with the figure on it once. A's risk is now 11 and B's is 9, and the hint has moved to B.
+With Chances the hint (in yellow) is tile A, the least likely mine. Tiles side by side with the same figure are drawn as one, with the figure on it once, and the tiles away from the numbers, all as likely mines, are one. With Scores those tiles no longer share a figure, since they differ in what they would tell. A's risk is 11 and B's is 9, and the hint has moved to B.
 
 | While more than 1,000 layouts are left                              | Safe tile            | Safe area            |
 | ------------------------------------------------------------------- | -------------------- | -------------------- |
@@ -346,7 +346,9 @@ One more design was tried first and dropped: among tiles within a band of the sa
   <img src="heuristics/hint-flow-light.svg" alt="How a hint is chosen. An untouched board: a corner. A tile proven safe: that tile. At most 1,000 layouts left: the tile that wins the most layouts. Otherwise: the tile with the best score">
 </picture>
 
-- The slider sets the weights of the score. At 100% safety the score is the chance of being safe alone, and progress only decides among equals: the rule of [one move ahead](#-one-move-ahead).
+- This is the hint with solver help on **Scores**, and on **Hints only**, which has no slider and plays at 90% safety.
+- With **Chances** the tiles show the chance of a mine and the hint keeps to it: a corner, then a tile proven safe, and otherwise a least likely mine, of several the one [most likely to prove another tile safe](#-one-move-ahead). No score and no search, so the hint is always a tile with the lowest figure on the board. Played to the end that wins 39.6% of expert games against 40.7% with a safe tile, and 51.2% against 52.8% with a safe area.
+- The slider sets the weights of the score. At 100% safety the score is the chance of being safe alone, and progress only decides among equals: the rule of [one move ahead](#-one-move-ahead), with the search near the end still after it.
 - The search near the end is given the tiles with the best score. It keeps them unless another tile wins strictly more layouts, so the two rules part only where the search finds something better.
 - When several tiles are exactly equal, the hint is a random one of them, and asking again may show another.
 - The hint plays the same under both rules of the first click. Its first tile is a corner under both, which with a safe area is [not the best start](#-what-a-hint-does).
@@ -386,7 +388,7 @@ Under the same rules (a safe tile, and the first click is a corner), on the expe
 | --------------------------------------------------------------------------------------------------------------------------------------- | ---------------- | ----------- |
 | This one: the least likely mine                                                                                                         | 35.7%            | 100,000     |
 | [Tu et al. 2017](https://minesweepergame.com/math/exploring-efficient-strategies-for-minesweeper-2017.pdf), the least likely mine ("P") | 35.56%           | 50 million  |
-| This one, as the hint plays                                                                                                             | 40.7%            | 200,000     |
+| This one, as its best hint plays                                                                                                        | 40.7%            | 200,000     |
 | Tu et al. 2017, their best set of rules ("PSEQ")                                                                                        | 39.62%           | 320 million |
 | Tu et al. 2017, the same with a search once at most 256 layouts are left                                                                | 40.06%           |             |
 | [JSMinesweeper](https://github.com/DavidNHill/JSMinesweeper), the Java version                                                          | about 41%        | not given   |
@@ -394,7 +396,7 @@ Under the same rules (a safe tile, and the first click is a corner), on the expe
 - The first two rows are the same rule in two programs that share nothing, and they agree. That is a check on the solver and on the simulator.
 - Tu et al. apply rules one after another as filters, each keeping the tiles best by one measure: the least likely mine, then the chance of a safe next move (the rule of [one move ahead](#-one-move-ahead)), then the number of tiles proven safe (the rule that [gained nothing](#-how-many-tiles-it-proves-no-gain) here), then the entropy of the number shown.
 - JSMinesweeper scores tiles near the safest by progress and by the chance of surviving the next move, and it looks for forced coin flips to take early. Its figure comes without a sample size.
-- Figures under a guaranteed opening (around 54% for the best solvers) are a different game: the one played here with a safe area. There this solver wins 52.8% of expert games as the hint plays, after a first click in the middle of the board (200,000 games). The comparison is a rough one: how those solvers choose their first click, and what exactly their opening guarantees, was not checked against this game's rule.
+- Figures under a guaranteed opening (around 54% for the best solvers) are a different game: the one played here with a safe area. There this solver wins 52.8% of expert games as its best hint plays, after a first click in the middle of the board (200,000 games). The comparison is a rough one: how those solvers choose their first click, and what exactly their opening guarantees, was not checked against this game's rule.
 - All of these are listed under [Sources](#-sources), with what each one gave this solver.
 
 ## 🧪 Not tried

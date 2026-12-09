@@ -1,4 +1,4 @@
-import { hintTiles } from '../core/policy/hint';
+import { chanceHintTiles, hintTiles } from '../core/policy/hint';
 import { progressChances } from '../core/policy/progress';
 import { solve } from '../core/solver';
 import type { WorkerRequest, WorkerResponse } from './solverClient';
@@ -8,7 +8,11 @@ export function answer(request: WorkerRequest): WorkerResponse {
   const { id, view } = request;
   const result = solve(view);
   if (request.kind === 'hint') {
-    return { id, kind: 'hint', tiles: hintTiles(view, result, request.safety) };
+    const tiles =
+      request.safety === null
+        ? chanceHintTiles(view, result)
+        : hintTiles(view, result, request.safety);
+    return { id, kind: 'hint', tiles };
   }
   const progress = request.progress ? progressChances(view, result) : null;
   return { id, kind: 'solve', result, progress };

@@ -14,7 +14,27 @@ export const HINT_SAFETY = Number(
 );
 
 /**
- * The tiles a hint may point at once a tile is open, ascending:
+ * The tiles a hint may point at once a tile is open when it goes by the
+ * chance of a mine and nothing else, ascending: the proven safe ones if
+ * there are any, otherwise the least likely mines, and of those the ones
+ * most likely to prove another tile safe (`progressLayouts`). The second
+ * only decides among tiles that are equally likely mines: nothing is weighed
+ * against the chance of a mine, and nothing is searched.
+ *
+ * This is how `progress-corner` plays after its first click. Without a
+ * complete answer from the solver, or when a count runs out of budget, the
+ * tiles are those of the border rule: still the least likely mines.
+ */
+export function chanceHintTiles(
+  view: BoardView,
+  solver: SolverResult | null,
+): TileIndex[] {
+  return lookaheadTiles(view, solver, progressLayouts);
+}
+
+/**
+ * The tiles a hint may point at once a tile is open when it is the best
+ * move known, ascending:
  *
  * - the proven safe ones if there are any;
  * - otherwise the tiles worth the most when being safe counts `safety`
@@ -43,8 +63,7 @@ export function hintTiles(
   solver: SolverResult | null,
   safety: number = HINT_SAFETY,
 ): TileIndex[] {
-  const safest = (): TileIndex[] =>
-    lookaheadTiles(view, solver, progressLayouts);
+  const safest = (): TileIndex[] => chanceHintTiles(view, solver);
   if (solver === null || solver.status !== 'ok' || solver.safe.length > 0) {
     return safest();
   }

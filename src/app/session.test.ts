@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { hintTiles } from '../core/policy/hint';
+import { chanceHintTiles, hintTiles } from '../core/policy/hint';
+import { safestTiles } from '../core/policy/safest';
 import { progressChances } from '../core/policy/progress';
 import { solve } from '../core/solver';
 import type { SolverResult } from '../core/solver';
@@ -38,7 +39,8 @@ function manualClient() {
   }[] = [];
   const hints: {
     view: BoardView;
-    safety: number;
+    /** `null`: a hint by the chance of a mine alone. */
+    safety: number | null;
     resolve: (tiles: TileIndex[] | null) => void;
   }[] = [];
   const log = { cancelled: 0, disposed: 0 };
@@ -75,7 +77,12 @@ const instantClient: SolverClient = {
       progress: progress ? progressChances(view, result) : null,
     });
   },
-  hint: (view, safety) => Promise.resolve(hintTiles(view, solve(view), safety)),
+  hint: (view, safety) =>
+    Promise.resolve(
+      safety === null
+        ? chanceHintTiles(view, solve(view))
+        : hintTiles(view, solve(view), safety),
+    ),
   cancel: () => {},
   dispose: () => {},
 };
@@ -235,7 +242,16 @@ describe('GameSession moves and solving', () => {
     expect(session.minesRemaining).toBe(-1);
   });
 
-  it('does not flag below full help', async () => {
+  it('flags them where the tiles show the chance of a mine too', async () => {
+    const { session } = setup(TWO_MINES, instantClient, { assist: 'chances' });
+    session.reveal(7);
+    await settle();
+    expect(session.view.cells[0]).toBe(FLAGGED);
+    expect(session.view.cells[2]).toBe(FLAGGED);
+    expect(session.minesRemaining).toBe(0);
+  });
+
+  it('does not flag where the tiles show no figure', async () => {
     const { session } = setup(TWO_MINES);
     session.setAssist('hints');
     session.reveal(7);
@@ -432,7 +448,7 @@ describe('GameSession hints', () => {
         }),
       hint: (view, safety) =>
         Promise.resolve(
-          hintTiles(view, solve(view, { nodeBudget: 1 }), safety),
+          hintTiles(view, solve(view, { nodeBudget: 1 }), safety ?? undefined),
         ),
       cancel: () => {},
       dispose: () => {},
@@ -548,17 +564,15 @@ describe('GameSession hints', () => {
 
   it('never points at a tile that was flagged since the worker answered', async () => {
     const { calls, hints, client } = manualClient();
-    // At full safety, so that full help asks for nothing more than hints do.
-    const { session } = setup(TWO_MINES, client, { safety: 100 });
-    session.setAssist('hints');
+    const { session } = setup(TWO_MINES, client);
     session.reveal(7);
     session.requestHint();
-    // Not what the worker would say, but the session has to cope.
+    // Not what the worker would say, nor before the solve, but the session
+    // has to cope.
     hints[0]!.resolve([0, 1]);
     await settle();
     expect(session.hint).toBe(0);
     // The solve's answer flags tiles 0 and 2 without going through toggleFlag.
-    session.setAssist('full');
     calls[0]!.resolve(solve(calls[0]!.view));
     await settle();
     expect(session.view.cells[0]).toBe(FLAGGED);
@@ -1277,6 +1291,77 @@ describe('GameSession solver help', () => {
     expect(session.hint).toBeNull();
   });
 
+  it('drops a standing hint when the level changes: each has a rule of its own', async () => {
+    const { session } = setup(TWO_MINES, instantClient, { assist: 'hints' });
+    session.reveal(7);
+    await settle();
+    session.requestHint();
+    await settle();
+    expect(session.hint).toBe(1);
+    // The same level again changes nothing.
+    session.setAssist('hints');
+    expect(session.hint).toBe(1);
+    session.setAssist('chances');
+    expect(session.hint).toBeNull();
+    // The game still had a hint.
+    expect(session.hinted).toBe(true);
+    session.requestHint();
+    await settle();
+    expect(session.hint).toBe(1);
+    session.setAssist('full');
+    expect(session.hint).toBeNull();
+  });
+
+  it('asks for a hint by the rule of the level that is on', async () => {
+    const { calls, hints, client } = manualClient();
+    // The player's own weight is for the level that shows the risk.
+    const { session } = setup(TIED, client, { assist: 'hints', safety: 40 });
+    session.reveal(0);
+    calls[0]!.resolve(solve(calls[0]!.view));
+    await settle();
+
+    // With nothing on the tiles: the best move known, at the weight that
+    // wins the most games.
+    session.requestHint();
+    expect(hints[0]!.safety).toBe(90);
+
+    // Where the tiles show the chance of a mine: by that chance alone.
+    session.setAssist('chances');
+    session.requestHint();
+    expect(hints[1]!.safety).toBeNull();
+
+    // Where they show the risk: by the player's weight.
+    session.setAssist('full');
+    session.requestHint();
+    expect(hints[2]!.safety).toBe(40);
+  });
+
+  it('hints at a least likely mine where the tiles show the chance of a mine', async () => {
+    // Above the endgame search's limit.
+    const wide = ['.......', '.*..*..', '...*...', '.*....*', '..*....'];
+    const { session } = setup(wide, instantClient, { assist: 'chances' });
+    session.reveal(0);
+    await settle();
+    expect(session.solver?.safe).toEqual([]);
+    session.requestHint();
+    await settle();
+    expect(safestTiles(session.view, session.solver)).toContain(session.hint);
+    expect(chanceHintTiles(session.view, session.solver)).toContain(
+      session.hint,
+    );
+  });
+
+  it('weighs the figures at full help only, and not at full safety', () => {
+    const weighs = (options: SessionOptions): boolean =>
+      setup(TIED, instantClient, options).session.weighs;
+    expect(weighs({})).toBe(true);
+    expect(weighs({ safety: 100 })).toBe(false);
+    expect(weighs({ assist: 'chances' })).toBe(false);
+    expect(weighs({ assist: 'chances', safety: 0 })).toBe(false);
+    expect(weighs({ assist: 'hints' })).toBe(false);
+    expect(weighs({ assist: 'off' })).toBe(false);
+  });
+
   it('flags the proven mines as soon as full help is switched on', async () => {
     const { session } = setup(TWO_MINES);
     session.setAssist('hints');
@@ -1326,6 +1411,16 @@ describe('GameSession solver help', () => {
     expect(getBestTime('3x3x2:off', storage)).toBe(20_000);
     expect(getBestTime('3x3x2', storage)).toBe(30_000);
     expect(getBestTime('3x3x2:hints', storage)).toBeNull();
+
+    // The chances of a mine on the tiles are a level of their own.
+    session.setAssist('chances');
+    expect(win(10_000)).toMatchObject({
+      assist: 'chances',
+      bestMs: 10_000,
+      isNewBest: true,
+    });
+    expect(getBestTime('3x3x2:chances', storage)).toBe(10_000);
+    expect(getBestTime('3x3x2', storage)).toBe(30_000);
   });
 
   it('counts a game under the most help it has had', () => {
@@ -1715,10 +1810,14 @@ describe('GameSession safety against progress', () => {
     expect(session.progress).toBeNull();
   });
 
-  it('does not ask for them at full safety, nor with help off', () => {
+  it('does not ask for them at full safety, nor with help off, nor where the tiles show the chance of a mine', () => {
     const full = manualClient();
     setup(TIED, full.client, { safety: 100 }).session.reveal(0);
     expect(full.calls[0]!.progress).toBe(false);
+
+    const chances = manualClient();
+    setup(TIED, chances.client, { assist: 'chances' }).session.reveal(0);
+    expect(chances.calls[0]!.progress).toBe(false);
 
     const off = manualClient();
     setup(TIED, off.client, { assist: 'off' }).session.reveal(0);
@@ -1777,8 +1876,10 @@ describe('GameSession safety against progress', () => {
     calls[0]!.resolve(solve(calls[0]!.view));
     await settle();
 
-    // With hints only the tiles show no figure: nothing to work out.
+    // With hints only the tiles show no figure, and with the chances of a
+    // mine a figure that needs nothing more: nothing to work out.
     session.setAssist('hints');
+    session.setAssist('chances');
     expect(calls).toHaveLength(1);
     session.setAssist('full');
     expect(calls).toHaveLength(2);
@@ -1847,6 +1948,21 @@ describe('GameSession safety against progress', () => {
     session.requestHint();
     expect(hints).toHaveLength(2);
     expect(hints[1]!.safety).toBe(40);
+  });
+
+  it('keeps a hint when the weight changes at a level that does not go by it', async () => {
+    for (const assist of ['hints', 'chances'] as const) {
+      const { session } = setup(TIED, instantClient, { assist });
+      session.reveal(0);
+      await settle();
+      session.requestHint();
+      await settle();
+      const { hint } = session;
+      expect(hint).not.toBeNull();
+      session.setSafety(40);
+      expect(session.safety).toBe(40);
+      expect(session.hint).toBe(hint);
+    }
   });
 
   it('drops a hint on its way when the weight changes', async () => {

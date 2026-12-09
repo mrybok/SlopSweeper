@@ -1,5 +1,6 @@
 <script lang="ts">
   import { tick } from 'svelte';
+  import { showsFigures } from '../app/assist';
   import { GAME_HASH, HEURISTICS_HASH } from '../app/route';
   import type { Route } from '../app/route';
   import type { GameSession } from '../app/session.svelte';
@@ -140,7 +141,7 @@
       <span class="brand">{@render brand()}</span>
     {/if}
     <div class="stats">
-      {#if session.assist === 'full'}
+      {#if showsFigures(session.assist)}
         <span
           class={[
             'stat',

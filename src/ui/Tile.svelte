@@ -19,8 +19,6 @@
     risk: number;
     /** Whether `risk` is weighed against progress, not the plain chance. */
     weighed: boolean;
-    /** Whether the tile touches an open number. */
-    onFrontier: boolean;
     /**
      * How the tile is joined to the tiles beside it that show the same
      * figure, with which it is drawn as one slab; `null` for a tile on its
@@ -41,7 +39,6 @@
     cell,
     risk,
     weighed,
-    onFrontier,
     group,
     hint,
     current,
@@ -51,14 +48,9 @@
   // A closed, unflagged tile with a known risk is shaded by it.
   const rated = $derived(cell === CLOSED && !Number.isNaN(risk));
   const percent = $derived(Math.round(risk * 100));
-  // The plain chance is the same for every tile away from the numbers, and
-  // the top bar has it. Weighed against progress, those tiles differ.
-  // A group has one figure, on the one tile that carries it.
-  const figure = $derived(
-    rated &&
-      (onFrontier || weighed) &&
-      (group === null || group.label !== null),
-  );
+  // Every rated tile shows its figure. A group has one figure, on the one
+  // tile that carries it.
+  const figure = $derived(rated && (group === null || group.label !== null));
   // After a loss the mines are laid open, as the numbers are.
   const closed = $derived(cell === CLOSED || cell === FLAGGED);
 

@@ -9,6 +9,7 @@ import {
   isAssistLevel,
   loadAssist,
   saveAssist,
+  showsFigures,
   timeKey,
 } from './assist';
 import type { StorageLike } from './bestTimes';
@@ -41,7 +42,7 @@ const throwingStorage: StorageLike = {
 
 describe('assist levels', () => {
   it('run from no help to full help, and full help is the default', () => {
-    expect(ASSIST_LEVELS).toEqual(['off', 'hints', 'full']);
+    expect(ASSIST_LEVELS).toEqual(['off', 'hints', 'chances', 'full']);
     expect(DEFAULT_ASSIST).toBe('full');
     for (const level of ASSIST_LEVELS) {
       expect(ASSIST_LABELS[level]).not.toBe('');
@@ -53,16 +54,25 @@ describe('assist levels', () => {
     expect(assistAtLeast('hints', 'hints')).toBe(true);
     expect(assistAtLeast('off', 'hints')).toBe(false);
     expect(assistAtLeast('hints', 'full')).toBe(false);
+    expect(assistAtLeast('chances', 'hints')).toBe(true);
+    expect(assistAtLeast('chances', 'full')).toBe(false);
+    expect(higherAssist('chances', 'full')).toBe('full');
+    expect(higherAssist('chances', 'hints')).toBe('chances');
     expect(higherAssist('off', 'hints')).toBe('hints');
     expect(higherAssist('full', 'hints')).toBe('full');
     expect(higherAssist('hints', 'hints')).toBe('hints');
   });
 
+  it('shows figures at the two levels that have them', () => {
+    expect(ASSIST_LEVELS.filter(showsFigures)).toEqual(['chances', 'full']);
+  });
+
   it('recognises only the level names', () => {
     expect(isAssistLevel('off')).toBe(true);
     expect(isAssistLevel('hints')).toBe(true);
+    expect(isAssistLevel('chances')).toBe(true);
     expect(isAssistLevel('full')).toBe(true);
-    // The levels there were before these three.
+    // The levels there were before these.
     expect(isAssistLevel('shading')).toBe(false);
     expect(isAssistLevel('percentages')).toBe(false);
     expect(isAssistLevel('auto-flag')).toBe(false);
@@ -81,6 +91,10 @@ describe('timeKey', () => {
   it('gives every other level a key of its own', () => {
     expect(timeKey(MODES.easy, 'off')).toBe('9x9x10:off');
     expect(timeKey(MODES.easy, 'hints')).toBe('9x9x10:hints');
+    expect(timeKey(MODES.easy, 'chances')).toBe('9x9x10:chances');
+    expect(timeKey(MODES.easy, 'chances', true, 'area')).toBe(
+      '9x9x10:chances+hint+area',
+    );
   });
 
   it('gives games with a hint a key of their own, at every level', () => {
