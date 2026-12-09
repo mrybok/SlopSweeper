@@ -33,9 +33,9 @@ import {
 } from './bestTimes';
 import { browserStorage } from './storage';
 import type { StorageLike } from './storage';
-import { DEFAULT_MODE, loadBoard, modeOf, saveBoard } from './board';
-import type { BoardMode } from './board';
-import { clampConfig, presetConfig } from './modes';
+import { DEFAULT_MODE, loadBoard, saveBoard } from './board';
+import { clampConfig, modeOf, presetConfig } from './modes';
+import type { BoardMode } from './modes';
 import type { PresetId } from '../core/boards';
 import {
   clearResults,

@@ -1,11 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { solve } from '../core/solver';
 import { CLOSED, FLAGGED } from '../core/types';
-import {
-  getBestTime,
-  recordTime,
-  STORAGE_KEY as BEST_TIMES_STORAGE_KEY,
-} from './bestTimes';
+import { getBestTime, recordTime, BEST_TIMES_STORAGE_KEY } from './bestTimes';
 import { getTally, recordResult, RESULTS_STORAGE_KEY } from './results';
 import {
   manualClient,

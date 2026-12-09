@@ -4,7 +4,7 @@ import {
   getBestTime,
   recordTime,
   resetBestTime,
-  STORAGE_KEY,
+  BEST_TIMES_STORAGE_KEY,
 } from './bestTimes';
 import { blockedStorage, memoryStore } from './testing/storage';
 
@@ -21,7 +21,9 @@ describe('best times', () => {
       isNewBest: true,
     });
     expect(getBestTime('9x9x10', storage)).toBe(42_000);
-    expect(JSON.parse(items.get(STORAGE_KEY)!)).toEqual({ '9x9x10': 42_000 });
+    expect(JSON.parse(items.get(BEST_TIMES_STORAGE_KEY)!)).toEqual({
+      '9x9x10': 42_000,
+    });
   });
 
   it('keeps the better time', () => {
@@ -56,7 +58,7 @@ describe('best times', () => {
 
   it('treats corrupt or foreign content as empty', () => {
     for (const content of ['not json', '[1, 2]', 'null', '"text"', '42']) {
-      const { storage } = memoryStore({ [STORAGE_KEY]: content });
+      const { storage } = memoryStore({ [BEST_TIMES_STORAGE_KEY]: content });
       expect(getBestTime('9x9x10', storage), content).toBeNull();
       expect(recordTime('9x9x10', 5000, storage).isNewBest, content).toBe(true);
       expect(getBestTime('9x9x10', storage), content).toBe(5000);
@@ -65,7 +67,12 @@ describe('best times', () => {
 
   it('ignores entries that are not usable times', () => {
     const { storage } = memoryStore({
-      [STORAGE_KEY]: JSON.stringify({ a: 'fast', b: -1, c: null, d: 7000 }),
+      [BEST_TIMES_STORAGE_KEY]: JSON.stringify({
+        a: 'fast',
+        b: -1,
+        c: null,
+        d: 7000,
+      }),
     });
     expect(getBestTime('a', storage)).toBeNull();
     expect(getBestTime('b', storage)).toBeNull();

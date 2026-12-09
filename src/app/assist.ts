@@ -1,7 +1,7 @@
 import type { BoardConfig, StartRule } from '../core/types';
 import { loadChoice, writeItem } from './storage';
 import type { StorageLike } from './storage';
-import { bestTimeKey } from './modes';
+import { boardKey } from './modes';
 
 /**
  * How much of the solver the player gets, least shown first.
@@ -97,7 +97,7 @@ export function timeKey(
   hinted = false,
   start: StartRule = 'tile',
 ): string {
-  const board = bestTimeKey(config);
+  const board = boardKey(config);
   const key = level === DEFAULT_ASSIST ? board : `${board}:${level}`;
   return `${key}${hinted ? '+hint' : ''}${start === 'area' ? '+area' : ''}`;
 }

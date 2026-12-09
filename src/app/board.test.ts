@@ -1,13 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import {
-  BOARD_STORAGE_KEY,
-  DEFAULT_MODE,
-  loadBoard,
-  modeOf,
-  saveBoard,
-} from './board';
+import { BOARD_STORAGE_KEY, DEFAULT_MODE, loadBoard, saveBoard } from './board';
 import { PRESETS } from '../core/boards';
-import { difficultConfig, MAX_SIZE } from './modes';
+import { difficultConfig, MAX_SIZE, modeOf } from './modes';
 import { blockedStorage, memoryStorage } from './testing/storage';
 
 /** Storage holding `stored` as the remembered value, or nothing. */

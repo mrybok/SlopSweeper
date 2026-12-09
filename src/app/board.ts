@@ -1,12 +1,9 @@
+import type { PresetId } from '../core/boards';
 import type { BoardConfig, StartRule } from '../core/types';
+import { clampConfig, PRESET_IDS, presetConfig } from './modes';
+import type { BoardMode } from './modes';
 import { readJson, writeItem } from './storage';
 import type { StorageLike } from './storage';
-import { PRESETS } from '../core/boards';
-import { bestTimeKey, clampConfig, presetConfig } from './modes';
-import type { PresetId } from '../core/boards';
-
-/** Which board button of the settings panel is lit. */
-export type BoardMode = PresetId | 'custom';
 
 /**
  * The board the player chose. The mode is kept beside the size, so that
@@ -19,16 +16,8 @@ export interface BoardChoice {
 
 export const DEFAULT_MODE: PresetId = 'easy';
 
-const PRESET_IDS = Object.keys(PRESETS) as PresetId[];
-
 function isPresetId(value: unknown): value is PresetId {
   return PRESET_IDS.includes(value as PresetId);
-}
-
-/** The preset a board matches, whichever way round it is; custom if none. */
-export function modeOf(config: BoardConfig): BoardMode {
-  const key = bestTimeKey(config);
-  return PRESET_IDS.find((id) => bestTimeKey(PRESETS[id]) === key) ?? 'custom';
 }
 
 /** Where the chosen board is remembered between visits. */

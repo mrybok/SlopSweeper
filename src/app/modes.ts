@@ -1,9 +1,7 @@
-import { maxMines as mostMines } from '../core/board';
+import { maxMines } from '../core/board';
 import { PRESETS } from '../core/boards';
 import type { PresetId } from '../core/boards';
 import type { BoardConfig, StartRule } from '../core/types';
-
-export type ModeName = 'EASY' | 'NORMAL' | 'DIFFICULT' | 'CUSTOM';
 
 /** Limits of the custom sliders. */
 export const MAX_SIZE = 30;
@@ -30,36 +28,41 @@ export function presetConfig(id: PresetId, landscape: boolean): BoardConfig {
 }
 
 /**
- * Identifies a board for best times, whichever way round it is:
- * `"{smaller}x{larger}x{mines}"`.
+ * Identifies a board, whichever way round it is:
+ * `"{smaller}x{larger}x{mines}"`. It tells which preset a board is, and is
+ * what the keys of its best times and its games won begin with (`timeKey`).
  */
-export function bestTimeKey(config: BoardConfig): string {
+export function boardKey(config: BoardConfig): string {
   const smaller = Math.min(config.rows, config.cols);
   const larger = Math.max(config.rows, config.cols);
   return `${smaller}x${larger}x${config.mines}`;
 }
 
-const NAMES = new Map<string, ModeName>([
-  [bestTimeKey(PRESETS.easy), 'EASY'],
-  [bestTimeKey(PRESETS.normal), 'NORMAL'],
-  [bestTimeKey(PRESETS.difficult), 'DIFFICULT'],
-]);
+/** Which board button of the settings panel a board goes with. */
+export type BoardMode = PresetId | 'custom';
 
-/** A custom board that happens to match a preset takes the preset's name. */
-export function modeName(config: BoardConfig): ModeName {
-  return NAMES.get(bestTimeKey(config)) ?? 'CUSTOM';
+export const PRESET_IDS = Object.keys(PRESETS) as PresetId[];
+
+/** The presets as the settings name them. */
+export const PRESET_LABELS: Readonly<Record<PresetId, string>> = {
+  easy: 'Easy',
+  normal: 'Normal',
+  difficult: 'Difficult',
+};
+
+/** The preset a board matches, whichever way round it is; custom if none. */
+export function modeOf(config: BoardConfig): BoardMode {
+  const key = boardKey(config);
+  return PRESET_IDS.find((id) => boardKey(PRESETS[id]) === key) ?? 'custom';
 }
 
 /**
- * Every tile may hold a mine but the ones the first click keeps clear: one
- * tile, or under the `area` rule the nine of a tile and its neighbours.
+ * The name a result is shown under, in capitals. A custom board that
+ * happens to match a preset takes the preset's name.
  */
-export function maxMines(
-  rows: number,
-  cols: number,
-  start: StartRule = 'tile',
-): number {
-  return mostMines({ rows, cols }, start);
+export function modeName(config: BoardConfig): string {
+  const mode = modeOf(config);
+  return (mode === 'custom' ? 'Custom' : PRESET_LABELS[mode]).toUpperCase();
 }
 
 /** The mine count the custom sliders fall back to when the size changes. */
@@ -78,6 +81,6 @@ export function clampConfig(
 ): BoardConfig {
   const rows = clamp(config.rows, minSize(start), MAX_SIZE);
   const cols = clamp(config.cols, minSize(start), MAX_SIZE);
-  const mines = clamp(config.mines, MIN_MINES, maxMines(rows, cols, start));
+  const mines = clamp(config.mines, MIN_MINES, maxMines({ rows, cols }, start));
   return { rows, cols, mines };
 }

@@ -1,10 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ASSIST_STORAGE_KEY } from './assist';
-import {
-  getBestTime,
-  recordTime,
-  STORAGE_KEY as BEST_TIMES_STORAGE_KEY,
-} from './bestTimes';
+import { getBestTime, recordTime, BEST_TIMES_STORAGE_KEY } from './bestTimes';
 import { getTally, recordResult, RESULTS_STORAGE_KEY } from './results';
 import { SAFETY_STORAGE_KEY } from './safety';
 import { THEME_STORAGE_KEY } from './theme';

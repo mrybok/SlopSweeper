@@ -4,20 +4,22 @@
     ASSIST_LABELS,
     ASSIST_LEVELS,
   } from '../app/assist';
-  import { PRESETS } from '../core/boards';
   import {
     defaultMines,
-    maxMines,
     MAX_SIZE,
     MIN_MINES,
     minSize,
+    PRESET_IDS,
+    PRESET_LABELS,
   } from '../app/modes';
-  import type { PresetId } from '../core/boards';
   import { DEFAULT_SAFETY, SAFETY_STEP } from '../app/safety';
   import type { GameSession } from '../app/session.svelte';
   import { START_DESCRIPTIONS, START_LABELS } from '../app/start';
   import { THEME_LABELS, THEMES } from '../app/theme';
   import type { Theme } from '../app/theme';
+  import { maxMines } from '../core/board';
+  import { PRESETS } from '../core/boards';
+  import type { PresetId } from '../core/boards';
   import { START_RULES } from '../core/types';
   import type { StartRule } from '../core/types';
   import Icon from './Icon.svelte';
@@ -38,12 +40,6 @@
   }
 
   let { session, onplay, shown = true }: Props = $props();
-
-  const PRESET_BUTTONS: { id: PresetId; label: string }[] = [
-    { id: 'easy', label: 'Easy' },
-    { id: 'normal', label: 'Normal' },
-    { id: 'difficult', label: 'Difficult' },
-  ];
 
   const THEME_ICONS: Readonly<Record<Theme, string>> = {
     system: systemIcon,
@@ -167,14 +163,14 @@
     </button>
   </div>
   <div class="segmented" role="group" aria-labelledby="boardLabel">
-    {#each PRESET_BUTTONS as preset (preset.id)}
+    {#each PRESET_IDS as id (id)}
       <button
         type="button"
-        aria-pressed={mode === preset.id}
-        title={describe(preset.id)}
-        onclick={() => choosePreset(preset.id)}
+        aria-pressed={mode === id}
+        title={describe(id)}
+        onclick={() => choosePreset(id)}
       >
-        {preset.label}
+        {PRESET_LABELS[id]}
       </button>
     {/each}
     <button
@@ -221,7 +217,7 @@
         class="range"
         type="range"
         min={MIN_MINES}
-        max={maxMines(rows, cols, session.start)}
+        max={maxMines({ rows, cols }, session.start)}
         step="1"
         value={mines}
         oninput={(event) => setMines(valueOf(event))}

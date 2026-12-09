@@ -8,10 +8,10 @@ import type { StorageLike } from './storage';
 
 /**
  * Best times, kept in one `localStorage` entry as a JSON object of
- * `bestTimeKey → milliseconds`. Only that entry is ever touched: the origin
+ * `boardKey → milliseconds`. Only that entry is ever touched: the origin
  * may be shared with other pages (every project on `*.github.io` shares one).
  */
-export const STORAGE_KEY = 'websweeper:bestTimes:v1';
+export const BEST_TIMES_STORAGE_KEY = 'websweeper:bestTimes:v1';
 
 /** A time is a number of milliseconds; anything else is left out. */
 function parseTime(value: unknown): number | null {
@@ -21,7 +21,7 @@ function parseTime(value: unknown): number | null {
 }
 
 function read(storage: StorageLike | null): Map<string, number> {
-  return readRecords(storage, STORAGE_KEY, parseTime);
+  return readRecords(storage, BEST_TIMES_STORAGE_KEY, parseTime);
 }
 
 export function getBestTime(
@@ -43,7 +43,7 @@ export function recordTime(
     return { best: previous, isNewBest: false };
   }
   times.set(key, ms);
-  writeRecords(storage, STORAGE_KEY, times);
+  writeRecords(storage, BEST_TIMES_STORAGE_KEY, times);
   return { best: ms, isNewBest: true };
 }
 
@@ -53,12 +53,12 @@ export function resetBestTime(
   storage: StorageLike | null = browserStorage(),
 ): void {
   const times = read(storage);
-  if (times.delete(key)) writeRecords(storage, STORAGE_KEY, times);
+  if (times.delete(key)) writeRecords(storage, BEST_TIMES_STORAGE_KEY, times);
 }
 
 /** Forgets every best time. No other entry of the storage is touched. */
 export function clearBestTimes(
   storage: StorageLike | null = browserStorage(),
 ): void {
-  removeItem(storage, STORAGE_KEY);
+  removeItem(storage, BEST_TIMES_STORAGE_KEY);
 }
