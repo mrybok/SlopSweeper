@@ -1,6 +1,6 @@
 # `src/app/`: the session and the worker
 
-`GameSession` (`session.svelte.ts`) owns one game: the `GameState`, the latest `SolverResult`, the timer, the hint and the outcome. It is driven entirely by its methods and uses no `$effect`, so tests construct it directly with a fake solver client, clock and storage.
+`GameSession` (`session.svelte.ts`) owns one game: the `GameState`, the latest `SolverResult`, the timer, the hint and the outcome. It is driven entirely by its methods and uses no `$effect`, so tests construct it directly with a fake solver client, clock and storage. Its tests are one file per subject, `session.<subject>.test.ts`, and share `testing/session.ts` (`setup`, the fake clients and clock, the small layouts); the storage fakes for every test in `app/` are in `testing/storage.ts`.
 
 Under Vitest, Svelte compiles in server mode, where `$derived` is recomputed on every read; compare derived objects with `toEqual`, not `toBe`.
 
