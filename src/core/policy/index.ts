@@ -113,6 +113,15 @@ const unweighted: GuessPolicy = (position) => {
   return randomOf(tiles, position);
 };
 
+// The rules put together from the pieces above, each named once: the table
+// below and `policyNamed` play them after one first click or another.
+const zeroRule = lookahead(zeroLayouts);
+const progressRule = lookahead(progressLayouts);
+const endgameRule = endgame(progressRule);
+const provenRule = endgame(lookahead(progressThenProven));
+/** How the hint plays at the levels `full` and `hints`. */
+const tradeRule = endgame(trade);
+
 /** Where a game's first click goes. */
 type Opening = (size: GridSize) => TileIndex;
 
@@ -169,7 +178,7 @@ export function policyNamed(name: string): NamedPolicy | undefined {
   if (listed !== undefined) return listed;
   const at = openingOf(name);
   if (at === null) return undefined;
-  const then = name.startsWith('random-') ? random : endgame(trade);
+  const then = name.startsWith('random-') ? random : tradeRule;
   return {
     summary: `as ${name.startsWith('random-') ? 'random' : 'trade'}-corner, but the first click is row ${at.row}, column ${at.col}, counted from 0`,
     guess: opening((size) => indexOf(size, at.row, at.col), then),
@@ -256,7 +265,7 @@ export const POLICIES: ReadonlyMap<string, NamedPolicy> = new Map([
     {
       summary:
         'as random-corner, but among equals the one most likely to have no mine next to it',
-      guess: opening(corner, lookahead(zeroLayouts)),
+      guess: opening(corner, zeroRule),
     },
   ],
   [
@@ -264,7 +273,7 @@ export const POLICIES: ReadonlyMap<string, NamedPolicy> = new Map([
     {
       summary:
         'as random-corner, but among equals the one most likely to prove another tile safe',
-      guess: opening(corner, lookahead(progressLayouts)),
+      guess: opening(corner, progressRule),
     },
   ],
   // Trying everything once few layouts are left.
@@ -273,7 +282,7 @@ export const POLICIES: ReadonlyMap<string, NamedPolicy> = new Map([
     {
       summary:
         'as progress-corner, but once few layouts are left, the tile that wins the most of them with the best play after it',
-      guess: opening(corner, endgame(lookahead(progressLayouts))),
+      guess: opening(corner, endgameRule),
     },
   ],
   // A second look at what the first move ahead shows.
@@ -282,7 +291,7 @@ export const POLICIES: ReadonlyMap<string, NamedPolicy> = new Map([
     {
       summary:
         'as endgame-corner, but among tiles equally likely to prove another safe, the one that proves the most tiles safe on average',
-      guess: opening(corner, endgame(lookahead(progressThenProven))),
+      guess: opening(corner, provenRule),
     },
   ],
   // Giving up a little safety for a move that tells more.
@@ -291,7 +300,7 @@ export const POLICIES: ReadonlyMap<string, NamedPolicy> = new Map([
     {
       summary:
         'as endgame-corner, but while many layouts are left, the tile that is best by its chance of being safe and, for a ninth as much, its chance of proving another safe; how the hint button plays',
-      guess: opening(corner, endgame(trade)),
+      guess: opening(corner, tradeRule),
     },
   ],
   // The same play after other first clicks, to compare the clicks as the
@@ -301,7 +310,7 @@ export const POLICIES: ReadonlyMap<string, NamedPolicy> = new Map([
     {
       summary:
         'as trade-corner, but the first click is the middle of a short side',
-      guess: opening(shortEdge, endgame(trade)),
+      guess: opening(shortEdge, tradeRule),
     },
   ],
   [
@@ -309,7 +318,7 @@ export const POLICIES: ReadonlyMap<string, NamedPolicy> = new Map([
     {
       summary:
         'as trade-corner, but the first click is the middle of a long side',
-      guess: opening(longEdge, endgame(trade)),
+      guess: opening(longEdge, tradeRule),
     },
   ],
   [
@@ -317,7 +326,7 @@ export const POLICIES: ReadonlyMap<string, NamedPolicy> = new Map([
     {
       summary:
         'as trade-corner, but the first click is the middle of the board',
-      guess: opening(centreTile, endgame(trade)),
+      guess: opening(centreTile, tradeRule),
     },
   ],
   [
@@ -325,7 +334,7 @@ export const POLICIES: ReadonlyMap<string, NamedPolicy> = new Map([
     {
       summary:
         'as trade-corner, but the first click is the tile diagonally next to a corner',
-      guess: opening(innerCorner, endgame(trade)),
+      guess: opening(innerCorner, tradeRule),
     },
   ],
   // What the probabilities are worth: the same play without them.
@@ -362,7 +371,7 @@ export const POLICIES: ReadonlyMap<string, NamedPolicy> = new Map([
     'zero-centre',
     {
       summary: 'as zero-corner, but the first click is the middle of the board',
-      guess: opening(centreTile, lookahead(zeroLayouts)),
+      guess: opening(centreTile, zeroRule),
     },
   ],
   [
@@ -370,7 +379,7 @@ export const POLICIES: ReadonlyMap<string, NamedPolicy> = new Map([
     {
       summary:
         'as progress-corner, but the first click is the middle of the board',
-      guess: opening(centreTile, lookahead(progressLayouts)),
+      guess: opening(centreTile, progressRule),
     },
   ],
   [
@@ -378,7 +387,7 @@ export const POLICIES: ReadonlyMap<string, NamedPolicy> = new Map([
     {
       summary:
         'as endgame-corner, but the first click is the middle of the board',
-      guess: opening(centreTile, endgame(lookahead(progressLayouts))),
+      guess: opening(centreTile, endgameRule),
     },
   ],
   [
@@ -386,7 +395,7 @@ export const POLICIES: ReadonlyMap<string, NamedPolicy> = new Map([
     {
       summary:
         'as proven-corner, but the first click is the middle of the board',
-      guess: opening(centreTile, endgame(lookahead(progressThenProven))),
+      guess: opening(centreTile, provenRule),
     },
   ],
 ]);
