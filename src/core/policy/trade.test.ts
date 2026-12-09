@@ -11,7 +11,8 @@ import {
   guessPositions,
   provenByOracle,
 } from './testing/exhaustion';
-import { SAFETY_WEIGHT, share, tradeTiles, tradeWorth } from './trade';
+import { SAFETY_WEIGHT } from './risk';
+import { share, tradeTiles, tradeWorth } from './trade';
 import { guess } from './testing/guess';
 
 function worthByOracle(view: BoardView, tile: number, weight: bigint): bigint {

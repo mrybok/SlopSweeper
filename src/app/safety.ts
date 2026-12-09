@@ -1,3 +1,4 @@
+import { HINT_SAFETY } from '../core/policy/risk';
 import type { StorageLike } from './bestTimes';
 
 /**
@@ -7,10 +8,9 @@ import type { StorageLike } from './bestTimes';
  * level of solver help that shows the risk (`full` in `assist.ts`); hints
  * where the board shows nothing go by the default, whatever is remembered.
  *
- * The default is the weight of the policy that wins the most games
- * (`HINT_SAFETY` in `core/policy/hint.ts`; a test holds the two together).
+ * The default is the weight of the policy that wins the most games.
  */
-export const DEFAULT_SAFETY = 90;
+export const DEFAULT_SAFETY = HINT_SAFETY;
 
 export const SAFETY_STEP = 5;
 

@@ -3,22 +3,7 @@ import type { SolverResult } from '../solver';
 import { CLOSED } from '../types';
 import type { BoardView, TileIndex } from '../types';
 import { oncePerKind, provenAfter } from './lookahead';
-
-/**
- * How many times over a layout counts for a tile that is safe in it. A layout
- * in which opening the tile also proves another tile safe counts once more.
- * So being safe is nine tenths of what a tile is worth and progress the last
- * tenth: a tile is passed over for one that is safe in one layout fewer only
- * if that one makes progress in more than nine layouts more.
- *
- * Measured on expert boards: weights of about 6 and of 9 gain alike, 19
- * gains less, at 4 the gain is no longer clear, and from about 2 down the
- * rule loses games that the safest tile would have won. That is with only the
- * first tile protected. When its neighbours are too (`StartRule` `area`) the
- * weight was not chosen again: 9 still gains, less; 19 gains as much, and
- * about 6 nothing clear.
- */
-export const SAFETY_WEIGHT = 9n;
+import { SAFETY_WEIGHT } from './risk';
 
 /**
  * `part / whole` for counts too large to be turned into floats first.

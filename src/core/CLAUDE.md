@@ -68,4 +68,5 @@ Which of these a level of solver help asks for is the session's business (`src/a
 
 - `riskFigure(mine, progress, safety)` is the mine chance weighed against the chance that opening the tile proves nothing, with `safety` the weight of safety in percent. At 100 it is the mine chance itself.
 - `progressChances` gives the progress chance of every closed tile. It takes many solves, so it is `null` when a tile is proven safe, and only the positions that need a guess pay. That is no gap in the figures: with a tile proven safe, opening any other tile that is safe leaves a tile proven safe, so its progress is its chance of being safe and its risk is its mine chance at any weight.
+- `risk.ts` also holds the weights themselves: `SAFETY_WEIGHT` (nine to one, what `trade-corner` plays by) and `HINT_SAFETY`, the same as a percentage, which is the app's `DEFAULT_SAFETY`.
 - `risk.ts` imports nothing, on purpose: the page uses it, and anything it imported would come into the main chunk. The solver and the policies are in the worker's chunk and must stay out of the page's.

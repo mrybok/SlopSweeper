@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { HINT_SAFETY } from '../core/policy/hint';
 import {
   DEFAULT_SAFETY,
   loadSafety,
@@ -15,8 +14,7 @@ const holding = (stored?: string) =>
   memoryStorage(stored === undefined ? {} : { [SAFETY_STORAGE_KEY]: stored });
 
 describe('the weight of safety', () => {
-  it('defaults to the weight the benchmarked hint goes by', () => {
-    expect(DEFAULT_SAFETY).toBe(HINT_SAFETY);
+  it('defaults to 90, which the slider can stand on', () => {
     expect(DEFAULT_SAFETY).toBe(90);
     // The slider can stand on it.
     expect(DEFAULT_SAFETY % SAFETY_STEP).toBe(0);

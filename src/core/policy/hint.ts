@@ -3,16 +3,8 @@ import type { SolverResult } from '../solver';
 import type { BoardView, TileIndex } from '../types';
 import { endgameChoice } from './endgame';
 import { lookaheadTiles, progressLayouts } from './lookahead';
-import { SAFETY_WEIGHT, tradeTiles } from './trade';
-
-/**
- * How much being safe counts in a hint, in percent, unless the player says
- * otherwise; proving another tile safe counts the rest. Nine to one, the
- * weights of `trade-corner`.
- */
-export const HINT_SAFETY = Number(
-  (100n * SAFETY_WEIGHT) / (SAFETY_WEIGHT + 1n),
-);
+import { HINT_SAFETY } from './risk';
+import { tradeTiles } from './trade';
 
 /**
  * The tiles a hint may point at once a tile is open when it goes by the
