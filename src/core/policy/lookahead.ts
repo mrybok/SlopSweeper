@@ -143,9 +143,31 @@ export function awayFromNumbers(
 }
 
 /**
+ * `compute`, worked out once for all the tiles away from the numbers
+ * (`awayFromNumbers`) that have as many neighbours, since what is counted
+ * for one of them holds for the others. Any other tile is computed each
+ * time it is asked for.
+ */
+export function oncePerKind<T>(
+  view: BoardView,
+  solver: SolverResult,
+  compute: (tile: TileIndex) => T,
+): (tile: TileIndex) => T {
+  const away = new Map<number, T>();
+  return (tile) => {
+    if (!awayFromNumbers(view, solver, tile)) return compute(tile);
+    const around = neighbours(view, tile).length;
+    if (away.has(around)) return away.get(around)!;
+    const value = compute(tile);
+    away.set(around, value);
+    return value;
+  };
+}
+
+/**
  * The tiles of `tied` with the highest score, ascending, or `null` when a
- * score could not be computed. Tiles away from the numbers
- * (`awayFromNumbers`) are scored once for each number of neighbours.
+ * score could not be computed. Tiles away from the numbers are scored once
+ * for each number of neighbours (`oncePerKind`).
  */
 export function bestScored(
   view: BoardView,
@@ -153,19 +175,13 @@ export function bestScored(
   tied: readonly TileIndex[],
   score: Score,
 ): TileIndex[] | null {
-  const untouched = new Map<number, readonly bigint[] | null>();
+  const scoreOf = oncePerKind(view, solver, (tile) =>
+    score(view, solver, tile),
+  );
   let best: TileIndex[] = [];
   let bestScore: readonly bigint[] | null = null;
   for (const tile of tied) {
-    const around = neighbours(view, tile);
-    const alike = awayFromNumbers(view, solver, tile);
-    let value: readonly bigint[] | null;
-    if (alike && untouched.has(around.length)) {
-      value = untouched.get(around.length)!;
-    } else {
-      value = score(view, solver, tile);
-      if (alike) untouched.set(around.length, value);
-    }
+    const value = scoreOf(tile);
     if (value === null) return null;
     const order = bestScore === null ? 1 : compareScores(value, bestScore);
     if (order > 0) {

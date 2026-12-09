@@ -1,9 +1,8 @@
-import { neighbours } from '../board';
 import { solveCounted } from '../solver';
 import type { SolverResult } from '../solver';
 import { CLOSED } from '../types';
 import type { BoardView, TileIndex } from '../types';
-import { awayFromNumbers, provenAfter } from './lookahead';
+import { oncePerKind, provenAfter } from './lookahead';
 
 /**
  * How many times over a layout counts for a tile that is safe in it. A layout
@@ -84,8 +83,9 @@ export function tradeTiles(
   const most = (safetyWeight + progressWeight) * layouts;
   const safetyBreaksTies = safetyWeight === 0n;
 
-  type After = NonNullable<ReturnType<typeof provenAfter>>;
-  const away = new Map<number, After | null>();
+  const afterOpening = oncePerKind(view, solver, (tile) =>
+    provenAfter(view, solver, tile),
+  );
   let best: TileIndex[] = [];
   let bestWorth = -1n;
   let bestSafe = -1n;
@@ -93,15 +93,7 @@ export function tradeTiles(
     // `safe` is a rounded figure; the margin keeps a tile that is exactly as
     // good as the best from being cut off by the rounding.
     if (bestWorth > 0n && safe < share(bestWorth, most) - 1e-9) break;
-    const around = neighbours(view, tile).length;
-    const alike = awayFromNumbers(view, solver, tile);
-    let after: After | null;
-    if (alike && away.has(around)) {
-      after = away.get(around)!;
-    } else {
-      after = provenAfter(view, solver, tile);
-      if (alike) away.set(around, after);
-    }
+    const after = afterOpening(tile);
     if (after === null) return null;
     const worth = safetyWeight * after.safe + progressWeight * after.progress;
     const better =

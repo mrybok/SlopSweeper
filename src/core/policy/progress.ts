@@ -1,9 +1,8 @@
-import { neighbours } from '../board';
 import { solveCounted } from '../solver';
 import type { SolverResult } from '../solver';
 import { isCovered } from '../types';
 import type { BoardView } from '../types';
-import { awayFromNumbers, provenAfter } from './lookahead';
+import { oncePerKind, provenAfter } from './lookahead';
 import { share } from './trade';
 
 /**
@@ -32,8 +31,11 @@ export function progressChances(
   const layouts = solveCounted(view, options).layouts;
   if (layouts === null || layouts === 0n) return null;
 
+  const chanceOf = oncePerKind(view, solver, (tile) => {
+    const after = provenAfter(view, solver, tile, options);
+    return after === null ? null : share(after.progress, layouts);
+  });
   const chances = new Float64Array(view.cells.length).fill(Number.NaN);
-  const away = new Map<number, number>();
   for (let tile = 0; tile < view.cells.length; tile++) {
     const cell = view.cells[tile];
     if (!isCovered(cell)) continue;
@@ -41,17 +43,9 @@ export function progressChances(
       chances[tile] = 0;
       continue;
     }
-    const around = neighbours(view, tile).length;
-    const alike = awayFromNumbers(view, solver, tile);
-    const known = alike ? away.get(around) : undefined;
-    if (known !== undefined) {
-      chances[tile] = known;
-      continue;
-    }
-    const after = provenAfter(view, solver, tile, options);
-    if (after === null) return null;
-    chances[tile] = share(after.progress, layouts);
-    if (alike) away.set(around, chances[tile]!);
+    const chance = chanceOf(tile);
+    if (chance === null) return null;
+    chances[tile] = chance;
   }
   return chances;
 }
