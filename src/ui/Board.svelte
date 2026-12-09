@@ -5,7 +5,13 @@
   import { riskFigure } from '../core/policy/risk';
   import { CLOSED } from '../core/types';
   import { joinFigures } from './groups';
-  import { cursorAfter, isStep } from './keys';
+  import {
+    cursorAfter,
+    FIELD_OR_DIALOG,
+    isStep,
+    modified,
+    within,
+  } from './keys';
   import Tile from './Tile.svelte';
 
   let { session }: { session: GameSession } = $props();
@@ -34,13 +40,15 @@
     solver !== null && session.weighs ? session.progress : null,
   );
 
-  /** What the tile is shaded by and shows: the lower, the better to open. */
-  function risk(index: number): number {
-    const mine = solver?.probabilities[index] ?? Number.NaN;
-    return progress === null
-      ? mine
-      : riskFigure(mine, progress[index]!, session.safety);
-  }
+  /** What each tile is shaded by and shows: the lower, the better to open. */
+  const risks = $derived(
+    indices.map((index) => {
+      const mine = solver?.probabilities[index] ?? Number.NaN;
+      return progress === null
+        ? mine
+        : riskFigure(mine, progress[index]!, session.safety);
+    }),
+  );
 
   // Every closed tile with a known risk shows it, and closed tiles side by
   // side that show the same figure are drawn as one slab with one figure on
@@ -50,7 +58,7 @@
     joinFigures(
       indices.map((index) => {
         if (view.cells[index] !== CLOSED || index === session.hint) return null;
-        const figure = Math.round(risk(index) * 100);
+        const figure = Math.round(risks[index]! * 100);
         return Number.isNaN(figure) ? null : figure;
       }),
       view.rows,
@@ -155,11 +163,6 @@
     if (index !== null) session.chord(index);
   }
 
-  /** With one of these held the key belongs to the browser (Ctrl+F, Ctrl+K). */
-  function modified(event: KeyboardEvent): boolean {
-    return event.ctrlKey || event.altKey || event.metaKey;
-  }
-
   function onkeydown(event: KeyboardEvent): void {
     const index = tileOf(event);
     if (index === null || event.repeat || modified(event)) return;
@@ -176,10 +179,9 @@
   // that they work from wherever the focus is.
   function onwindowkeydown(event: KeyboardEvent): void {
     if (modified(event)) return;
-    const target = event.target instanceof Element ? event.target : null;
     // A slider moves by the same keys, and a text field types them. The
     // help dialog keeps its keys to itself.
-    if (target?.closest('input, select, textarea, dialog') != null) return;
+    if (within(event, FIELD_OR_DIALOG)) return;
     const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
 
     // With Shift, so that a slip beside J or H cannot end a game.
@@ -238,7 +240,7 @@
         row={rowOf(view, index)}
         col={colOf(view, index)}
         cell={view.cells[index]!}
-        risk={risk(index)}
+        risk={risks[index]!}
         weighed={progress !== null}
         group={groups[index] ?? null}
         hint={session.hint === index}

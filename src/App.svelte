@@ -5,6 +5,7 @@
   import { GameSession } from './app/session.svelte';
   import Board from './ui/Board.svelte';
   import Heuristics from './ui/Heuristics.svelte';
+  import { CONTROL, TILE, within } from './ui/keys';
   import Navbar from './ui/Navbar.svelte';
   import ResultModal from './ui/ResultModal.svelte';
   import SolverToast from './ui/SolverToast.svelte';
@@ -45,11 +46,8 @@
     if (event.key !== 'Enter' || event.repeat) return;
     // A hint is for a board that can be seen.
     if (route.page !== 'game') return;
-    const target = event.target instanceof Element ? event.target : null;
     // Enter keeps its usual meaning in controls; a tile is not one of those.
-    const inControl =
-      target?.closest('input, select, textarea, button, a, dialog') != null &&
-      target.closest('[data-index]') === null;
+    const inControl = within(event, CONTROL) && !within(event, TILE);
     if (!inControl) session.requestHint();
   }
 </script>

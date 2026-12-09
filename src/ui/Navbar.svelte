@@ -16,6 +16,7 @@
     mineIcon,
     slidersIcon,
   } from './icons';
+  import { DIALOG, modified, TEXT_FIELD, within } from './keys';
   import ModeControls from './ModeControls.svelte';
 
   interface Props {
@@ -87,24 +88,19 @@
   }
 
   function onkeydown(event: KeyboardEvent): void {
-    const target = event.target instanceof Element ? event.target : null;
     // A dialog keeps its keys to itself: Escape closes it, and not the panel
     // under it as well.
-    if (target?.closest('dialog') != null) return;
+    if (within(event, DIALOG)) return;
     if (event.key === 'Escape') {
       closeByKey();
       return;
     }
     if (event.key !== 'm' && event.key !== 'M') return;
     // With one of these held the key belongs to the browser.
-    if (event.ctrlKey || event.altKey || event.metaKey || event.repeat) return;
+    if (modified(event) || event.repeat) return;
     // A text field types the letter. A slider does nothing with it, and the
     // panel's own inputs are sliders.
-    if (
-      target?.closest('textarea, select, input:not([type="range"])') != null
-    ) {
-      return;
-    }
+    if (within(event, TEXT_FIELD)) return;
     if (open) closeByKey();
     else void openByKey();
   }

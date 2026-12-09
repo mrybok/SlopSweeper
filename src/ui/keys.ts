@@ -54,3 +54,37 @@ export function cursorAfter(
 export function isStep(key: string): boolean {
   return key.startsWith('Arrow');
 }
+
+// The window-level key handlers (Enter in `App.svelte`, the board's keys in
+// `Board.svelte`, `M` and Escape in `Navbar.svelte`) each leave a key alone
+// in some places. What follows is what they have in common; which places
+// each one means is said here, side by side.
+
+/** With one of these held the key belongs to the browser (Ctrl+F, Ctrl+K). */
+export function modified(event: KeyboardEvent): boolean {
+  return event.ctrlKey || event.altKey || event.metaKey;
+}
+
+/** Whether the event came from inside an element that matches `selector`. */
+export function within(event: Event, selector: string): boolean {
+  return (
+    event.target instanceof Element && event.target.closest(selector) !== null
+  );
+}
+
+/** A dialog keeps its keys to itself. */
+export const DIALOG = 'dialog';
+/**
+ * Where the keys of the board mean something else: a slider moves by the
+ * arrows, a text field types, and a dialog keeps its keys.
+ */
+export const FIELD_OR_DIALOG = 'input, select, textarea, dialog';
+/**
+ * Where a letter is typed. A slider does nothing with one, so `M` works on
+ * the panel's own sliders.
+ */
+export const TEXT_FIELD = 'textarea, select, input:not([type="range"])';
+/** Where Enter keeps its usual meaning. A tile is a button, and is not meant. */
+export const CONTROL = 'input, select, textarea, button, a, dialog';
+/** A tile of the board. */
+export const TILE = '[data-index]';
