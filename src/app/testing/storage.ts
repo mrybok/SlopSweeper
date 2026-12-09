@@ -1,4 +1,4 @@
-import type { StorageLike } from '../bestTimes';
+import type { StorageLike } from '../storage';
 
 /** Storage in memory, with the entries it holds for a test to look at. */
 export function memoryStore(initial: Record<string, string> = {}): {

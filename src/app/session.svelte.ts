@@ -26,13 +26,13 @@ import {
 } from './assist';
 import type { AssistLevel } from './assist';
 import {
-  browserStorage,
   getBestTime,
   recordTime,
   clearBestTimes,
   resetBestTime,
 } from './bestTimes';
-import type { StorageLike } from './bestTimes';
+import { browserStorage } from './storage';
+import type { StorageLike } from './storage';
 import { DEFAULT_MODE, loadBoard, modeOf, saveBoard } from './board';
 import type { BoardMode } from './board';
 import { clampConfig, presetConfig } from './modes';

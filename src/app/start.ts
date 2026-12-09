@@ -1,6 +1,7 @@
 import { START_RULES } from '../core/types';
 import type { StartRule } from '../core/types';
-import type { StorageLike } from './bestTimes';
+import { loadChoice, writeItem } from './storage';
+import type { StorageLike } from './storage';
 
 /**
  * What the first click of a game is protected from (`StartRule` in the
@@ -32,18 +33,9 @@ export const START_STORAGE_KEY = 'websweeper:start:v1';
 
 /** The remembered rule; the default when there is none or it is unreadable. */
 export function loadStart(storage: StorageLike | null): StartRule {
-  try {
-    const stored = storage?.getItem(START_STORAGE_KEY);
-    return isStartRule(stored) ? stored : DEFAULT_START;
-  } catch {
-    return DEFAULT_START;
-  }
+  return loadChoice(storage, START_STORAGE_KEY, isStartRule, DEFAULT_START);
 }
 
 export function saveStart(start: StartRule, storage: StorageLike | null): void {
-  try {
-    storage?.setItem(START_STORAGE_KEY, start);
-  } catch {
-    // Full or blocked storage: the choice lasts for this visit only.
-  }
+  writeItem(storage, START_STORAGE_KEY, start);
 }

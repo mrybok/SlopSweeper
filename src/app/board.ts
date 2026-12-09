@@ -1,5 +1,6 @@
 import type { BoardConfig, StartRule } from '../core/types';
-import type { StorageLike } from './bestTimes';
+import { readJson, writeItem } from './storage';
+import type { StorageLike } from './storage';
 import { PRESETS } from '../core/boards';
 import { bestTimeKey, clampConfig, presetConfig } from './modes';
 import type { PresetId } from '../core/boards';
@@ -50,28 +51,22 @@ export function loadBoard(
   landscape: boolean,
   start: StartRule = 'tile',
 ): BoardChoice {
-  try {
-    const stored: unknown = JSON.parse(
-      storage?.getItem(BOARD_STORAGE_KEY) ?? 'null',
-    );
-    if (typeof stored !== 'object' || stored === null) {
-      return defaultBoard(landscape);
-    }
-    const { mode, rows, cols, mines } = stored as Record<string, unknown>;
-    if (isPresetId(mode)) {
-      return { mode, config: presetConfig(mode, landscape) };
-    }
-    if (
-      mode === 'custom' &&
-      [rows, cols, mines].every(
-        (value) => typeof value === 'number' && Number.isFinite(value),
-      )
-    ) {
-      const config = { rows, cols, mines } as BoardConfig;
-      return { mode, config: clampConfig(config, start) };
-    }
-  } catch {
-    // Corrupt JSON or storage that throws on access.
+  const stored = readJson(storage, BOARD_STORAGE_KEY);
+  if (typeof stored !== 'object' || stored === null) {
+    return defaultBoard(landscape);
+  }
+  const { mode, rows, cols, mines } = stored as Record<string, unknown>;
+  if (isPresetId(mode)) {
+    return { mode, config: presetConfig(mode, landscape) };
+  }
+  if (
+    mode === 'custom' &&
+    [rows, cols, mines].every(
+      (value) => typeof value === 'number' && Number.isFinite(value),
+    )
+  ) {
+    const config = { rows, cols, mines } as BoardConfig;
+    return { mode, config: clampConfig(config, start) };
   }
   return defaultBoard(landscape);
 }
@@ -82,14 +77,9 @@ export function saveBoard(
 ): void {
   const { mode, config } = choice;
   const { rows, cols, mines } = config;
-  try {
-    storage?.setItem(
-      BOARD_STORAGE_KEY,
-      JSON.stringify(
-        mode === 'custom' ? { mode, rows, cols, mines } : { mode },
-      ),
-    );
-  } catch {
-    // Full or blocked storage: the choice lasts for this visit only.
-  }
+  writeItem(
+    storage,
+    BOARD_STORAGE_KEY,
+    JSON.stringify(mode === 'custom' ? { mode, rows, cols, mines } : { mode }),
+  );
 }

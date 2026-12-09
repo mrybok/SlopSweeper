@@ -1,5 +1,10 @@
-import { browserStorage } from './bestTimes';
-import type { StorageLike } from './bestTimes';
+import {
+  browserStorage,
+  readRecords,
+  removeItem,
+  writeRecords,
+} from './storage';
+import type { StorageLike } from './storage';
 
 /**
  * How many games the player has won and lost, kept in one `localStorage`
@@ -28,42 +33,15 @@ function isCount(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 }
 
-/** Anything missing, unreadable or malformed reads as "no games yet". */
-function read(storage: StorageLike | null): Map<string, Tally> {
-  const tallies = new Map<string, Tally>();
-  if (storage === null) return tallies;
-  try {
-    const parsed: unknown = JSON.parse(
-      storage.getItem(RESULTS_STORAGE_KEY) ?? '{}',
-    );
-    if (typeof parsed !== 'object' || parsed === null) return tallies;
-    for (const [key, value] of Object.entries(parsed)) {
-      if (typeof value !== 'object' || value === null) continue;
-      const { won, lost } = value as Record<string, unknown>;
-      if (isCount(won) && isCount(lost) && won + lost > 0) {
-        tallies.set(key, { won, lost });
-      }
-    }
-  } catch {
-    // Corrupt JSON or storage that throws on access.
-  }
-  return tallies;
+/** A tally with at least one game in it; anything else is left out. */
+function parseTally(value: unknown): Tally | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const { won, lost } = value as Record<string, unknown>;
+  return isCount(won) && isCount(lost) && won + lost > 0 ? { won, lost } : null;
 }
 
-function write(storage: StorageLike | null, tallies: Map<string, Tally>): void {
-  if (storage === null) return;
-  try {
-    if (tallies.size === 0) {
-      storage.removeItem(RESULTS_STORAGE_KEY);
-    } else {
-      storage.setItem(
-        RESULTS_STORAGE_KEY,
-        JSON.stringify(Object.fromEntries(tallies)),
-      );
-    }
-  } catch {
-    // Full or blocked storage: the game is simply not counted.
-  }
+function read(storage: StorageLike | null): Map<string, Tally> {
+  return readRecords(storage, RESULTS_STORAGE_KEY, parseTally);
 }
 
 export function getTally(
@@ -85,7 +63,7 @@ export function recordResult(
     ? { won: before.won + 1, lost: before.lost }
     : { won: before.won, lost: before.lost + 1 };
   tallies.set(key, tally);
-  write(storage, tallies);
+  writeRecords(storage, RESULTS_STORAGE_KEY, tallies);
   return tally;
 }
 
@@ -95,16 +73,14 @@ export function resetTally(
   storage: StorageLike | null = browserStorage(),
 ): void {
   const tallies = read(storage);
-  if (tallies.delete(key)) write(storage, tallies);
+  if (tallies.delete(key)) {
+    writeRecords(storage, RESULTS_STORAGE_KEY, tallies);
+  }
 }
 
 /** Forgets every game won and lost. No other entry of the storage is touched. */
 export function clearResults(
   storage: StorageLike | null = browserStorage(),
 ): void {
-  try {
-    storage?.removeItem(RESULTS_STORAGE_KEY);
-  } catch {
-    // Blocked storage: there was nothing to keep in it either.
-  }
+  removeItem(storage, RESULTS_STORAGE_KEY);
 }

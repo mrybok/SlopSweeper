@@ -1,5 +1,6 @@
 import type { BoardConfig, StartRule } from '../core/types';
-import type { StorageLike } from './bestTimes';
+import { loadChoice, writeItem } from './storage';
+import type { StorageLike } from './storage';
 import { bestTimeKey } from './modes';
 
 /**
@@ -106,21 +107,12 @@ export const ASSIST_STORAGE_KEY = 'websweeper:assist:v1';
 
 /** The remembered level; the default when there is none or it is unreadable. */
 export function loadAssist(storage: StorageLike | null): AssistLevel {
-  try {
-    const stored = storage?.getItem(ASSIST_STORAGE_KEY);
-    return isAssistLevel(stored) ? stored : DEFAULT_ASSIST;
-  } catch {
-    return DEFAULT_ASSIST;
-  }
+  return loadChoice(storage, ASSIST_STORAGE_KEY, isAssistLevel, DEFAULT_ASSIST);
 }
 
 export function saveAssist(
   level: AssistLevel,
   storage: StorageLike | null,
 ): void {
-  try {
-    storage?.setItem(ASSIST_STORAGE_KEY, level);
-  } catch {
-    // Full or blocked storage: the choice lasts for this visit only.
-  }
+  writeItem(storage, ASSIST_STORAGE_KEY, level);
 }

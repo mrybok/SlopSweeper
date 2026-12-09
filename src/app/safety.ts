@@ -1,5 +1,6 @@
 import { HINT_SAFETY } from '../core/policy/risk';
-import type { StorageLike } from './bestTimes';
+import { readItem, writeItem } from './storage';
+import type { StorageLike } from './storage';
 
 /**
  * How much being safe counts against progress, in percent, in the figures on
@@ -29,21 +30,13 @@ export const SAFETY_STORAGE_KEY = 'websweeper:safety:v1';
 
 /** The remembered weight; the default when there is none or it is unreadable. */
 export function loadSafety(storage: StorageLike | null): number {
-  try {
-    const stored = storage?.getItem(SAFETY_STORAGE_KEY);
-    // `Number('')` is 0, which nobody chose.
-    return stored === null || stored === undefined || stored.trim() === ''
-      ? DEFAULT_SAFETY
-      : toSafety(stored);
-  } catch {
-    return DEFAULT_SAFETY;
-  }
+  const stored = readItem(storage, SAFETY_STORAGE_KEY);
+  // `Number('')` is 0, which nobody chose.
+  return stored === null || stored.trim() === ''
+    ? DEFAULT_SAFETY
+    : toSafety(stored);
 }
 
 export function saveSafety(safety: number, storage: StorageLike | null): void {
-  try {
-    storage?.setItem(SAFETY_STORAGE_KEY, String(safety));
-  } catch {
-    // Full or blocked storage: the choice lasts for this visit only.
-  }
+  writeItem(storage, SAFETY_STORAGE_KEY, String(safety));
 }

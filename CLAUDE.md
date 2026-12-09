@@ -50,6 +50,7 @@ src/
     session.svelte.ts   GameSession (runes)
     solverClient.ts, solver.worker.ts
     solverWork.ts   what the worker answers, apart from it for the tests
+    storage.ts  reading and writing localStorage without ever throwing
     modes.ts, bestTimes.ts, time.ts
     results.ts  games won and lost, per board and level of help
     board.ts    the board the player chose, and remembering it

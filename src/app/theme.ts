@@ -1,4 +1,5 @@
-import type { StorageLike } from './bestTimes';
+import { loadChoice, writeItem } from './storage';
+import type { StorageLike } from './storage';
 
 /**
  * The colours the page is drawn in: `system` follows the device's own
@@ -29,18 +30,9 @@ export const THEME_STORAGE_KEY = 'websweeper:theme:v1';
 
 /** The remembered theme; the default when there is none or it is unreadable. */
 export function loadTheme(storage: StorageLike | null): Theme {
-  try {
-    const stored = storage?.getItem(THEME_STORAGE_KEY);
-    return isTheme(stored) ? stored : DEFAULT_THEME;
-  } catch {
-    return DEFAULT_THEME;
-  }
+  return loadChoice(storage, THEME_STORAGE_KEY, isTheme, DEFAULT_THEME);
 }
 
 export function saveTheme(theme: Theme, storage: StorageLike | null): void {
-  try {
-    storage?.setItem(THEME_STORAGE_KEY, theme);
-  } catch {
-    // Full or blocked storage: the choice lasts for this visit only.
-  }
+  writeItem(storage, THEME_STORAGE_KEY, theme);
 }
