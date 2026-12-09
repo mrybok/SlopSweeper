@@ -20,9 +20,26 @@ import { oncePerKind, provenAfter } from './lookahead';
  */
 export const SAFETY_WEIGHT = 9n;
 
-/** `part / whole` for counts too large to be turned into floats first. */
+/**
+ * `part / whole` for counts too large to be turned into floats first.
+ *
+ * `ratio` in `solver/bigmath.ts` does the same division and rounds where
+ * this cuts off, so the two can differ in the last bit. They are kept apart
+ * on purpose: the figure on a tile is made from this one, and with `ratio`
+ * a tile whose risk lies exactly between two whole percents would show the
+ * other one (seen twice in some fifty thousand figures tried).
+ */
 export function share(part: bigint, whole: bigint): number {
   return Number((part << 53n) / whole) / 2 ** 53;
+}
+
+/** The worth of a tile from what opening it leads to (`provenAfter`). */
+function worth(
+  after: { safe: bigint; progress: bigint },
+  safetyWeight: bigint,
+  progressWeight: bigint,
+): bigint {
+  return safetyWeight * after.safe + progressWeight * after.progress;
 }
 
 /**
@@ -39,9 +56,7 @@ export function tradeWorth(
   progressWeight: bigint = 1n,
 ): bigint | null {
   const after = provenAfter(view, solver, tile);
-  return after === null
-    ? null
-    : safetyWeight * after.safe + progressWeight * after.progress;
+  return after === null ? null : worth(after, safetyWeight, progressWeight);
 }
 
 /**
@@ -95,16 +110,16 @@ export function tradeTiles(
     if (bestWorth > 0n && safe < share(bestWorth, most) - 1e-9) break;
     const after = afterOpening(tile);
     if (after === null) return null;
-    const worth = safetyWeight * after.safe + progressWeight * after.progress;
+    const value = worth(after, safetyWeight, progressWeight);
     const better =
-      worth > bestWorth ||
-      (worth === bestWorth && safetyBreaksTies && after.safe > bestSafe);
+      value > bestWorth ||
+      (value === bestWorth && safetyBreaksTies && after.safe > bestSafe);
     if (better) {
       best = [tile];
-      bestWorth = worth;
+      bestWorth = value;
       bestSafe = after.safe;
     } else if (
-      worth === bestWorth &&
+      value === bestWorth &&
       (!safetyBreaksTies || after.safe === bestSafe)
     ) {
       best.push(tile);
