@@ -157,8 +157,8 @@
     background-color: var(--tile-closed);
     background-clip: padding-box;
     box-shadow:
-      inset 0 var(--lit) 0 rgb(255 255 255 / 16%),
-      inset 0 var(--drop) 0 rgb(0 0 0 / 16%);
+      inset 0 var(--lit) 0 var(--tile-lit),
+      inset 0 var(--drop) 0 var(--tile-drop);
     color: var(--tile-text);
     font-size: 1em;
     font-weight: 600;
@@ -179,7 +179,7 @@
     background-color: var(--tile-flagged);
     box-shadow:
       inset 0 0 0 1px var(--grid),
-      inset 0 calc(var(--tile) * -0.06) 0 rgb(0 0 0 / 8%);
+      inset 0 calc(var(--tile) * -0.06) 0 var(--tile-drop-faint);
     color: var(--flag);
   }
 
@@ -345,8 +345,8 @@
     to {
       background-color: var(--tile-hint-glow);
       box-shadow:
-        inset 0 0 0 calc(var(--tile) * 0.07) rgb(255 255 255 / 75%),
-        inset 0 calc(var(--tile) * -0.06) 0 rgb(0 0 0 / 16%);
+        inset 0 0 0 calc(var(--tile) * 0.07) var(--tile-hint-ring),
+        inset 0 calc(var(--tile) * -0.06) 0 var(--tile-drop);
     }
   }
 
@@ -398,7 +398,7 @@
 
   .tile.exploded {
     background-color: var(--danger);
-    color: #ffffff;
+    color: var(--on-danger);
   }
 
   /* Where the keyboard is: a ring that shows on every shade a tile can

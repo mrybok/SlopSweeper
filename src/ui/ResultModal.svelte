@@ -5,6 +5,7 @@
   import type { GameSession, Outcome } from '../app/session.svelte';
   import { START_LABELS } from '../app/start';
   import { formatTime } from '../app/time';
+  import { focus } from './actions';
   import { NOT_COUNTED, tallyText } from './format';
   import Icon from './Icon.svelte';
   import { sadIcon, starIcon, trophyIcon, viewIcon } from './icons';
@@ -31,10 +32,6 @@
    * lies over. What is left is a strip along the bottom of the screen.
    */
   let aside = $state(false);
-
-  function focus(node: HTMLElement): void {
-    node.focus();
-  }
 </script>
 
 <!-- No way to dismiss it but its buttons, as in the original. The wrapper

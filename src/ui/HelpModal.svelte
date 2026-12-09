@@ -4,6 +4,7 @@
     ASSIST_LABELS,
     ASSIST_LEVELS,
   } from '../app/assist';
+  import { onBackdrop, showModal } from './actions';
   import Icon from './Icon.svelte';
   import type { AssistLevel } from '../app/assist';
   import { HEURISTICS_HASH } from '../app/route';
@@ -19,17 +20,9 @@
   /** Called when the dialog has closed, however it was closed. */
   let { onclose }: { onclose: () => void } = $props();
 
-  // A native modal dialog: it holds the focus, closes on Escape and gives
-  // the focus back to the button that opened it.
-  function show(node: HTMLDialogElement): void {
-    node.showModal();
-  }
-
-  /** A click on the backdrop lands on the dialog element itself. */
+  /** A click on the backdrop closes it. */
   function onclick(event: MouseEvent): void {
-    if (event.target === event.currentTarget) {
-      (event.currentTarget as HTMLDialogElement).close();
-    }
+    if (onBackdrop(event)) (event.currentTarget as HTMLDialogElement).close();
   }
 
   /** A link to another page of the app must not leave this lying over it. */
@@ -42,7 +35,13 @@
      read its name out before every heading. -->
 {#snippet e(emoji: string)}<span aria-hidden="true">{emoji}</span>{/snippet}
 
-<dialog class="help" aria-labelledby="helpTitle" use:show {onclose} {onclick}>
+<dialog
+  class="dialog help"
+  aria-labelledby="helpTitle"
+  use:showModal
+  {onclose}
+  {onclick}
+>
   <div class="sheet">
     <header>
       <h2 id="helpTitle">{@render e('🎮')} How to play</h2>
@@ -247,19 +246,8 @@
 <style>
   .help {
     width: 36rem;
-    max-width: calc(100vw - 1.5rem);
     max-height: calc(100dvh - 1.5rem);
-    padding: 0;
     overflow: hidden;
-    border: 1px solid var(--line);
-    border-radius: 18px;
-    background-color: var(--surface);
-    color: var(--text);
-    box-shadow: var(--shadow);
-  }
-
-  .help::backdrop {
-    background-color: rgb(4 8 16 / 55%);
   }
 
   /* The title stays put; the text scrolls under it. */

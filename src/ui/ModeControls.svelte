@@ -22,6 +22,7 @@
   import type { PresetId } from '../core/boards';
   import { START_RULES } from '../core/types';
   import type { StartRule } from '../core/types';
+  import { onBackdrop, showModal } from './actions';
   import Icon from './Icon.svelte';
   import {
     darkIcon,
@@ -106,12 +107,6 @@
     confirming = true;
   }
 
-  // A native modal dialog, as the help is: it holds the focus, closes on
-  // Escape and gives the focus back to the button that asked.
-  function show(node: HTMLDialogElement): void {
-    node.showModal();
-  }
-
   /**
    * Whether a click is the rest of the double click that asked, or of a
    * double tap: the dialog may come up under the pointer, and no slip is to
@@ -131,9 +126,9 @@
     question?.close();
   }
 
-  /** A click on the backdrop lands on the dialog element itself: no. */
+  /** A click on the backdrop is a no. */
   function onbackdrop(event: MouseEvent): void {
-    if (event.target === event.currentTarget) answer(event, false);
+    if (onBackdrop(event)) answer(event, false);
   }
 
   // A question left open does not wait in a panel that was closed.
@@ -334,11 +329,11 @@
 {#if confirming}
   <dialog
     bind:this={question}
-    class="confirm"
+    class="dialog confirm"
     role="alertdialog"
     aria-labelledby="eraseTitle"
     aria-describedby="eraseText"
-    use:show
+    use:showModal
     onclose={() => (confirming = false)}
     onclick={onbackdrop}
   >
@@ -436,18 +431,7 @@
   /* The question before the records go: over the whole page. */
   .confirm {
     width: 22rem;
-    max-width: calc(100vw - 1.5rem);
-    padding: 0;
-    border: 1px solid var(--line);
     border-top: 4px solid var(--danger);
-    border-radius: 18px;
-    background-color: var(--surface);
-    color: var(--text);
-    box-shadow: var(--shadow);
-  }
-
-  .confirm::backdrop {
-    background-color: rgb(4 8 16 / 55%);
   }
 
   /* The padding is on the sheet, so that a click on the dialog element

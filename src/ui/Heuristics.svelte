@@ -1,5 +1,6 @@
 <script lang="ts">
   import { GAME_HASH, withSectionLinks } from '../app/route';
+  import { focus } from './actions';
   import Icon from './Icon.svelte';
   import { backIcon } from './icons';
 
@@ -35,14 +36,15 @@
       page.scrollTop = 0;
     }
   });
-
-  /** The keys that scroll go to whatever has the focus: this, when shown. */
-  function focus(node: HTMLElement): void {
-    node.focus({ preventScroll: true });
-  }
 </script>
 
-<main bind:this={page} class="page" tabindex="-1" use:focus>
+<!-- The keys that scroll go to whatever has the focus: this, when shown. -->
+<main
+  bind:this={page}
+  class="page"
+  tabindex="-1"
+  use:focus={{ preventScroll: true }}
+>
   <div class="column">
     <a class="btn small back" href={GAME_HASH}>
       <Icon svg={backIcon} /> Back to the game
