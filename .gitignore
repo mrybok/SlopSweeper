@@ -9,6 +9,9 @@ plans/
 node_modules/
 dist/
 
-# Playwright output
+# Test reports: coverage, Playwright, Stryker
+coverage/
+reports/
+.stryker-tmp/
 test-results/
 playwright-report/

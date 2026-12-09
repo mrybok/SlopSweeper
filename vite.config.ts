@@ -18,5 +18,24 @@ export default defineConfig({
     // take seconds, and several times longer on a busy CI runner. The default
     // of 5 s made them fail there now and then.
     testTimeout: 30_000,
+    // `pnpm coverage`. Only what the unit tests are for: the components are
+    // tested in a browser (`e2e/`), so here they would count as untested.
+    coverage: {
+      provider: 'v8',
+      include: [
+        'src/core/**/*.ts',
+        'src/app/**/*.ts',
+        'sim/**/*.ts',
+        'build/**/*.ts',
+      ],
+      exclude: [
+        '**/*.test.ts',
+        '**/testing/**',
+        '**/*.d.ts',
+        'sim/vite.config.ts',
+      ],
+      reporter: ['text', 'html'],
+      reportsDirectory: 'coverage',
+    },
   },
 });

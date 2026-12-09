@@ -1,0 +1,6 @@
+{
+  "$schema": "./node_modules/knip/schema.json",
+  "entry": ["sim/cli.ts", "stryker.vitest.config.ts"],
+  "ignore": ["legacy/**"],
+  "ignoreExportsUsedInFile": { "interface": true, "type": true }
+}

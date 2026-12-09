@@ -182,7 +182,9 @@ pnpm install
 pnpm dev        # dev server
 pnpm test       # unit tests
 pnpm e2e        # browser tests against the production build
-pnpm verify     # format check, lint, type check, unit tests, build, simulator smoke run
+pnpm verify     # format check, lint, unused code, type check, unit tests, build, simulator smoke run
+pnpm coverage   # unit tests, with a report of the lines they ran
+pnpm mutate     # mutation testing of src/core/ (hours; --mutate <file> for one file)
 pnpm sim        # compare guessing policies over thousands of games
 pnpm build      # production build into dist/
 pnpm preview    # serve the production build

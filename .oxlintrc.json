@@ -4,5 +4,11 @@
     "correctness": "error",
     "suspicious": "warn"
   },
-  "ignorePatterns": ["legacy/", "dist/"]
+  "ignorePatterns": [
+    "legacy/",
+    "dist/",
+    "coverage/",
+    "reports/",
+    ".stryker-tmp/"
+  ]
 }

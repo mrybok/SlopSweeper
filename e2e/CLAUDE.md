@@ -12,6 +12,7 @@ Playwright runs the production build in an installed browser (Edge on Windows, C
 - A position the real solver gives up on takes a long game on a large board to reach. `toast.spec.ts` instead marks the worker's answers `partial` on their way to the page (`givesUpOnDemand`), which depends on the shape of `WorkerResponse`; change the two together.
 - Long presses go through the browser's touch input (`Input.dispatchTouchEvent`), not synthetic DOM events. This is still an emulated phone, not a real one.
 - `heuristics.spec.ts` is about the text on the solver as a page of the app: that the game survives a look at it, that no key reaches the board meanwhile, and that the pictures showing are the ones of the theme in use. It counts the pictures (seven diagrams, two views of the game); a picture added to the text changes those numbers.
+- `a11y.spec.ts` puts every state of the page (a game at each level of help, the settings, the three dialogs, a lost board, the text on the solver) through axe in both themes, against WCAG 2.1 A and AA. A new dialog, panel or page gets a test there. A finding is fixed, not switched off: for contrast that is a colour in `src/app.css`. The text is also checked 390 pixels wide, where its tables and code scroll sideways.
 - Every test fails if the page logs an error or throws.
 
 Look at layout changes in a browser as well; the tests check geometry, not appearance.
