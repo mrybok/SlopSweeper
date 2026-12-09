@@ -97,7 +97,9 @@ describe('renderMarkdown', () => {
 
   it('wraps a table, to scroll sideways', () => {
     const html = render('| A | B |\n| - | - |\n| 1 | 2 |\n');
-    expect(html).toMatch(/<div class="scroll"><table>[^]*<\/table><\/div>/);
+    expect(html).toMatch(
+      /<div class="scroll" tabindex="0"><table>[^]*<\/table><\/div>/,
+    );
   });
 });
 

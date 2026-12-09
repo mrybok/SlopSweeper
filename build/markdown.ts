@@ -132,7 +132,10 @@ export function renderMarkdown(source: string, options: RenderOptions): string {
       themed(light, dark, rest),
     )
     .replace(/<a href="(?!#)/g, '<a target="_blank" rel="noopener" href="')
-    .replace(/<table>/g, '<div class="scroll"><table>')
+    // A block of code or a table scrolls sideways where the page is narrower
+    // than it, which the keyboard can do only to something it can reach.
+    .replace(/<pre>/g, '<pre tabindex="0">')
+    .replace(/<table>/g, '<div class="scroll" tabindex="0"><table>')
     .replace(/<\/table>/g, '</table></div>');
 
   if (/<picture|<source|<img (?!class="only-)/.test(html)) {

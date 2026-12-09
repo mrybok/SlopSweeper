@@ -238,7 +238,7 @@
     padding: 0.2rem 0.7rem;
     border-radius: 2rem;
     background-color: color-mix(in srgb, var(--gold) 18%, transparent);
-    color: var(--gold);
+    color: var(--gold-text);
     font-size: 0.875rem;
     font-weight: 700;
   }

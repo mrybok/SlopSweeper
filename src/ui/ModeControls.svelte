@@ -415,7 +415,7 @@
     display: inline-flex;
     align-items: center;
     gap: 0.4rem;
-    color: var(--danger);
+    color: var(--danger-text);
   }
 
   p.note {

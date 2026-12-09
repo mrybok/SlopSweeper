@@ -33,10 +33,15 @@
   --accent-soft: light-dark(#e3edfd, #1a2b4d);
 
   --danger: light-dark(#d42a3a, #f0565f);
+  /* The same red as small text, which has to be read on a tinted ground:
+     darker on a pale one, paler on a dark one. */
+  --danger-text: light-dark(#c62232, #ff8087);
   /* The mine that went off, on a tile of `--danger`. */
   --on-danger: #ffffff;
   --success: light-dark(#0c8a5b, #34c38f);
   --gold: light-dark(#b97a0a, #f7b32b);
+  /* Gold as small text on a ground tinted with it. */
+  --gold-text: light-dark(#855600, #f7b32b);
 
   /* The board. Open tiles are the floor; closed ones stand on it. */
   --floor: light-dark(#f6f8fb, #101829);
@@ -300,7 +305,7 @@ kbd {
 /* A button that destroys something. */
 .btn.danger {
   border-color: var(--danger);
-  color: var(--danger);
+  color: var(--danger-text);
 }
 
 .btn.danger:hover:not(:disabled) {
