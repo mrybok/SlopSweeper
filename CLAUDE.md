@@ -10,7 +10,7 @@ Stack: Svelte 5 (runes, no SvelteKit) + TypeScript, built by Vite. The styles ar
 
 ## Commands
 
-Package manager is pnpm. `pnpm-workspace.yaml` sets `minimumReleaseAge: 10080`, so only package versions at least 7 days old install; do not lower or bypass it. GitHub Actions in `.github/workflows/` are pinned to commit SHAs for the same reason; when bumping one, pick a release at least 7 days old and look the SHA up, do not guess it.
+Package manager is pnpm. `pnpm-workspace.yaml` sets `minimumReleaseAge: 10080`, so only package versions at least 7 days old install; do not lower or bypass it. GitHub Actions in `.github/` are pinned to commit SHAs for the same reason; when bumping one, pick a release at least 7 days old and look the SHA up, do not guess it.
 
 - `pnpm dev` — dev server
 - `pnpm build` / `pnpm preview` — production build into `dist/` and serve it
@@ -20,7 +20,7 @@ Package manager is pnpm. `pnpm-workspace.yaml` sets `minimumReleaseAge: 10080`, 
 - `pnpm check` — svelte-check (type checking for `.ts` and `.svelte`), then `tsc` over `e2e/` and `playwright.config.ts`, over `sim/` and over `build/`
 - `pnpm lint` — oxlint (warnings do not fail it, but keep it clean)
 - `pnpm format` / `pnpm format:check` — Prettier
-- `pnpm verify` — format check, lint, type check, unit tests, build, and a 40-game run of the simulator on two threads (`sim:smoke`); run before committing. It does not run the browser tests. CI runs `pnpm verify` and then `pnpm e2e`, and so does the deploy workflow before it publishes.
+- `pnpm verify` — format check, lint, type check, unit tests, build, and a 40-game run of the simulator on two threads (`sim:smoke`); run before committing. It does not run the browser tests. The deploy workflow runs `pnpm verify` and then `pnpm e2e` on every push to `main` and publishes only if both pass; the CI workflow runs the same on pull requests. The steps are written once, in `.github/actions/checks/action.yml`.
 
 TypeScript is pinned to 6.x because svelte-check does not yet accept 7.x as a peer.
 
