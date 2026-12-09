@@ -12,7 +12,7 @@ import {
   showsFigures,
   timeKey,
 } from './assist';
-import { MODES } from './modes';
+import { PRESETS } from '../core/boards';
 import { blockedStorage, memoryStorage } from './testing/storage';
 
 describe('assist levels', () => {
@@ -60,36 +60,38 @@ describe('assist levels', () => {
 
 describe('timeKey', () => {
   it('keeps full help on the bare board key, as before levels existed', () => {
-    expect(timeKey(MODES.easy, 'full')).toBe('9x9x10');
+    expect(timeKey(PRESETS.easy, 'full')).toBe('9x9x10');
   });
 
   it('gives every other level a key of its own', () => {
-    expect(timeKey(MODES.easy, 'off')).toBe('9x9x10:off');
-    expect(timeKey(MODES.easy, 'hints')).toBe('9x9x10:hints');
-    expect(timeKey(MODES.easy, 'chances')).toBe('9x9x10:chances');
-    expect(timeKey(MODES.easy, 'chances', true, 'area')).toBe(
+    expect(timeKey(PRESETS.easy, 'off')).toBe('9x9x10:off');
+    expect(timeKey(PRESETS.easy, 'hints')).toBe('9x9x10:hints');
+    expect(timeKey(PRESETS.easy, 'chances')).toBe('9x9x10:chances');
+    expect(timeKey(PRESETS.easy, 'chances', true, 'area')).toBe(
       '9x9x10:chances+hint+area',
     );
   });
 
   it('gives games with a hint a key of their own, at every level', () => {
-    expect(timeKey(MODES.easy, 'full', true)).toBe('9x9x10+hint');
-    expect(timeKey(MODES.easy, 'hints', true)).toBe('9x9x10:hints+hint');
+    expect(timeKey(PRESETS.easy, 'full', true)).toBe('9x9x10+hint');
+    expect(timeKey(PRESETS.easy, 'hints', true)).toBe('9x9x10:hints+hint');
     // Without one, the key is what it was before hints were told apart.
-    expect(timeKey(MODES.easy, 'full', false)).toBe('9x9x10');
-    expect(timeKey(MODES.easy, 'hints', false)).toBe('9x9x10:hints');
+    expect(timeKey(PRESETS.easy, 'full', false)).toBe('9x9x10');
+    expect(timeKey(PRESETS.easy, 'hints', false)).toBe('9x9x10:hints');
   });
 
   it('gives games whose first click keeps an area clear a key of their own', () => {
-    expect(timeKey(MODES.easy, 'full', false, 'area')).toBe('9x9x10+area');
-    expect(timeKey(MODES.easy, 'full', true, 'area')).toBe('9x9x10+hint+area');
-    expect(timeKey(MODES.easy, 'off', false, 'area')).toBe('9x9x10:off+area');
-    expect(timeKey(MODES.easy, 'hints', true, 'area')).toBe(
+    expect(timeKey(PRESETS.easy, 'full', false, 'area')).toBe('9x9x10+area');
+    expect(timeKey(PRESETS.easy, 'full', true, 'area')).toBe(
+      '9x9x10+hint+area',
+    );
+    expect(timeKey(PRESETS.easy, 'off', false, 'area')).toBe('9x9x10:off+area');
+    expect(timeKey(PRESETS.easy, 'hints', true, 'area')).toBe(
       '9x9x10:hints+hint+area',
     );
     // Under the first rule the game had, the key is what it always was.
-    expect(timeKey(MODES.easy, 'full', false, 'tile')).toBe('9x9x10');
-    expect(timeKey(MODES.easy, 'hints', true, 'tile')).toBe(
+    expect(timeKey(PRESETS.easy, 'full', false, 'tile')).toBe('9x9x10');
+    expect(timeKey(PRESETS.easy, 'hints', true, 'tile')).toBe(
       '9x9x10:hints+hint',
     );
   });

@@ -1,15 +1,12 @@
 import { parseArgs } from 'node:util';
+import { PRESETS } from '../src/core/boards';
 import { createGame } from '../src/core/game';
 import { openingOf, POLICIES, policyNamed } from '../src/core/policy';
 import { START_RULES } from '../src/core/types';
 import type { BoardConfig, StartRule } from '../src/core/types';
 
 /** The game's own boards, under the names its settings use. */
-const BOARDS = new Map<string, BoardConfig>([
-  ['easy', { rows: 9, cols: 9, mines: 10 }],
-  ['normal', { rows: 16, cols: 16, mines: 40 }],
-  ['difficult', { rows: 16, cols: 30, mines: 99 }],
-]);
+const BOARDS = new Map<string, BoardConfig>(Object.entries(PRESETS));
 
 /** Seeds are unsigned 32-bit integers. */
 const MAX_SEED = 0xffff_ffff;

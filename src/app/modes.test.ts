@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { PRESETS } from '../core/boards';
 import {
   bestTimeKey,
   clampConfig,
@@ -7,23 +8,22 @@ import {
   maxMines,
   minSize,
   modeName,
-  MODES,
   presetConfig,
 } from './modes';
 import { formatTime, TIME_LIMIT_MS } from './time';
 
 describe('modes', () => {
   it('has the three preset boards', () => {
-    expect(MODES.easy).toEqual({ rows: 9, cols: 9, mines: 10 });
-    expect(MODES.normal).toEqual({ rows: 16, cols: 16, mines: 40 });
-    expect(MODES.difficult).toEqual({ rows: 16, cols: 30, mines: 99 });
+    expect(PRESETS.easy).toEqual({ rows: 9, cols: 9, mines: 10 });
+    expect(PRESETS.normal).toEqual({ rows: 16, cols: 16, mines: 40 });
+    expect(PRESETS.difficult).toEqual({ rows: 16, cols: 30, mines: 99 });
   });
 
   it('turns the difficult board to fit the screen', () => {
     expect(difficultConfig(true)).toEqual({ rows: 16, cols: 30, mines: 99 });
     expect(difficultConfig(false)).toEqual({ rows: 30, cols: 16, mines: 99 });
     expect(presetConfig('difficult', false)).toEqual(difficultConfig(false));
-    expect(presetConfig('easy', false)).toEqual(MODES.easy);
+    expect(presetConfig('easy', false)).toEqual(PRESETS.easy);
   });
 
   it('keys a board the same whichever way round it is', () => {
@@ -34,8 +34,8 @@ describe('modes', () => {
   });
 
   it('names boards', () => {
-    expect(modeName(MODES.easy)).toBe('EASY');
-    expect(modeName(MODES.normal)).toBe('NORMAL');
+    expect(modeName(PRESETS.easy)).toBe('EASY');
+    expect(modeName(PRESETS.normal)).toBe('NORMAL');
     expect(modeName(difficultConfig(true))).toBe('DIFFICULT');
     expect(modeName(difficultConfig(false))).toBe('DIFFICULT');
     expect(modeName({ rows: 9, cols: 9, mines: 11 })).toBe('CUSTOM');
@@ -69,7 +69,7 @@ describe('modes', () => {
       cols: 9,
       mines: 72,
     });
-    for (const board of Object.values(MODES)) {
+    for (const board of Object.values(PRESETS)) {
       expect(clampConfig(board, 'area')).toEqual(board);
     }
   });
@@ -90,7 +90,7 @@ describe('modes', () => {
       cols: 6,
       mines: 3,
     });
-    expect(clampConfig(MODES.normal)).toEqual(MODES.normal);
+    expect(clampConfig(PRESETS.normal)).toEqual(PRESETS.normal);
   });
 });
 

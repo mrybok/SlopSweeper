@@ -1,7 +1,8 @@
 import type { BoardConfig, StartRule } from '../core/types';
 import type { StorageLike } from './bestTimes';
-import { bestTimeKey, clampConfig, MODES, presetConfig } from './modes';
-import type { PresetId } from './modes';
+import { PRESETS } from '../core/boards';
+import { bestTimeKey, clampConfig, presetConfig } from './modes';
+import type { PresetId } from '../core/boards';
 
 /** Which board button of the settings panel is lit. */
 export type BoardMode = PresetId | 'custom';
@@ -17,7 +18,7 @@ export interface BoardChoice {
 
 export const DEFAULT_MODE: PresetId = 'easy';
 
-const PRESET_IDS = Object.keys(MODES) as PresetId[];
+const PRESET_IDS = Object.keys(PRESETS) as PresetId[];
 
 function isPresetId(value: unknown): value is PresetId {
   return PRESET_IDS.includes(value as PresetId);
@@ -26,7 +27,7 @@ function isPresetId(value: unknown): value is PresetId {
 /** The preset a board matches, whichever way round it is; custom if none. */
 export function modeOf(config: BoardConfig): BoardMode {
   const key = bestTimeKey(config);
-  return PRESET_IDS.find((id) => bestTimeKey(MODES[id]) === key) ?? 'custom';
+  return PRESET_IDS.find((id) => bestTimeKey(PRESETS[id]) === key) ?? 'custom';
 }
 
 /** Where the chosen board is remembered between visits. */

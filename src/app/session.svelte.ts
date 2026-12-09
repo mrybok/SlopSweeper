@@ -36,7 +36,7 @@ import type { StorageLike } from './bestTimes';
 import { DEFAULT_MODE, loadBoard, modeOf, saveBoard } from './board';
 import type { BoardMode } from './board';
 import { clampConfig, presetConfig } from './modes';
-import type { PresetId } from './modes';
+import type { PresetId } from '../core/boards';
 import {
   clearResults,
   getTally,

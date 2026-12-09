@@ -6,14 +6,15 @@ import {
   modeOf,
   saveBoard,
 } from './board';
-import { difficultConfig, MAX_SIZE, MODES } from './modes';
+import { PRESETS } from '../core/boards';
+import { difficultConfig, MAX_SIZE } from './modes';
 import { blockedStorage, memoryStorage } from './testing/storage';
 
 /** Storage holding `stored` as the remembered value, or nothing. */
 const holding = (stored?: string) =>
   memoryStorage(stored === undefined ? {} : { [BOARD_STORAGE_KEY]: stored });
 
-const EASY = { mode: 'easy', config: MODES.easy };
+const EASY = { mode: 'easy', config: PRESETS.easy };
 
 /** A custom board as it is remembered. */
 const customBoard = (rows: number, cols: number, mines: number): string =>
@@ -27,8 +28,8 @@ describe('the chosen board', () => {
   });
 
   it('takes the name of the preset its size matches, either way round', () => {
-    expect(modeOf(MODES.easy)).toBe('easy');
-    expect(modeOf(MODES.normal)).toBe('normal');
+    expect(modeOf(PRESETS.easy)).toBe('easy');
+    expect(modeOf(PRESETS.normal)).toBe('normal');
     expect(modeOf(difficultConfig(true))).toBe('difficult');
     expect(modeOf(difficultConfig(false))).toBe('difficult');
     expect(modeOf({ rows: 9, cols: 9, mines: 11 })).toBe('custom');
@@ -36,13 +37,13 @@ describe('the chosen board', () => {
 
   it('is remembered by name when it is a preset', () => {
     const storage = memoryStorage();
-    saveBoard({ mode: 'normal', config: MODES.normal }, storage);
+    saveBoard({ mode: 'normal', config: PRESETS.normal }, storage);
     expect(JSON.parse(storage.getItem(BOARD_STORAGE_KEY)!)).toEqual({
       mode: 'normal',
     });
     expect(loadBoard(storage, true)).toEqual({
       mode: 'normal',
-      config: MODES.normal,
+      config: PRESETS.normal,
     });
   });
 

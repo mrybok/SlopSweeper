@@ -33,6 +33,7 @@ src/
   core/         pure TypeScript: no DOM, no Svelte, no Date, no Math.random
     types.ts    BoardConfig, BoardView, GameState, cell constants
     board.ts    index/row/col conversion, neighbours
+    boards.ts   the preset boards (easy, normal, difficult)
     rng.ts      seeded PRNG (mulberry32)
     game.ts     createGame, reveal, toggleFlag, chord, forfeit, toView
     solver/     exact mine probabilities from a view; solver/testing/ is for tests only

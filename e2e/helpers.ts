@@ -1,5 +1,6 @@
 import { test as base, expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
+import { PRESETS } from '../src/core/boards';
 import { neighbours } from '../src/core/board';
 import { createGame, reveal, toggleFlag, toView } from '../src/core/game';
 import { needsGuess, solve } from '../src/core/solver';
@@ -30,7 +31,7 @@ export const test = base.extend<{ failOnPageErrors: void }>({
 
 export { expect };
 
-export const EASY: BoardConfig = { rows: 9, cols: 9, mines: 10 };
+export const EASY: BoardConfig = PRESETS.easy;
 /** The tile every test opens first: the middle of the easy board. */
 export const FIRST: TileIndex = 40;
 

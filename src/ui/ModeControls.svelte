@@ -4,15 +4,15 @@
     ASSIST_LABELS,
     ASSIST_LEVELS,
   } from '../app/assist';
+  import { PRESETS } from '../core/boards';
   import {
     defaultMines,
     maxMines,
     MAX_SIZE,
     MIN_MINES,
     minSize,
-    MODES,
   } from '../app/modes';
-  import type { PresetId } from '../app/modes';
+  import type { PresetId } from '../core/boards';
   import { DEFAULT_SAFETY, SAFETY_STEP } from '../app/safety';
   import type { GameSession } from '../app/session.svelte';
   import { START_DESCRIPTIONS, START_LABELS } from '../app/start';
@@ -39,7 +39,7 @@
 
   let { session, onplay, shown = true }: Props = $props();
 
-  const PRESETS: { id: PresetId; label: string }[] = [
+  const PRESET_BUTTONS: { id: PresetId; label: string }[] = [
     { id: 'easy', label: 'Easy' },
     { id: 'normal', label: 'Normal' },
     { id: 'difficult', label: 'Difficult' },
@@ -53,7 +53,7 @@
 
   /** A preset's size, as a tooltip. */
   function describe(id: PresetId): string {
-    const { rows, cols, mines } = MODES[id];
+    const { rows, cols, mines } = PRESETS[id];
     return `${rows} × ${cols}, ${mines} mines`;
   }
 
@@ -167,7 +167,7 @@
     </button>
   </div>
   <div class="segmented" role="group" aria-labelledby="boardLabel">
-    {#each PRESETS as preset (preset.id)}
+    {#each PRESET_BUTTONS as preset (preset.id)}
       <button
         type="button"
         aria-pressed={mode === preset.id}

@@ -1,15 +1,9 @@
 import { maxMines as mostMines } from '../core/board';
+import { PRESETS } from '../core/boards';
+import type { PresetId } from '../core/boards';
 import type { BoardConfig, StartRule } from '../core/types';
 
-export type PresetId = 'easy' | 'normal' | 'difficult';
 export type ModeName = 'EASY' | 'NORMAL' | 'DIFFICULT' | 'CUSTOM';
-
-/** The preset boards. `difficult` is given in landscape; see `presetConfig`. */
-export const MODES: Readonly<Record<PresetId, BoardConfig>> = {
-  easy: { rows: 9, cols: 9, mines: 10 },
-  normal: { rows: 16, cols: 16, mines: 40 },
-  difficult: { rows: 16, cols: 30, mines: 99 },
-};
 
 /** Limits of the custom sliders. */
 export const MAX_SIZE = 30;
@@ -26,13 +20,13 @@ export function minSize(start: StartRule = 'tile'): number {
 /** The difficult board, turned to fit the screen: 16×30 wide, 30×16 tall. */
 export function difficultConfig(landscape: boolean): BoardConfig {
   return landscape
-    ? MODES.difficult
-    : { rows: 30, cols: 16, mines: MODES.difficult.mines };
+    ? PRESETS.difficult
+    : { rows: 30, cols: 16, mines: PRESETS.difficult.mines };
 }
 
 /** The board for a preset on a screen of the given orientation. */
 export function presetConfig(id: PresetId, landscape: boolean): BoardConfig {
-  return id === 'difficult' ? difficultConfig(landscape) : MODES[id];
+  return id === 'difficult' ? difficultConfig(landscape) : PRESETS[id];
 }
 
 /**
@@ -46,9 +40,9 @@ export function bestTimeKey(config: BoardConfig): string {
 }
 
 const NAMES = new Map<string, ModeName>([
-  [bestTimeKey(MODES.easy), 'EASY'],
-  [bestTimeKey(MODES.normal), 'NORMAL'],
-  [bestTimeKey(MODES.difficult), 'DIFFICULT'],
+  [bestTimeKey(PRESETS.easy), 'EASY'],
+  [bestTimeKey(PRESETS.normal), 'NORMAL'],
+  [bestTimeKey(PRESETS.difficult), 'DIFFICULT'],
 ]);
 
 /** A custom board that happens to match a preset takes the preset's name. */

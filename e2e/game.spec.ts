@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { PRESETS } from '../src/core/boards';
 import { neighbours } from '../src/core/board';
 import {
   chord,
@@ -336,7 +337,7 @@ test.describe('modes and sizing', () => {
   test('a reload keeps the chosen board and starts a new game on it', async ({
     page,
   }) => {
-    const normal = { rows: 16, cols: 16, mines: 40 };
+    const normal = PRESETS.normal;
     await start(page, { assist: 'off' });
     await openPanel(page);
     await settingsPanel(page).getByRole('button', { name: 'Normal' }).click();
