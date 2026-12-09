@@ -522,9 +522,7 @@ export class GameSession {
    */
   resetBestTime(): void {
     resetBestTime(this.#recordKey(), this.#storage);
-    if (this.outcome !== null) {
-      this.outcome = { ...this.outcome, bestMs: null, isNewBest: false };
-    }
+    this.#patchOutcome({ bestMs: null, isNewBest: false });
   }
 
   /**
@@ -534,9 +532,7 @@ export class GameSession {
    */
   resetTally(): void {
     resetTally(this.#recordKey(), this.#storage);
-    if (this.outcome !== null) {
-      this.outcome = { ...this.outcome, tally: NO_GAMES };
-    }
+    this.#patchOutcome({ tally: NO_GAMES });
   }
 
   /**
@@ -547,14 +543,7 @@ export class GameSession {
   resetRecords(): void {
     clearBestTimes(this.#storage);
     clearResults(this.#storage);
-    if (this.outcome !== null) {
-      this.outcome = {
-        ...this.outcome,
-        bestMs: null,
-        isNewBest: false,
-        tally: NO_GAMES,
-      };
-    }
+    this.#patchOutcome({ bestMs: null, isNewBest: false, tally: NO_GAMES });
   }
 
   /**
@@ -564,6 +553,11 @@ export class GameSession {
   #hintSafety(): number | null {
     if (this.assist === 'chances') return null;
     return this.assist === 'full' ? this.safety : DEFAULT_SAFETY;
+  }
+
+  /** Changes the result that is showing, if one is. */
+  #patchOutcome(change: Partial<Outcome>): void {
+    if (this.outcome !== null) this.outcome = { ...this.outcome, ...change };
   }
 
   /** What the finished game is kept under, or else the game in play. */
@@ -695,7 +689,8 @@ export class GameSession {
 
     const assist = this.assistUsed;
     const { hinted, hints, cheated } = this;
-    const key = timeKey(this.game.config, assist, hinted, this.start);
+    // No result yet, so this is the key of the game that has just ended.
+    const key = this.#recordKey();
     const won = this.game.status === 'won';
     // A game the solver played in is neither won nor lost: the count and the
     // best time it is shown beside are those of the games played by hand.
