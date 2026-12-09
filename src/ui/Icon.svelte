@@ -4,7 +4,6 @@
 </script>
 
 <span class="icon" aria-hidden="true">
-  <!-- eslint-disable-next-line svelte/no-at-html-tags -->
   {@html svg}
 </span>
 

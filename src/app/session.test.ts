@@ -1352,14 +1352,17 @@ describe('GameSession solver help', () => {
   });
 
   it('weighs the figures at full help only, and not at full safety', () => {
-    const weighs = (options: SessionOptions): boolean =>
-      setup(TIED, instantClient, options).session.weighs;
-    expect(weighs({})).toBe(true);
-    expect(weighs({ safety: 100 })).toBe(false);
-    expect(weighs({ assist: 'chances' })).toBe(false);
-    expect(weighs({ assist: 'chances', safety: 0 })).toBe(false);
-    expect(weighs({ assist: 'hints' })).toBe(false);
-    expect(weighs({ assist: 'off' })).toBe(false);
+    const cases: [SessionOptions, boolean][] = [
+      [{}, true],
+      [{ safety: 100 }, false],
+      [{ assist: 'chances' }, false],
+      [{ assist: 'chances', safety: 0 }, false],
+      [{ assist: 'hints' }, false],
+      [{ assist: 'off' }, false],
+    ];
+    for (const [options, weighs] of cases) {
+      expect(setup(TIED, instantClient, options).session.weighs).toBe(weighs);
+    }
   });
 
   it('flags the proven mines as soon as full help is switched on', async () => {

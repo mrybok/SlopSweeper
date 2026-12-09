@@ -56,6 +56,13 @@ const expectedShades = Object.fromEntries(
   rated.map((i) => [i, shadeOf(solver.probabilities[i]!)]),
 );
 const noShades = Object.fromEntries(closed.map((i) => [i, '']));
+const hinted = (page: Page): Locator => page.locator(HINTED);
+const hintedIndex = async (page: Page): Promise<number> =>
+  Number(await hinted(page).getAttribute('data-index'));
+const askForHint = async (page: Page): Promise<void> => {
+  await page.getByRole('button', { name: 'Hint', exact: true }).click();
+  await expect(hinted(page)).toHaveCount(1);
+};
 
 test.describe('solver help', () => {
   test('full help: the page shows the figures the solver computes, and flags its mines', async ({
@@ -137,10 +144,10 @@ test.describe('solver help', () => {
     expect(await flagged(page)).toEqual([]);
 
     await page.keyboard.press('Enter');
-    const hinted = page.locator(HINTED);
-    await expect(hinted).toHaveCount(1);
+    const lit = hinted(page);
+    await expect(lit).toHaveCount(1);
     expect(hintTiles(view, solver)).toContain(
-      Number(await hinted.getAttribute('data-index')),
+      Number(await lit.getAttribute('data-index')),
     );
     // The hint is all there is to see: still no shade and no figure.
     await expect(page.locator('.chance')).toHaveCount(0);
@@ -407,31 +414,24 @@ test.describe('a hint goes by the level of solver help', () => {
   } | null = null;
   const guess = (): NonNullable<typeof found> => {
     if (found === null) {
-      const seed = findSeed((state, solver) => {
-        if (solver.status !== 'ok' || solver.safe.length > 0) return false;
+      const seed = findSeed((state, answer) => {
+        if (answer.status !== 'ok' || answer.safe.length > 0) return false;
         const seen = toView(state);
         // Most first clicks show one number and no more, and the rules
         // hardly ever part there: not worth the many solves it takes to see.
         if (seen.cells.filter((cell) => cell !== CLOSED).length < 2) {
           return false;
         }
-        const best = hintTiles(seen, solver);
+        const best = hintTiles(seen, answer);
         return [
-          hintTiles(seen, solver, 100),
-          chanceHintTiles(seen, solver),
+          hintTiles(seen, answer, 100),
+          chanceHintTiles(seen, answer),
         ].every((others) => best.every((i) => !others.includes(i)));
       });
       const position = toView(opened(seed));
       found = { seed, position, solved: solve(position) };
     }
     return found;
-  };
-  const hinted = (page: Page): Locator => page.locator(HINTED);
-  const hintedIndex = async (page: Page): Promise<number> =>
-    Number(await hinted(page).getAttribute('data-index'));
-  const askForHint = async (page: Page): Promise<void> => {
-    await page.getByRole('button', { name: 'Hint', exact: true }).click();
-    await expect(hinted(page)).toHaveCount(1);
   };
 
   test('where the tiles show the risk, by the weights of the slider', async ({

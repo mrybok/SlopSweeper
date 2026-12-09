@@ -50,7 +50,6 @@
     {#if html !== null}
       <!-- Made from a file of this repository when the app is built, never
            from anything a player enters. -->
-      <!-- eslint-disable-next-line svelte/no-at-html-tags -->
       <article>{@html html}</article>
     {:else if failed}
       <p role="alert">The text could not be loaded. Check the connection.</p>

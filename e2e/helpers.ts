@@ -34,6 +34,9 @@ export const EASY: BoardConfig = { rows: 9, cols: 9, mines: 10 };
 /** The tile every test opens first: the middle of the easy board. */
 export const FIRST: TileIndex = 40;
 
+// The keys are written out here because nothing outside `src/core/` may be
+// imported. That makes these tests the ones that hold the literal strings: a
+// renamed key would lose a player's settings and records.
 export const ASSIST_STORAGE_KEY = 'websweeper:assist:v1';
 export const SAFETY_STORAGE_KEY = 'websweeper:safety:v1';
 export const START_STORAGE_KEY = 'websweeper:start:v1';
@@ -83,7 +86,7 @@ export function findSeed(
 }
 
 /** A seed whose opening leaves some tiles proven mines and some uncertain. */
-export const SEED = findSeed((game, solver) => {
+export const SEED = findSeed((_game, solver) => {
   const uncertain = solver.probabilities.filter((p) => p > 0 && p < 1).length;
   return solver.status === 'ok' && solver.mines.length >= 2 && uncertain >= 5;
 });
@@ -92,7 +95,7 @@ export const SEED = findSeed((game, solver) => {
  * A seed whose opening proves no tile safe, so that the next move is a guess
  * and progress has something to say.
  */
-export const GUESS_SEED = findSeed((game, solver) => {
+export const GUESS_SEED = findSeed((_game, solver) => {
   const uncertain = solver.probabilities.filter((p) => p > 0 && p < 1).length;
   return solver.status === 'ok' && solver.safe.length === 0 && uncertain >= 5;
 });

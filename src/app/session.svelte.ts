@@ -233,7 +233,8 @@ export class GameSession {
   /**
    * Whether the figures on the tiles are the chance of a mine weighed
    * against progress, and not that chance alone: at full help, with some
-   * weight on progress.
+   * weight on progress. It is also when a solve asks for the progress
+   * chances: they cost many solves, so they are not worked out for nothing.
    */
   readonly weighs = $derived.by(
     () => this.assist === 'full' && this.safety < 100,
@@ -602,7 +603,7 @@ export class GameSession {
     const generation = ++this.#generation;
     this.solving = true;
     if (!again) this.#answered = false;
-    this.#progressAsked = this.#wantsProgress();
+    this.#progressAsked = this.weighs;
     void this.#client.solve(this.view, this.#progressAsked).then((solved) => {
       // `null` means overtaken or cancelled; so does an old generation.
       if (solved === null || generation !== this.#generation) return;
@@ -617,21 +618,12 @@ export class GameSession {
   }
 
   /**
-   * Whether the tiles show anything that needs the progress chances. They
-   * cost many solves, so they are not worked out for nothing: only full
-   * help shows a figure they are part of.
-   */
-  #wantsProgress(): boolean {
-    return this.weighs;
-  }
-
-  /**
    * Solves the position again when its progress chances have become wanted
    * since it was solved: full help was switched on, or safety moved off 100.
    */
   #askForProgress(): void {
     if (this.game.status !== 'playing') return;
-    if (this.#progressAsked || !this.#wantsProgress()) return;
+    if (this.#progressAsked || !this.weighs) return;
     // An answer still on its way is overtaken, and its flags come with this.
     this.#requestSolve(this.#answered);
   }

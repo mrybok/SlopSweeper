@@ -178,7 +178,8 @@ export function policyNamed(name: string): NamedPolicy | undefined {
 
 /**
  * The policies that can be played by name, as the simulator in `sim/` does.
- * A new heuristic is added here and measured against `endgame-corner`.
+ * A new heuristic is added here and measured against `trade-corner`, which
+ * plays as the hint does.
  */
 export const POLICIES: ReadonlyMap<string, NamedPolicy> = new Map([
   [
@@ -266,8 +267,7 @@ export const POLICIES: ReadonlyMap<string, NamedPolicy> = new Map([
       guess: opening(corner, lookahead(progressLayouts)),
     },
   ],
-  // Trying everything once few layouts are left. New heuristics are
-  // measured against `endgame-corner`.
+  // Trying everything once few layouts are left.
   [
     'endgame-corner',
     {
