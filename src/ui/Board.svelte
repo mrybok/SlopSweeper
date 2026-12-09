@@ -1,6 +1,7 @@
 <script lang="ts">
   import { showsFigures } from '../app/assist';
   import type { GameSession } from '../app/session.svelte';
+  import { colOf, rowOf } from '../core/board';
   import { riskFigure } from '../core/policy/risk';
   import { CLOSED } from '../core/types';
   import { joinFigures } from './groups';
@@ -234,8 +235,8 @@
     {#each indices as index (index)}
       <Tile
         {index}
-        row={Math.floor(index / view.cols)}
-        col={index % view.cols}
+        row={rowOf(view, index)}
+        col={colOf(view, index)}
         cell={view.cells[index]!}
         risk={risk(index)}
         weighed={progress !== null}
