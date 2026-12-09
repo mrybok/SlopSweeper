@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { imageSize, renderMarkdown, slug } from './markdown';
+import { imageSize, markdown, renderMarkdown, slug } from './markdown';
 import type { RenderOptions } from './markdown';
 
 const OPTIONS: RenderOptions = {
@@ -116,6 +117,70 @@ describe('imageSize', () => {
 
   it('says so when it cannot', () => {
     expect(() => imageSize('README.md')).toThrow(/size/);
+  });
+});
+
+/** Runs the plugin's `transform` the way Vite would, from `root`. */
+async function transform(source: string, id: string, root = process.cwd()) {
+  const plugin = markdown({ files: 'https://example.test/repo/blob/main/' });
+  const { configResolved, transform: hook } = plugin;
+  if (typeof configResolved !== 'function' || typeof hook !== 'function') {
+    throw new Error('the plugin has no such hook');
+  }
+  const watched: string[] = [];
+  await configResolved.call(null as never, { root } as never);
+  const result = await hook.call(
+    { addWatchFile: (file: string) => watched.push(file) } as never,
+    source,
+    id,
+    {} as never,
+  );
+  const code =
+    typeof result === 'object' && result !== null ? result.code : null;
+  return { code, watched };
+}
+
+describe('the plugin', () => {
+  it('leaves a file that is not markdown alone', async () => {
+    const { code } = await transform('# Not this', resolve('src/main.ts'));
+    expect(code).toBeNull();
+  });
+
+  it('makes a markdown file a module of its HTML, importing its pictures', async () => {
+    const source = ['# Title', '', '[The notes](CLAUDE.md)', '', PICTURE]
+      .join('\n')
+      .replaceAll('figures/a-', 'heuristics/ladder-');
+    const { code, watched } = await transform(
+      source,
+      `${resolve('docs/page.md')}?import`,
+    );
+    expect(code).toContain(
+      'import image0 from "./heuristics/ladder-light.svg?no-inline";',
+    );
+    expect(code).toContain(
+      'import image1 from "./heuristics/ladder-dark.svg?no-inline";',
+    );
+    // The addresses are the imports, joined into the text of the HTML.
+    expect(code).toMatch(
+      /export default ".*" \+ image0 \+ ".*" \+ image1 \+ "/,
+    );
+    expect(code).toContain('<h1 id=\\"title\\">Title</h1>');
+    expect(code).toContain(
+      'https://example.test/repo/blob/main/docs/CLAUDE.md',
+    );
+    expect(watched).toEqual([
+      resolve('docs/heuristics/ladder-light.svg'),
+      resolve('docs/heuristics/ladder-dark.svg'),
+    ]);
+  });
+
+  it('reads a file at the root of the repository as being there', async () => {
+    const { code } = await transform(
+      '[The notes](CLAUDE.md)',
+      resolve('docs/page.md'),
+      resolve('docs'),
+    );
+    expect(code).toContain('https://example.test/repo/blob/main/CLAUDE.md');
   });
 });
 

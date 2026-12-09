@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  browserStorage,
   loadChoice,
   readItem,
   readJson,
@@ -15,6 +16,38 @@ const isColour = (value: unknown): value is 'red' | 'blue' =>
   value === 'red' || value === 'blue';
 const wholeNumber = (value: unknown): number | null =>
   typeof value === 'number' && Number.isInteger(value) ? value : null;
+
+describe('browserStorage', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('is the storage of the browser, where there is one', () => {
+    const { storage } = memoryStore();
+    vi.stubGlobal('localStorage', storage);
+    expect(browserStorage()).toBe(storage);
+  });
+
+  it('is null where there is none, and where asking for it throws', () => {
+    vi.stubGlobal('localStorage', undefined);
+    expect(browserStorage()).toBeNull();
+
+    vi.unstubAllGlobals();
+    const before = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      get() {
+        throw new Error('blocked');
+      },
+    });
+    try {
+      expect(browserStorage()).toBeNull();
+    } finally {
+      if (before) Object.defineProperty(globalThis, 'localStorage', before);
+      else Reflect.deleteProperty(globalThis, 'localStorage');
+    }
+  });
+});
 
 describe('storage', () => {
   it('reads, writes and removes one entry and no other', () => {

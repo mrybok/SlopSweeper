@@ -61,6 +61,12 @@ describe('pairedDifference', () => {
     expect(interval.high).toBeCloseTo(0.18402, 4);
   });
 
+  it('says nothing either way of no games at all', () => {
+    expect(
+      pairedDifference({ both: 0, onlyA: 0, onlyB: 0, neither: 0 }),
+    ).toEqual({ difference: 0, interval: { low: -1, high: 1 } });
+  });
+
   it('changes sign when the two are swapped', () => {
     const one = pairedDifference({ both: 7, onlyA: 9, onlyB: 2, neither: 4 });
     const other = pairedDifference({ both: 7, onlyA: 2, onlyB: 9, neither: 4 });
