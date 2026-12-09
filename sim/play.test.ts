@@ -5,7 +5,7 @@ import type { GuessPolicy } from '../src/core/policy';
 import { solve } from '../src/core/solver';
 import { CLOSED } from '../src/core/types';
 import type { BoardConfig } from '../src/core/types';
-import { playGame, playRange } from './play';
+import { emptyRecords, fileRecords, playGame, playRange } from './play';
 
 const EASY: BoardConfig = { rows: 9, cols: 9, mines: 10 };
 const first = POLICIES.get('first')!.guess;
@@ -103,7 +103,7 @@ function pickedEarlier(): { policy: GuessPolicy; opened: () => boolean } {
 }
 
 const wins = (policy: GuessPolicy): number =>
-  playRange(EASY, policy, 1, 60).won.reduce((sum, won) => sum + won, 0);
+  playRange(EASY, 1, 60, policy).won.reduce((sum, won) => sum + won, 0);
 
 describe('playGame', () => {
   it('plays the first policy as the reference loop does', () => {
@@ -245,7 +245,7 @@ describe('the rule of the first click', () => {
   });
 
   it('reaches every game of a range', () => {
-    const records = playRange(EASY, random, 5, 12, {}, 'area');
+    const records = playRange(EASY, 5, 12, random, {}, 'area');
     for (let game = 0; game < 12; game++) {
       const record = playGame(EASY, 5 + game, random, {}, 'area');
       expect(records.won[game]).toBe(record.won ? 1 : 0);
@@ -256,7 +256,7 @@ describe('the rule of the first click', () => {
 
 describe('playRange', () => {
   it('holds one game per seed, in seed order', () => {
-    const records = playRange(EASY, random, 5, 12);
+    const records = playRange(EASY, 5, 12, random);
     expect(records.won).toHaveLength(12);
     for (let game = 0; game < 12; game++) {
       const record = playGame(EASY, 5 + game, random);
@@ -267,5 +267,16 @@ describe('playRange', () => {
       expect(records.solves[game]).toBe(record.solves);
       expect(records.partial[game]).toBe(record.partial);
     }
+  });
+});
+
+describe('fileRecords', () => {
+  it('puts every counter of a run where its games belong', () => {
+    const all = playRange(EASY, 5, 12, random);
+    const target = emptyRecords(12);
+    // The second half first, as workers may finish in any order.
+    fileRecords(target, playRange(EASY, 11, 6, random), 6);
+    fileRecords(target, playRange(EASY, 5, 6, random), 0);
+    expect(target).toEqual(all);
   });
 });

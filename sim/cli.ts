@@ -12,7 +12,7 @@ import { POLICIES, policyNamed } from '../src/core/policy';
 import type { BoardConfig, StartRule } from '../src/core/types';
 import { parseOptions, USAGE, UsageError } from './options';
 import type { SimOptions } from './options';
-import { emptyRecords, playRange } from './play';
+import { emptyRecords, fileRecords, playRange } from './play';
 import type { RangeRecords } from './play';
 import { runTasks } from './pool';
 import type { Spawn } from './pool';
@@ -55,9 +55,9 @@ function serve(): void {
     port.postMessage(
       playRange(
         setup.config,
-        policy,
         seed,
         task.count,
+        policy,
         solveOptions,
         setup.start,
       ),
@@ -116,12 +116,7 @@ async function run(options: SimOptions): Promise<void> {
   await runTasks(tasks, threads, spawn, (index, result) => {
     const task = tasks[index]!;
     const target = records[task.policy]!;
-    target.won.set(result.won, task.offset);
-    target.guesses.set(result.guesses, task.offset);
-    target.tied.set(result.tied, task.offset);
-    target.equals.set(result.equals, task.offset);
-    target.solves.set(result.solves, task.offset);
-    target.partial.set(result.partial, task.offset);
+    fileRecords(target, result, task.offset);
     played += task.count;
     if (showProgress) process.stderr.write(`\r${played} of ${total} games`);
   });

@@ -84,7 +84,11 @@ export function playGame(
   return record;
 }
 
-/** The records of a run of games, one entry per game. */
+/**
+ * The records of a run of games, one entry per game: a `GameRecord` field by
+ * field. A new counter is added to the two and to `emptyRecords`; filing and
+ * copying go by the fields that are there.
+ */
 export interface RangeRecords {
   won: Uint8Array;
   guesses: Uint16Array;
@@ -105,24 +109,31 @@ export function emptyRecords(games: number): RangeRecords {
   };
 }
 
+const FIELDS = Object.keys(emptyRecords(0)) as (keyof RangeRecords)[];
+
+/** Puts the records of a run into `target`, from game `offset` on. */
+export function fileRecords(
+  target: RangeRecords,
+  part: RangeRecords,
+  offset: number,
+): void {
+  for (const field of FIELDS) target[field].set(part[field], offset);
+}
+
 /** Plays the games with seeds `firstSeed` to `firstSeed + count - 1`. */
 export function playRange(
   config: BoardConfig,
-  policy: GuessPolicy,
   firstSeed: number,
   count: number,
+  policy: GuessPolicy,
   options: SolveOptions = {},
   start: StartRule = 'tile',
 ): RangeRecords {
   const records = emptyRecords(count);
   for (let game = 0; game < count; game++) {
     const record = playGame(config, firstSeed + game, policy, options, start);
-    records.won[game] = record.won ? 1 : 0;
-    records.guesses[game] = record.guesses;
-    records.tied[game] = record.tied;
-    records.equals[game] = record.equals;
-    records.solves[game] = record.solves;
-    records.partial[game] = record.partial;
+    // `won` is kept as 1 or 0.
+    for (const field of FIELDS) records[field][game] = Number(record[field]);
   }
   return records;
 }
