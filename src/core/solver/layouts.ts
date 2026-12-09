@@ -17,7 +17,7 @@ export interface ListOptions {
  * Enough for a few thousand layouts of a board with a few dozen undecided
  * tiles; a search that wanders through dead ends instead stops here.
  */
-export const DEFAULT_LIST_STEPS = 1_000_000;
+const DEFAULT_LIST_STEPS = 1_000_000;
 
 /**
  * Every mine layout that fits the view, each as a mask over the whole board

@@ -131,7 +131,7 @@ export const progressThenProven: Score = (view, solver, tile) => {
  * corner: whatever is counted for one holds for the others. On a board with
  * little open, that is most of the tiles.
  */
-export function awayFromNumbers(
+function awayFromNumbers(
   view: BoardView,
   solver: SolverResult,
   tile: TileIndex,

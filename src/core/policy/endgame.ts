@@ -32,7 +32,7 @@ export const ENDGAME_MAX_LAYOUTS = 1000;
  * A fraction of a second of searching. Within `ENDGAME_MAX_LAYOUTS` a search
  * rarely needs it all.
  */
-export const ENDGAME_NODE_BUDGET = 20_000_000;
+const ENDGAME_NODE_BUDGET = 20_000_000;
 
 export interface EndgameChoice {
   /**

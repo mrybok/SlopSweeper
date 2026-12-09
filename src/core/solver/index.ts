@@ -10,7 +10,6 @@ import type { ComponentCounts } from './enumerate';
 import { buildFrontier } from './frontier';
 
 export { listLayouts } from './layouts';
-export type { ListOptions } from './layouts';
 
 export interface SolverResult {
   /**
@@ -76,7 +75,7 @@ export interface SolveOptions {
  * artificial ones (hundreds of scattered lone numbers on a dense board) get
  * anywhere near this.
  */
-export const DEFAULT_NODE_BUDGET = 500_000;
+const DEFAULT_NODE_BUDGET = 500_000;
 
 /** Largest double below 1. */
 const BELOW_ONE = 1 - Number.EPSILON / 2;

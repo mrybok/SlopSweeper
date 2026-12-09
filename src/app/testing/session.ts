@@ -75,7 +75,7 @@ export const instantClient: SolverClient = {
   dispose: () => {},
 };
 
-export function fakeClock() {
+function fakeClock() {
   let time = 1_000_000;
   const timers = new Map<() => void, { due: number; period: number }>();
   const clock: Clock = {

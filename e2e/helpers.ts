@@ -39,8 +39,8 @@ export const FIRST: TileIndex = 40;
 // imported. That makes these tests the ones that hold the literal strings: a
 // renamed key would lose a player's settings and records.
 export const ASSIST_STORAGE_KEY = 'websweeper:assist:v1';
-export const SAFETY_STORAGE_KEY = 'websweeper:safety:v1';
-export const START_STORAGE_KEY = 'websweeper:start:v1';
+const SAFETY_STORAGE_KEY = 'websweeper:safety:v1';
+const START_STORAGE_KEY = 'websweeper:start:v1';
 export const BEST_TIMES_STORAGE_KEY = 'websweeper:bestTimes:v1';
 export const RESULTS_STORAGE_KEY = 'websweeper:results:v1';
 

@@ -9,7 +9,7 @@ import { share } from './trade';
  * Counting work for one call of `progressChances`, over all its solves, in
  * the units of `nodeBudget`. Positions from actual play stay far below it.
  */
-export const PROGRESS_NODE_BUDGET = 2_000_000;
+const PROGRESS_NODE_BUDGET = 2_000_000;
 
 /**
  * For every tile that could be opened, flagged ones included: the chance
