@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import type { StorageLike } from './bestTimes';
 import {
   clearResults,
   getTally,
@@ -9,20 +8,7 @@ import {
   RESULTS_STORAGE_KEY,
   winRate,
 } from './results';
-
-function memoryStorage(initial: Record<string, string> = {}) {
-  const items = new Map(Object.entries(initial));
-  const storage: StorageLike = {
-    getItem: (key) => items.get(key) ?? null,
-    setItem: (key, value) => {
-      items.set(key, value);
-    },
-    removeItem: (key) => {
-      items.delete(key);
-    },
-  };
-  return { items, storage };
-}
+import { blockedStorage, memoryStore } from './testing/storage';
 
 describe('winRate', () => {
   it('is the share of games won', () => {
@@ -38,12 +24,12 @@ describe('winRate', () => {
 
 describe('results', () => {
   it('starts with no games', () => {
-    const { storage } = memoryStorage();
+    const { storage } = memoryStore();
     expect(getTally('9x9x10', storage)).toEqual({ won: 0, lost: 0 });
   });
 
   it('counts wins and losses, and returns the tally so far', () => {
-    const { storage, items } = memoryStorage();
+    const { storage, items } = memoryStore();
     expect(recordResult('9x9x10', true, storage)).toEqual({ won: 1, lost: 0 });
     expect(recordResult('9x9x10', false, storage)).toEqual({
       won: 1,
@@ -60,7 +46,7 @@ describe('results', () => {
   });
 
   it('keeps each key apart', () => {
-    const { storage } = memoryStorage();
+    const { storage } = memoryStore();
     recordResult('9x9x10', true, storage);
     recordResult('9x9x10:off', false, storage);
     recordResult('16x16x40', false, storage);
@@ -70,7 +56,7 @@ describe('results', () => {
   });
 
   it('forgets one key and leaves the others, and its entry when empty', () => {
-    const { storage, items } = memoryStorage();
+    const { storage, items } = memoryStore();
     recordResult('9x9x10', true, storage);
     recordResult('16x16x40', false, storage);
     resetTally('9x9x10', storage);
@@ -81,7 +67,7 @@ describe('results', () => {
   });
 
   it('touches no other entry of the storage', () => {
-    const { storage, items } = memoryStorage({ other: 'kept' });
+    const { storage, items } = memoryStore({ other: 'kept' });
     recordResult('9x9x10', true, storage);
     resetTally('9x9x10', storage);
     expect([...items]).toEqual([['other', 'kept']]);
@@ -98,7 +84,7 @@ describe('results', () => {
       '{"9x9x10": {"won": "1", "lost": 2}}',
       '{"9x9x10": {"won": 1}}',
     ]) {
-      const { storage } = memoryStorage({ [RESULTS_STORAGE_KEY]: stored });
+      const { storage } = memoryStore({ [RESULTS_STORAGE_KEY]: stored });
       expect(getTally('9x9x10', storage)).toEqual(NO_GAMES);
       // And goes on counting from there.
       expect(recordResult('9x9x10', true, storage)).toEqual({
@@ -109,7 +95,7 @@ describe('results', () => {
   });
 
   it('keeps the good entries beside a bad one', () => {
-    const { storage } = memoryStorage({
+    const { storage } = memoryStore({
       [RESULTS_STORAGE_KEY]:
         '{"9x9x10": {"won": 2, "lost": 3}, "16x16x40": "bad"}',
     });
@@ -118,7 +104,7 @@ describe('results', () => {
   });
 
   it('forgets every game at once, and nothing else', () => {
-    const { storage, items } = memoryStorage({ unrelated: 'keep me' });
+    const { storage, items } = memoryStore({ unrelated: 'keep me' });
     recordResult('9x9x10', true, storage);
     recordResult('16x16x40:off+hint+area', false, storage);
     clearResults(storage);
@@ -133,20 +119,12 @@ describe('results', () => {
     resetTally('9x9x10', null);
     clearResults(null);
 
-    const broken: StorageLike = {
-      getItem: () => {
-        throw new Error('blocked');
-      },
-      setItem: () => {
-        throw new Error('blocked');
-      },
-      removeItem: () => {
-        throw new Error('blocked');
-      },
-    };
-    expect(getTally('9x9x10', broken)).toEqual(NO_GAMES);
-    expect(recordResult('9x9x10', false, broken)).toEqual({ won: 0, lost: 1 });
-    resetTally('9x9x10', broken);
-    expect(() => clearResults(broken)).not.toThrow();
+    expect(getTally('9x9x10', blockedStorage)).toEqual(NO_GAMES);
+    expect(recordResult('9x9x10', false, blockedStorage)).toEqual({
+      won: 0,
+      lost: 1,
+    });
+    resetTally('9x9x10', blockedStorage);
+    expect(() => clearResults(blockedStorage)).not.toThrow();
   });
 });

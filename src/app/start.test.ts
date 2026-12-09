@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { START_RULES } from '../core/types';
-import type { StorageLike } from './bestTimes';
 import {
   DEFAULT_START,
   isStartRule,
@@ -10,30 +9,11 @@ import {
   START_LABELS,
   START_STORAGE_KEY,
 } from './start';
+import { blockedStorage, memoryStorage } from './testing/storage';
 
-function memoryStorage(initial?: string): StorageLike {
-  const items = new Map<string, string>();
-  if (initial !== undefined) items.set(START_STORAGE_KEY, initial);
-  return {
-    getItem: (key) => items.get(key) ?? null,
-    setItem: (key, value) => {
-      items.set(key, value);
-    },
-    removeItem: (key) => {
-      items.delete(key);
-    },
-  };
-}
-
-const blocked: StorageLike = {
-  getItem: () => {
-    throw new Error('blocked');
-  },
-  setItem: () => {
-    throw new Error('blocked');
-  },
-  removeItem: () => {},
-};
+/** Storage holding `stored` as the remembered value, or nothing. */
+const holding = (stored?: string) =>
+  memoryStorage(stored === undefined ? {} : { [START_STORAGE_KEY]: stored });
 
 describe('the rule of the first click', () => {
   it('protects the first tile alone until the player chooses', () => {
@@ -69,14 +49,14 @@ describe('the rule of the first click', () => {
   });
 
   it('falls back to the default', () => {
-    expect(loadStart(memoryStorage('zero'))).toBe('tile');
-    expect(loadStart(memoryStorage(''))).toBe('tile');
+    expect(loadStart(holding('zero'))).toBe('tile');
+    expect(loadStart(holding(''))).toBe('tile');
     expect(loadStart(null)).toBe('tile');
-    expect(loadStart(blocked)).toBe('tile');
+    expect(loadStart(blockedStorage)).toBe('tile');
   });
 
   it('survives storage that cannot be written', () => {
-    expect(() => saveStart('area', blocked)).not.toThrow();
+    expect(() => saveStart('area', blockedStorage)).not.toThrow();
     expect(() => saveStart('area', null)).not.toThrow();
   });
 });

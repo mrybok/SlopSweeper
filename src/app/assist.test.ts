@@ -12,33 +12,8 @@ import {
   showsFigures,
   timeKey,
 } from './assist';
-import type { StorageLike } from './bestTimes';
 import { MODES } from './modes';
-
-function memoryStorage(initial: Record<string, string> = {}): StorageLike {
-  const items = new Map(Object.entries(initial));
-  return {
-    getItem: (key) => items.get(key) ?? null,
-    setItem: (key, value) => {
-      items.set(key, value);
-    },
-    removeItem: (key) => {
-      items.delete(key);
-    },
-  };
-}
-
-const throwingStorage: StorageLike = {
-  getItem: () => {
-    throw new Error('blocked');
-  },
-  setItem: () => {
-    throw new Error('blocked');
-  },
-  removeItem: () => {
-    throw new Error('blocked');
-  },
-};
+import { blockedStorage, memoryStorage } from './testing/storage';
 
 describe('assist levels', () => {
   it('run from no help to full help, and full help is the default', () => {
@@ -148,11 +123,11 @@ describe('remembering the level', () => {
       'full',
     );
     expect(loadAssist(null)).toBe('full');
-    expect(loadAssist(throwingStorage)).toBe('full');
+    expect(loadAssist(blockedStorage)).toBe('full');
   });
 
   it('survives storage that cannot be written', () => {
-    expect(() => saveAssist('off', throwingStorage)).not.toThrow();
+    expect(() => saveAssist('off', blockedStorage)).not.toThrow();
     expect(() => saveAssist('off', null)).not.toThrow();
   });
 });

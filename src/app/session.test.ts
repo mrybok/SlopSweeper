@@ -19,11 +19,11 @@ import { getTally, recordResult, RESULTS_STORAGE_KEY } from './results';
 import { SAFETY_STORAGE_KEY } from './safety';
 import { START_STORAGE_KEY } from './start';
 import { THEME_STORAGE_KEY } from './theme';
-import type { StorageLike } from './bestTimes';
 import { GameSession } from './session.svelte';
 import type { Clock, SessionOptions } from './session.svelte';
 import type { SolverClient } from './solverClient';
 import { TIME_LIMIT_MS } from './time';
+import { memoryStorage } from './testing/storage';
 
 /** A solver client whose answers the test hands out by hand. */
 function manualClient() {
@@ -118,19 +118,6 @@ function fakeClock() {
     time = end;
   };
   return { clock, advance, running: () => timers.size };
-}
-
-function memoryStorage(): StorageLike {
-  const items = new Map<string, string>();
-  return {
-    getItem: (key) => items.get(key) ?? null,
-    setItem: (key, value) => {
-      items.set(key, value);
-    },
-    removeItem: (key) => {
-      items.delete(key);
-    },
-  };
 }
 
 /** Lets promise callbacks run. */

@@ -1,6 +1,5 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import type { StorageLike } from './bestTimes';
 import {
   DEFAULT_THEME,
   loadTheme,
@@ -9,30 +8,11 @@ import {
   THEME_STORAGE_KEY,
   THEMES,
 } from './theme';
+import { blockedStorage, memoryStorage } from './testing/storage';
 
-function memoryStorage(initial?: string): StorageLike {
-  const items = new Map<string, string>();
-  if (initial !== undefined) items.set(THEME_STORAGE_KEY, initial);
-  return {
-    getItem: (key) => items.get(key) ?? null,
-    setItem: (key, value) => {
-      items.set(key, value);
-    },
-    removeItem: (key) => {
-      items.delete(key);
-    },
-  };
-}
-
-const blocked: StorageLike = {
-  getItem: () => {
-    throw new Error('blocked');
-  },
-  setItem: () => {
-    throw new Error('blocked');
-  },
-  removeItem: () => {},
-};
+/** Storage holding `stored` as the remembered value, or nothing. */
+const holding = (stored?: string) =>
+  memoryStorage(stored === undefined ? {} : { [THEME_STORAGE_KEY]: stored });
 
 describe('the theme', () => {
   it('follows the device until the player chooses', () => {
@@ -56,13 +36,13 @@ describe('the theme', () => {
 
   it('falls back on the default for anything it does not know', () => {
     for (const stored of ['', 'auto', 'DARK', '{"theme":"dark"}']) {
-      expect(loadTheme(memoryStorage(stored))).toBe('system');
+      expect(loadTheme(holding(stored))).toBe('system');
     }
   });
 
   it('survives storage that throws', () => {
-    expect(loadTheme(blocked)).toBe('system');
-    expect(() => saveTheme('dark', blocked)).not.toThrow();
+    expect(loadTheme(blockedStorage)).toBe('system');
+    expect(() => saveTheme('dark', blockedStorage)).not.toThrow();
   });
 
   it('is read under the same key by the page before its first paint', () => {

@@ -6,31 +6,16 @@ import {
   resetBestTime,
   STORAGE_KEY,
 } from './bestTimes';
-import type { StorageLike } from './bestTimes';
-
-/** In-memory storage that also records which keys were touched. */
-function memoryStorage(initial: Record<string, string> = {}) {
-  const items = new Map(Object.entries(initial));
-  const storage: StorageLike = {
-    getItem: (key) => items.get(key) ?? null,
-    setItem: (key, value) => {
-      items.set(key, value);
-    },
-    removeItem: (key) => {
-      items.delete(key);
-    },
-  };
-  return { items, storage };
-}
+import { blockedStorage, memoryStore } from './testing/storage';
 
 describe('best times', () => {
   it('starts empty', () => {
-    const { storage } = memoryStorage();
+    const { storage } = memoryStore();
     expect(getBestTime('9x9x10', storage)).toBeNull();
   });
 
   it('records the first win as a new best', () => {
-    const { storage, items } = memoryStorage();
+    const { storage, items } = memoryStore();
     expect(recordTime('9x9x10', 42_000, storage)).toEqual({
       best: 42_000,
       isNewBest: true,
@@ -40,7 +25,7 @@ describe('best times', () => {
   });
 
   it('keeps the better time', () => {
-    const { storage } = memoryStorage();
+    const { storage } = memoryStore();
     recordTime('9x9x10', 42_000, storage);
     expect(recordTime('9x9x10', 50_000, storage)).toEqual({
       best: 42_000,
@@ -55,7 +40,7 @@ describe('best times', () => {
   });
 
   it('keeps boards apart and resets only the one asked for', () => {
-    const { storage, items } = memoryStorage({ unrelated: 'keep me' });
+    const { storage, items } = memoryStore({ unrelated: 'keep me' });
     recordTime('9x9x10', 42_000, storage);
     recordTime('16x16x40', 200_000, storage);
     resetBestTime('9x9x10', storage);
@@ -71,7 +56,7 @@ describe('best times', () => {
 
   it('treats corrupt or foreign content as empty', () => {
     for (const content of ['not json', '[1, 2]', 'null', '"text"', '42']) {
-      const { storage } = memoryStorage({ [STORAGE_KEY]: content });
+      const { storage } = memoryStore({ [STORAGE_KEY]: content });
       expect(getBestTime('9x9x10', storage), content).toBeNull();
       expect(recordTime('9x9x10', 5000, storage).isNewBest, content).toBe(true);
       expect(getBestTime('9x9x10', storage), content).toBe(5000);
@@ -79,7 +64,7 @@ describe('best times', () => {
   });
 
   it('ignores entries that are not usable times', () => {
-    const { storage } = memoryStorage({
+    const { storage } = memoryStore({
       [STORAGE_KEY]: JSON.stringify({ a: 'fast', b: -1, c: null, d: 7000 }),
     });
     expect(getBestTime('a', storage)).toBeNull();
@@ -89,7 +74,7 @@ describe('best times', () => {
   });
 
   it('forgets every time at once, and nothing else', () => {
-    const { storage, items } = memoryStorage({ unrelated: 'keep me' });
+    const { storage, items } = memoryStore({ unrelated: 'keep me' });
     recordTime('9x9x10', 42_000, storage);
     recordTime('16x16x40:off+hint+area', 200_000, storage);
     clearBestTimes(storage);
@@ -111,20 +96,9 @@ describe('best times', () => {
     resetBestTime('9x9x10', null);
     clearBestTimes(null);
 
-    const broken: StorageLike = {
-      getItem: () => {
-        throw new Error('blocked');
-      },
-      setItem: () => {
-        throw new Error('full');
-      },
-      removeItem: () => {
-        throw new Error('blocked');
-      },
-    };
-    expect(getBestTime('9x9x10', broken)).toBeNull();
-    expect(recordTime('9x9x10', 1000, broken).isNewBest).toBe(true);
-    expect(() => resetBestTime('9x9x10', broken)).not.toThrow();
-    expect(() => clearBestTimes(broken)).not.toThrow();
+    expect(getBestTime('9x9x10', blockedStorage)).toBeNull();
+    expect(recordTime('9x9x10', 1000, blockedStorage).isNewBest).toBe(true);
+    expect(() => resetBestTime('9x9x10', blockedStorage)).not.toThrow();
+    expect(() => clearBestTimes(blockedStorage)).not.toThrow();
   });
 });

@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { HINT_SAFETY } from '../core/policy/hint';
-import type { StorageLike } from './bestTimes';
 import {
   DEFAULT_SAFETY,
   loadSafety,
@@ -9,30 +8,11 @@ import {
   saveSafety,
   toSafety,
 } from './safety';
+import { blockedStorage, memoryStorage } from './testing/storage';
 
-function memoryStorage(initial?: string): StorageLike {
-  const items = new Map<string, string>();
-  if (initial !== undefined) items.set(SAFETY_STORAGE_KEY, initial);
-  return {
-    getItem: (key) => items.get(key) ?? null,
-    setItem: (key, value) => {
-      items.set(key, value);
-    },
-    removeItem: (key) => {
-      items.delete(key);
-    },
-  };
-}
-
-const blocked: StorageLike = {
-  getItem: () => {
-    throw new Error('blocked');
-  },
-  setItem: () => {
-    throw new Error('blocked');
-  },
-  removeItem: () => {},
-};
+/** Storage holding `stored` as the remembered value, or nothing. */
+const holding = (stored?: string) =>
+  memoryStorage(stored === undefined ? {} : { [SAFETY_STORAGE_KEY]: stored });
 
 describe('the weight of safety', () => {
   it('defaults to the weight the benchmarked hint goes by', () => {
@@ -70,13 +50,13 @@ describe('the weight of safety', () => {
   });
 
   it('is the default when what is remembered cannot be read', () => {
-    expect(loadSafety(memoryStorage('plenty'))).toBe(DEFAULT_SAFETY);
-    expect(loadSafety(memoryStorage(''))).toBe(DEFAULT_SAFETY);
-    expect(loadSafety(memoryStorage(' '))).toBe(DEFAULT_SAFETY);
-    expect(loadSafety(memoryStorage('62'))).toBe(60);
+    expect(loadSafety(holding('plenty'))).toBe(DEFAULT_SAFETY);
+    expect(loadSafety(holding(''))).toBe(DEFAULT_SAFETY);
+    expect(loadSafety(holding(' '))).toBe(DEFAULT_SAFETY);
+    expect(loadSafety(holding('62'))).toBe(60);
     expect(loadSafety(null)).toBe(DEFAULT_SAFETY);
-    expect(loadSafety(blocked)).toBe(DEFAULT_SAFETY);
-    expect(() => saveSafety(50, blocked)).not.toThrow();
+    expect(loadSafety(blockedStorage)).toBe(DEFAULT_SAFETY);
+    expect(() => saveSafety(50, blockedStorage)).not.toThrow();
     expect(() => saveSafety(50, null)).not.toThrow();
   });
 });

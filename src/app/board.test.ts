@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import type { StorageLike } from './bestTimes';
 import {
   BOARD_STORAGE_KEY,
   DEFAULT_MODE,
@@ -8,30 +7,11 @@ import {
   saveBoard,
 } from './board';
 import { difficultConfig, MAX_SIZE, MODES } from './modes';
+import { blockedStorage, memoryStorage } from './testing/storage';
 
-function memoryStorage(initial?: string): StorageLike {
-  const items = new Map<string, string>();
-  if (initial !== undefined) items.set(BOARD_STORAGE_KEY, initial);
-  return {
-    getItem: (key) => items.get(key) ?? null,
-    setItem: (key, value) => {
-      items.set(key, value);
-    },
-    removeItem: (key) => {
-      items.delete(key);
-    },
-  };
-}
-
-const blocked: StorageLike = {
-  getItem: () => {
-    throw new Error('blocked');
-  },
-  setItem: () => {
-    throw new Error('blocked');
-  },
-  removeItem: () => {},
-};
+/** Storage holding `stored` as the remembered value, or nothing. */
+const holding = (stored?: string) =>
+  memoryStorage(stored === undefined ? {} : { [BOARD_STORAGE_KEY]: stored });
 
 const EASY = { mode: 'easy', config: MODES.easy };
 
@@ -99,28 +79,22 @@ describe('the chosen board', () => {
       cols: 3.4,
       mines: 100_000,
     });
-    expect(loadBoard(memoryStorage(stored), true)).toEqual({
+    expect(loadBoard(holding(stored), true)).toEqual({
       mode: 'custom',
       config: { rows: MAX_SIZE, cols: 3, mines: MAX_SIZE * 3 - 1 },
     });
   });
 
   it('forces it into the tighter limits of a first click that keeps an area clear', () => {
-    expect(
-      loadBoard(memoryStorage(customBoard(9, 9, 80)), true, 'area'),
-    ).toEqual({
+    expect(loadBoard(holding(customBoard(9, 9, 80)), true, 'area')).toEqual({
       mode: 'custom',
       config: { rows: 9, cols: 9, mines: 72 },
     });
-    expect(
-      loadBoard(memoryStorage(customBoard(2, 6, 3)), true, 'area'),
-    ).toEqual({
+    expect(loadBoard(holding(customBoard(2, 6, 3)), true, 'area')).toEqual({
       mode: 'custom',
       config: { rows: 4, cols: 6, mines: 3 },
     });
-    expect(
-      loadBoard(memoryStorage(customBoard(9, 9, 80)), true, 'tile'),
-    ).toEqual({
+    expect(loadBoard(holding(customBoard(9, 9, 80)), true, 'tile')).toEqual({
       mode: 'custom',
       config: { rows: 9, cols: 9, mines: 80 },
     });
@@ -143,11 +117,11 @@ describe('the chosen board', () => {
       '{"rows":5,"cols":5,"mines":5}',
     ];
     for (const stored of unreadable) {
-      expect(loadBoard(memoryStorage(stored), true), stored).toEqual(EASY);
+      expect(loadBoard(holding(stored), true), stored).toEqual(EASY);
     }
     expect(loadBoard(null, true)).toEqual(EASY);
-    expect(loadBoard(blocked, true)).toEqual(EASY);
-    expect(() => saveBoard(EASY as never, blocked)).not.toThrow();
+    expect(loadBoard(blockedStorage, true)).toEqual(EASY);
+    expect(() => saveBoard(EASY as never, blockedStorage)).not.toThrow();
     expect(() => saveBoard(EASY as never, null)).not.toThrow();
   });
 });
