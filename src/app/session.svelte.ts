@@ -2,6 +2,7 @@ import {
   chord,
   createGame,
   forfeit,
+  isActive,
   reveal,
   toggleFlag,
   toView,
@@ -225,6 +226,8 @@ export class GameSession {
   readonly view = $derived.by(() => toView(this.game));
   readonly config = $derived.by(() => this.game.config);
   readonly status = $derived.by(() => this.game.status);
+  /** Whether the game is still on: not yet won or lost. */
+  readonly active = $derived.by(() => isActive(this.game.status));
   /** Mines minus flags; negative when the player has over-flagged. */
   readonly minesRemaining = $derived.by(
     () => this.game.config.mines - this.game.flagCount,
@@ -369,7 +372,7 @@ export class GameSession {
       // Nothing has been shown yet. Once a hint has, the level it was shown
       // at stands, or a game with a hint could count as one with help off.
       this.assistUsed = level;
-    } else if (status === 'ready' || status === 'playing') {
+    } else if (this.active) {
       this.assistUsed = higherAssist(this.assistUsed, level);
       // A mine proven for an earlier position is still a mine.
       if (showsFigures(level) && this.solver !== null) {
@@ -434,8 +437,7 @@ export class GameSession {
    * is a safe tile if there is one.
    */
   autoMove(): void {
-    const { status } = this.game;
-    if (status !== 'ready' && status !== 'playing') return;
+    if (!this.active) return;
     if (this.assist === 'off') return;
     this.cheated = true;
     const cells = this.view.cells;
@@ -489,10 +491,9 @@ export class GameSession {
    * position picks again among the same tiles without asking the worker.
    */
   requestHint(): void {
-    const { status } = this.game;
-    if (status !== 'ready' && status !== 'playing') return;
+    if (!this.active) return;
     if (this.assist === 'off') return;
-    if (status === 'ready') {
+    if (this.game.status === 'ready') {
       this.#pickHint(borderTiles(this.view, null));
       return;
     }

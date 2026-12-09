@@ -39,13 +39,10 @@
   /** Whether the text on how the solver guesses is showing, not the game. */
   const reading = $derived(page === 'heuristics');
 
-  const playing = $derived(
-    session.status === 'ready' || session.status === 'playing',
-  );
   // The top bar's figure is shaded as a tile with that chance of a mine is,
   // while the tiles are shaded at all.
   const residual = $derived(
-    playing ? (session.solver?.residual ?? null) : null,
+    session.active ? (session.solver?.residual ?? null) : null,
   );
   const hintTitle = $derived(
     session.assist === 'off'
@@ -178,7 +175,7 @@
         class="icon-btn hint"
         aria-label="Hint"
         title={hintTitle}
-        disabled={!playing || session.assist === 'off' || reading}
+        disabled={!session.active || session.assist === 'off' || reading}
         onclick={() => session.requestHint()}
       >
         <Icon svg={hintIcon} />

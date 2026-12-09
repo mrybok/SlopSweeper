@@ -23,10 +23,7 @@
   // figures they are never shown at all: a hint is all the board has of the
   // solver then.
   const solver = $derived(
-    (session.status === 'ready' || session.status === 'playing') &&
-      showsFigures(session.assist)
-      ? session.solver
-      : null,
+    session.active && showsFigures(session.assist) ? session.solver : null,
   );
   // The progress chances of the same position, where the figures are weighed
   // against them and there are any. Where a tile is proven safe there are

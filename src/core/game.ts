@@ -42,7 +42,8 @@ function assertIndex(state: GameState, index: TileIndex): void {
   }
 }
 
-function isActive(status: GameStatus): boolean {
+/** Whether a game with this status is still on: moves are still taken. */
+export function isActive(status: GameStatus): boolean {
   return status === 'ready' || status === 'playing';
 }
 

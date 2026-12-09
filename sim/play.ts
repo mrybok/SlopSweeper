@@ -1,4 +1,4 @@
-import { createGame, reveal, toView } from '../src/core/game';
+import { createGame, isActive, reveal, toView } from '../src/core/game';
 import type { GuessPolicy } from '../src/core/policy';
 import { createRng } from '../src/core/rng';
 import { solve } from '../src/core/solver';
@@ -51,7 +51,7 @@ export function playGame(
     pick.among = among;
   };
   let game = createGame(config, seed, start);
-  while (game.status === 'ready' || game.status === 'playing') {
+  while (isActive(game.status)) {
     const view = toView(game);
     const solver = solve(view, options);
     record.solves++;
