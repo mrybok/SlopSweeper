@@ -14,26 +14,43 @@ export function closedTiles(view: BoardView): number[] {
   return tiles;
 }
 
-/** Small positions in which a tile has to be risked. */
-export function* guessPositions(): Generator<BoardView> {
-  const sizes: [number, number][] = [
-    [1, 7],
-    [2, 4],
-    [3, 3],
-    [3, 4],
-    [4, 4],
-  ];
+const SIZES: readonly (readonly [rows: number, cols: number])[] = [
+  [1, 7],
+  [2, 4],
+  [3, 3],
+  [3, 4],
+  [4, 4],
+];
+
+/**
+ * Small positions in which a tile has to be risked. The options widen or
+ * narrow the search; a test that changes them sees other positions.
+ */
+export function* guessPositions({
+  sizes = SIZES,
+  seeds = 25,
+  /** A position has from one to this many tiles opened. */
+  opened = 5,
+  /** Positions with more closed tiles than this are left out. */
+  maxClosed = Infinity,
+}: {
+  sizes?: readonly (readonly [rows: number, cols: number])[];
+  seeds?: number;
+  opened?: number;
+  maxClosed?: number;
+} = {}): Generator<BoardView> {
   for (const [rows, cols] of sizes) {
     for (let mines = 1; mines <= (rows * cols) / 2; mines++) {
-      for (let seed = 0; seed < 25; seed++) {
+      for (let seed = 0; seed < seeds; seed++) {
         const view = randomPosition(
           { rows, cols, mines },
           seed * 7919 + cols,
-          1 + (seed % 5),
+          1 + (seed % opened),
         );
+        const closed = closedTiles(view).length;
+        if (closed === view.mines || closed > maxClosed) continue;
         const solver = solve(view);
         if (solver.status !== 'ok' || solver.safe.length > 0) continue;
-        if (closedTiles(view).length === view.mines) continue;
         yield view;
       }
     }

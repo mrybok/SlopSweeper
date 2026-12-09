@@ -12,18 +12,11 @@ import {
   provenByOracle,
 } from './testing/exhaustion';
 import { SAFETY_WEIGHT, share, tradeTiles, tradeWorth } from './trade';
+import { guess } from './testing/guess';
 
 function worthByOracle(view: BoardView, tile: number, weight: bigint): bigint {
   const { safe, progress } = provenByOracle(view, tile);
   return weight * safe + progress;
-}
-
-function guess(name: string, view: BoardView, random: number): number {
-  return POLICIES.get(name)!.guess({
-    view,
-    solver: solve(view),
-    random: () => random,
-  });
 }
 
 // One mine on tiles 1, 4 and 5 (next to the 1), the other on tiles 2, 3, 6

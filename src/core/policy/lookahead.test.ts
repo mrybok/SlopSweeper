@@ -20,6 +20,7 @@ import {
   guessPositions,
   provenByOracle,
 } from './testing/exhaustion';
+import { guess } from './testing/guess';
 
 /** `zeroLayouts` by exhaustion. */
 function zeroByOracle(view: BoardView, tile: number): [bigint] {
@@ -60,14 +61,6 @@ const firstCountWins: Score = (_view, _solver, tile) =>
 function higher(a: readonly bigint[], b: readonly bigint[]): boolean {
   const at = a.findIndex((count, i) => count !== b[i]);
   return at !== -1 && a[at]! > b[at]!;
-}
-
-function guess(name: string, view: BoardView, random: number): number {
-  return POLICIES.get(name)!.guess({
-    view,
-    solver: solve(view),
-    random: () => random,
-  });
 }
 
 describe('withOpened', () => {

@@ -3,12 +3,12 @@ import { tileCount } from '../board';
 import { createGameWithMines, reveal, toView } from '../game';
 import { solve } from '../solver';
 import { formatView, parseView } from '../solver/testing/ascii';
-import { randomPosition } from '../solver/testing/randomView';
 import { CLOSED, FLAGGED } from '../types';
 import type { BoardView, GameState } from '../types';
 import { endgameChoice } from './endgame';
-import { POLICIES } from './index';
 import { safestTiles } from './safest';
+import { guessPositions } from './testing/exhaustion';
+import { guess } from './testing/guess';
 
 const ALL = { maxLayouts: 1_000_000 };
 
@@ -103,41 +103,24 @@ function winsByEngine(
   return wins;
 }
 
-function guess(name: string, view: BoardView, random: number): number {
-  return POLICIES.get(name)!.guess({
-    view,
-    solver: solve(view),
-    random: () => random,
+/**
+ * Small positions in which a tile has to be risked: more of them than the
+ * other tests of policies take, and none too large to play out in full.
+ */
+const positions = (): Generator<BoardView> =>
+  guessPositions({
+    sizes: [
+      [1, 7],
+      [2, 4],
+      [2, 5],
+      [3, 3],
+      [3, 4],
+      [4, 4],
+    ],
+    seeds: 40,
+    opened: 6,
+    maxClosed: 11,
   });
-}
-
-/** Small positions in which a tile has to be risked. */
-function* guessPositions(): Generator<BoardView> {
-  const sizes: [number, number][] = [
-    [1, 7],
-    [2, 4],
-    [2, 5],
-    [3, 3],
-    [3, 4],
-    [4, 4],
-  ];
-  for (const [rows, cols] of sizes) {
-    for (let mines = 1; mines <= (rows * cols) / 2; mines++) {
-      for (let seed = 0; seed < 40; seed++) {
-        const view = randomPosition(
-          { rows, cols, mines },
-          seed * 7919 + cols,
-          1 + (seed % 6),
-        );
-        const closed = closedTiles(view).length;
-        if (closed === view.mines || closed > 11) continue;
-        const solver = solve(view);
-        if (solver.status !== 'ok' || solver.safe.length > 0) continue;
-        yield view;
-      }
-    }
-  }
-}
 
 describe('endgameChoice', () => {
   it('wins one layout of two when nothing tells them apart', () => {
@@ -230,7 +213,7 @@ describe('endgameChoice', () => {
   it('agrees with the engine playing every tile in every layout', () => {
     let checked = 0;
     let lessThanSafest = 0;
-    for (const view of guessPositions()) {
+    for (const view of positions()) {
       const games = gamesShowing(view);
       const seen = new Map<string, number>();
       const best = bestByEngine(games, seen);
