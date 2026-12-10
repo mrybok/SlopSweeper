@@ -73,6 +73,15 @@ describe('buildFrontier deductions', () => {
     expect(result.constraints).toEqual([]);
   });
 
+  it('takes a number\u2019s tiles out of a larger set that came before it', () => {
+    // The first 1 sees tiles 0, 3, 4 and 5, the second only 4 and 5: the
+    // mine is one of those two, so tiles 0 and 3 are safe.
+    const result = buildFrontier(parseView(['.11', '...'], 1));
+    expect(result.safe).toEqual([0, 3]);
+    expect(result.mines).toEqual([]);
+    expect(result.constraints).toEqual([{ vars: [4, 5], count: 1 }]);
+  });
+
   it('chains subset deductions to a fixpoint (1-1-1 against a wall)', () => {
     const result = buildFrontier(parseView(['.10', '.10', '.10'], 1));
     expect(result.status).toBe('ok');

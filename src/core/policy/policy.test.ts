@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { reveal, toView } from '../game';
 import { solve } from '../solver';
+import type { SolverResult } from '../solver';
 import { parseView } from '../solver/testing/ascii';
 import { gameFromLayout } from '../testing/layout';
 import type { BoardView } from '../types';
@@ -70,6 +71,37 @@ describe('safestTiles', () => {
     expect(others).not.toContain(0);
     // Rated: 1 mine in 3. The rest: 6 mines among 11 tiles.
     expect(cutShort(['*.**..**', '..**....'])).toEqual([0, 1, 9]);
+  });
+});
+
+/** A partial answer for a row of tiles, with these chances of a mine. */
+function rated(chances: number[]): SolverResult {
+  return {
+    status: 'partial',
+    probabilities: Float64Array.from(chances),
+    frontier: new Uint8Array(chances.length),
+    residual: null,
+    safe: [],
+    mines: [],
+  };
+}
+
+describe('safestTiles without a value for every tile', () => {
+  const NONE = Number.NaN;
+  const row = parseView(['.....'], 2);
+
+  it('gives the rest the mines the known values leave, shared evenly', () => {
+    // The two rated tiles expect 1.2 mines between them, which leaves 0.8
+    // for the other three: 0.267 each, less than either.
+    expect(safestTiles(row, rated([0.3, NONE, NONE, NONE, 0.9]))).toEqual([
+      1, 2, 3,
+    ]);
+    // Here they expect 0.4, which leaves 1.6: 0.533 each, more than either.
+    expect(safestTiles(row, rated([0.3, NONE, NONE, NONE, 0.1]))).toEqual([4]);
+    // And here 1 is left for two tiles: 0.5 each, as likely as the rated.
+    expect(
+      safestTiles(parseView(['....'], 2), rated([0.5, NONE, NONE, 0.5])),
+    ).toEqual([0, 1, 2, 3]);
   });
 });
 
@@ -152,6 +184,14 @@ describe('policies', () => {
     expect(guess('random-inner-corner', position(parseView(['....'], 1)))).toBe(
       1,
     );
+    // Nor has a board with a single column, the other way.
+    expect(
+      guess('random-inner-corner', position(parseView(['.', '.', '.'], 1))),
+    ).toBe(1);
+    // On a square board the left side counts as the short one.
+    const square = parseView(['...', '...', '...'], 2);
+    expect(guess('random-short-edge', position(square))).toBe(3);
+    expect(guess('random-long-edge', position(square))).toBe(1);
     // The hint's own play has the same first clicks to its name.
     expect(guess('trade-corner', position(wide))).toBe(0);
     expect(guess('trade-short-edge', position(wide))).toBe(5);
@@ -291,6 +331,32 @@ describe('policies', () => {
     expect(policyNamed('random-at-2')).toBeUndefined();
     expect(policyNamed('best')).toBeUndefined();
     expect(POLICIES.has('random-at-2-3')).toBe(false);
+    // The whole name has to be of that form, not a part of it.
+    expect(openingOf('a-random-at-2-3')).toBeNull();
+    expect(openingOf('random-at-2-3-4')).toBeNull();
+    expect(openingOf('trade-at-2-3rd')).toBeNull();
+  });
+
+  it('play on as the rule of their name after any first tile', () => {
+    // Tile 4 alone is the least likely mine, which is what random takes; the
+    // hint's play takes another (see trade.test.ts).
+    const crowded = parseView(['1...', '.4..', '2...', '..3.'], 7);
+    const byHint = guess('trade-corner', position(crowded));
+    expect(byHint).not.toBe(4);
+    expect(policyNamed('random-at-0-1')!.guess(position(crowded))).toBe(4);
+    expect(policyNamed('trade-at-0-1')!.guess(position(crowded))).toBe(byHint);
+  });
+
+  it('say in a line what they do', () => {
+    for (const [name, { summary }] of POLICIES) {
+      expect(summary.length, name).toBeGreaterThan(10);
+    }
+    expect(policyNamed('random-at-2-3')!.summary).toBe(
+      'as random-corner, but the first click is row 2, column 3, counted from 0',
+    );
+    expect(policyNamed('trade-at-1-4')!.summary).toBe(
+      'as trade-corner, but the first click is row 1, column 4, counted from 0',
+    );
   });
 
   it('are listed with the baseline first', () => {

@@ -88,6 +88,22 @@ describe('createGame', () => {
     );
   });
 
+  it('says which of them is wrong', () => {
+    const board = { rows: 5, cols: 5, mines: 1 };
+    expect(() => createGame({ ...board, rows: 0 }, 1)).toThrow(
+      'rows must be a positive integer, got 0',
+    );
+    expect(() => createGame({ ...board, cols: 0 }, 1)).toThrow(
+      'cols must be a positive integer, got 0',
+    );
+    expect(() => createGame({ ...board, cols: 2.5 }, 1)).toThrow(
+      'cols must be a positive integer, got 2.5',
+    );
+    expect(() => createGame({ ...board, mines: 25 }, 1)).toThrow(
+      'mines must be an integer from 0 to 24, got 25',
+    );
+  });
+
   it('accepts the extremes', () => {
     expect(() => createGame({ rows: 5, cols: 5, mines: 24 }, 1)).not.toThrow();
     expect(() => createGame({ rows: 5, cols: 5, mines: 0 }, 1)).not.toThrow();
@@ -108,6 +124,25 @@ describe('createGameWithMines', () => {
     expect(() => createGameWithMines(config, [4])).toThrow(RangeError);
     expect(() => createGameWithMines({ ...config, mines: 2 }, [1, 1])).toThrow(
       RangeError,
+    );
+  });
+
+  it('rejects a mine that is not on a tile, and says what is wrong', () => {
+    const config = { rows: 2, cols: 2, mines: 1 };
+    expect(() => createGameWithMines(config, [])).toThrow(
+      'config.mines is 1 but 0 mine positions were given',
+    );
+    expect(() => createGameWithMines(config, [4])).toThrow(
+      'mine index out of range: 4',
+    );
+    expect(() => createGameWithMines(config, [-1])).toThrow(
+      'mine index out of range: -1',
+    );
+    expect(() => createGameWithMines(config, [0.5])).toThrow(
+      'mine index out of range: 0.5',
+    );
+    expect(() => createGameWithMines({ ...config, mines: 2 }, [1, 1])).toThrow(
+      'duplicate mine index: 1',
     );
   });
 
@@ -379,6 +414,7 @@ describe('reveal', () => {
     expect(() => reveal(state, 25)).toThrow(RangeError);
     expect(() => toggleFlag(state, 25)).toThrow(RangeError);
     expect(() => chord(state, 1.5)).toThrow(RangeError);
+    expect(() => reveal(state, 25)).toThrow('tile index out of range: 25');
   });
 });
 
@@ -500,6 +536,29 @@ describe('chord', () => {
     const opened = reveal(fresh, 0);
     expect(chord(opened, 0)).toBe(opened); // an open zero
     expect(chord(opened, 3)).toBe(opened); // still closed
+  });
+
+  it('does nothing on a closed tile, even one with as many flags around as mines', () => {
+    // Tile 1 is closed, has one mine next to it, and that mine is flagged.
+    const state = toggleFlag(reveal(gameFromLayout(CORNER), 4), 0);
+    expect(chord(state, 1)).toBe(state);
+  });
+
+  it('does nothing on a zero with a closed tile next to it', () => {
+    // Tile 1 is flagged while the zero at tile 0 opens, so it stays closed.
+    let state = toggleFlag(gameFromLayout(['...', '...', '..*']), 1);
+    state = toggleFlag(reveal(state, 0), 1);
+    expect(openIndices(state)).toEqual([0, 3, 4, 6, 7]);
+    expect(chord(state, 0)).toBe(state);
+  });
+
+  it('does nothing once the game is over, whatever the flags', () => {
+    // The 1 at tile 4 has its mine flagged and closed tiles all around.
+    let state = gameFromLayout(['*..', '...', '...', '..*']);
+    state = toggleFlag(reveal(state, 4), 0);
+    const lost = reveal(state, 11);
+    expect(lost.status).toBe('lost');
+    expect(chord(lost, 4)).toBe(lost);
   });
 
   it('does nothing when the number is satisfied and nothing is left to open', () => {

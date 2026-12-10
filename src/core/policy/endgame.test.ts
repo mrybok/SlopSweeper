@@ -201,6 +201,14 @@ describe('endgameChoice', () => {
     expect(endgameChoice(view, { nodeBudget: 100_000 })).not.toBeNull();
   });
 
+  it('counts its work as layouts times tiles, for each position searched', () => {
+    // Two layouts and two tiles to try, and no position after either tile
+    // that needs a search of its own: four units, and not one less.
+    const coinFlip = parseView(['..', '11'], 1);
+    expect(endgameChoice(coinFlip, { nodeBudget: 4 })).not.toBeNull();
+    expect(endgameChoice(coinFlip, { nodeBudget: 3 })).toBeNull();
+  });
+
   it('has no answer for a view that no layout can produce', () => {
     expect(endgameChoice(parseView(['.3.'], 2))).toBeNull();
   });

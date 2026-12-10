@@ -106,6 +106,8 @@ describe('listLayouts', () => {
       parseView(['..'], 3),
       parseView(['00'], 1),
       parseView(['.01'], 1),
+      // The 3 has two tiles around it; the mines would fit on the far two.
+      parseView(['.3...'], 2),
     ];
     for (const view of impossible) {
       expect(listLayouts(view, ALL), formatView(view).join('/')).toEqual([]);

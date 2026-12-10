@@ -90,6 +90,12 @@ describe('combine', () => {
     expect(combine([[0n, 2n]], 3, -1).total).toBe(0n);
     expect(combine([[0n]], 3, 1).total).toBe(0n);
     expect(combine([], 2, 3).total).toBe(0n);
+    // With more mines proven than the board has, nothing is weighed at all.
+    expect(combine([[0n, 2n]], 3, -1)).toEqual({
+      total: 0n,
+      weights: [[]],
+      residual: 0n,
+    });
   });
 
   it('matches a sum over every combination of component counts', () => {
