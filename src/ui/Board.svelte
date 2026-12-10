@@ -184,7 +184,7 @@
     if (within(event, FIELD_OR_DIALOG)) return;
     const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
 
-    // With Shift, so that a slip beside J or H cannot end a game.
+    // With Shift, so that a slip beside B, M, H or J cannot end a game.
     if (key === 'n' && event.shiftKey) {
       event.preventDefault();
       if (event.repeat) return;
@@ -198,7 +198,7 @@
       if (!event.repeat) session.autoMove();
       return;
     }
-    if (key === 'h') {
+    if (key === 't') {
       if (session.hint !== null) focusTile(session.hint);
       return;
     }

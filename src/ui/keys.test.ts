@@ -45,7 +45,19 @@ describe('cursorAfter', () => {
   });
 
   it('leaves every other key alone', () => {
-    for (const key of [' ', 'Enter', 'f', '0', 'h', 'n', 'U', 'Tab', 'a']) {
+    for (const key of [
+      ' ',
+      'Enter',
+      'f',
+      '0',
+      'h',
+      't',
+      'b',
+      'n',
+      'U',
+      'Tab',
+      'a',
+    ]) {
       expect(from(key, 7), key).toBeNull();
     }
   });

@@ -8,7 +8,14 @@
   import Icon from './Icon.svelte';
   import type { AssistLevel } from '../app/assist';
   import { HEURISTICS_HASH } from '../app/route';
-  import { bookIcon, closeIcon, hintIcon, slidersIcon } from './icons';
+  import {
+    bookIcon,
+    closeIcon,
+    helpIcon,
+    hintIcon,
+    slidersIcon,
+  } from './icons';
+  import { modified } from './keys';
 
   const LEVEL_EMOJI: Readonly<Record<AssistLevel, string>> = {
     off: '🙈',
@@ -23,6 +30,14 @@
   /** A click on the backdrop closes it. */
   function onclick(event: MouseEvent): void {
     if (onBackdrop(event)) (event.currentTarget as HTMLDialogElement).close();
+  }
+
+  /** H puts it away again, as it showed it. */
+  function onkeydown(event: KeyboardEvent): void {
+    if (event.key.toLowerCase() !== 'h' || modified(event) || event.repeat) {
+      return;
+    }
+    (event.currentTarget as HTMLDialogElement).close();
   }
 
   /** A link to another page of the app must not leave this lying over it. */
@@ -41,6 +56,7 @@
   use:showModal
   {onclose}
   {onclick}
+  {onkeydown}
 >
   <div class="sheet">
     <header>
@@ -117,7 +133,7 @@
           </tr>
           <tr>
             <th scope="row">{@render e('🔦')} Go to the hinted tile</th>
-            <td><kbd>H</kbd></td>
+            <td><kbd>T</kbd></td>
           </tr>
           <tr>
             <th scope="row">
@@ -134,6 +150,18 @@
           <tr>
             <th scope="row">{@render e('🎛️')} Show or hide the settings</th>
             <td><kbd>M</kbd>, or <Icon svg={slidersIcon} /></td>
+          </tr>
+          <tr>
+            <th scope="row">
+              {@render e('❓')} Show or hide these instructions
+            </th>
+            <td><kbd>H</kbd>, or <Icon svg={helpIcon} /></td>
+          </tr>
+          <tr>
+            <th scope="row">
+              {@render e('📖')} How the solver guesses, and back to the game
+            </th>
+            <td><kbd>B</kbd>, or <Icon svg={bookIcon} /></td>
           </tr>
         </tbody>
       </table>
@@ -204,11 +232,12 @@
         that touches no number.
       </p>
       <p>
-        <Icon svg={bookIcon} /> opens
+        <Icon svg={bookIcon} /> or <kbd>B</kbd> opens
         <a href={HEURISTICS_HASH} onclick={leave}>How the solver guesses</a>:
         the rules a hint goes by, one by one, with pictures and with how many
         more games each of them wins {@render e('📖')}. The game waits for you:
-        the same button leads back to it, and so does the name WebSweeper.
+        the same button and key lead back to it, and so does the name
+        WebSweeper.
       </p>
       <p>
         <Icon svg={slidersIcon} /> or <kbd>M</kbd> opens the settings, where

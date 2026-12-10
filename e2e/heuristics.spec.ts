@@ -91,6 +91,31 @@ test.describe('the text on how the solver guesses', () => {
     await expectBoard(page, game);
   });
 
+  test('B opens it and leads back to the game', async ({ page }) => {
+    await start(page, { assist: 'off' });
+    await tile(page, FIRST).click();
+    const game = opened(SEED);
+    await expectBoard(page, game);
+
+    await page.keyboard.press('b');
+    await expect(heading(page, TITLE)).toBeVisible();
+    expect(hash(page)).toBe('#heuristics');
+    // The keys that scroll are the text's at once.
+    await expect(text(page)).toBeFocused();
+    await page.keyboard.press('b');
+    await expectBoard(page, game);
+    expect(hash(page)).toBe('');
+
+    // A capital is the same key; with Ctrl held it is the browser's.
+    await page.keyboard.press('Control+b');
+    await expectBoard(page, game);
+    await page.keyboard.press('Shift+B');
+    await expect(heading(page, TITLE)).toBeVisible();
+    // Back is the game again, as after a click on the link.
+    await page.goBack();
+    await expectBoard(page, game);
+  });
+
   test('keeps the keys of the game from a board nobody is looking at', async ({
     page,
   }) => {
@@ -105,7 +130,7 @@ test.describe('the text on how the solver guesses', () => {
     await expect(heading(page, TITLE)).toBeVisible();
     await expect(page.getByRole('button', { name: 'Hint' })).toBeDisabled();
     // Open the safe tiles, a new game, a hint, go to the hinted tile.
-    for (const key of ['0', 'Shift+N', 'Enter', 'h']) {
+    for (const key of ['0', 'Shift+N', 'Enter', 't']) {
       await page.keyboard.press(key);
     }
 

@@ -272,15 +272,15 @@ test.describe('playing with the keyboard', () => {
     await expect(page.getByTitle(NOT_COUNTED)).toHaveCount(0);
   });
 
-  test('H goes to the hinted tile', async ({ page }) => {
+  test('T goes to the hinted tile', async ({ page }) => {
     await start(page);
     await tile(page, FIRST).click();
-    await press(page, 'h');
+    await press(page, 't');
     await expect(tile(page, FIRST)).toBeFocused();
 
     await press(page, 'Enter');
     await expect(page.locator(HINTED)).toHaveCount(1);
-    await press(page, 'h');
+    await press(page, 't');
     await expect(page.locator(HINTED)).toBeFocused();
   });
 

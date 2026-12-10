@@ -67,6 +67,39 @@ test.describe('how to play', () => {
     await expect(dialog).toHaveCount(0);
   });
 
+  test('H shows the instructions and puts them away, and the focus comes back', async ({
+    page,
+  }) => {
+    await start(page, { assist: 'off' });
+    const dialog = page.getByRole('dialog', { name: 'How to play' });
+    await tile(page, FIRST).click();
+    await expect(tile(page, FIRST)).toBeFocused();
+
+    await page.keyboard.press('h');
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press('h');
+    await expect(dialog).toHaveCount(0);
+    await expect(tile(page, FIRST)).toBeFocused();
+    await expectBoard(page, game);
+
+    // A capital is the same key, and Escape closes what H opened.
+    await page.keyboard.press('Shift+H');
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    await expect(tile(page, FIRST)).toBeFocused();
+
+    // With Ctrl held the key is the browser's.
+    await page.keyboard.press('Control+h');
+    await expect(dialog).toHaveCount(0);
+
+    // Over the text on the solver as well, where the button works too.
+    await page.keyboard.press('b');
+    await expect(page.getByRole('main')).toBeVisible();
+    await page.keyboard.press('h');
+    await expect(dialog).toBeVisible();
+  });
+
   test('the instructions fit a small screen and scroll', async ({ page }) => {
     await start(page);
     await page.setViewportSize({ width: 320, height: 480 });
@@ -101,6 +134,7 @@ test.describe('how to play', () => {
     await page.keyboard.press('k');
     await page.keyboard.press('Shift+N');
     await page.keyboard.press('m');
+    await page.keyboard.press('b');
     await expect(tile(page, 80)).not.toBeFocused();
     await expect(settingsPanel(page)).toBeHidden();
     await page.keyboard.press('Escape');

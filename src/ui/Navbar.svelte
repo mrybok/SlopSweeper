@@ -53,7 +53,8 @@
   );
 
   // The panel is opened and closed by its button or the M key; a press
-  // anywhere else on the page, or Escape, closes it too.
+  // anywhere else on the page, or Escape, closes it too. H shows the
+  // instructions and B the text on the solver, as their buttons do.
   function onpointerdown(event: PointerEvent): void {
     if (open && event.target instanceof Node && !bar?.contains(event.target)) {
       open = false;
@@ -96,14 +97,23 @@
       closeByKey();
       return;
     }
-    if (event.key !== 'm' && event.key !== 'M') return;
+    const key = event.key.toLowerCase();
+    if (key !== 'm' && key !== 'h' && key !== 'b') return;
     // With one of these held the key belongs to the browser.
     if (modified(event) || event.repeat) return;
     // A text field types the letter. A slider does nothing with it, and the
     // panel's own inputs are sliders.
     if (within(event, TEXT_FIELD)) return;
-    if (open) closeByKey();
-    else void openByKey();
+    if (key === 'h') {
+      help = true;
+    } else if (key === 'b') {
+      // As the book link does: to the text, and from it back to the game.
+      location.hash = reading ? GAME_HASH : HEURISTICS_HASH;
+    } else if (open) {
+      closeByKey();
+    } else {
+      void openByKey();
+    }
   }
 
   /**
@@ -182,7 +192,8 @@
         class="icon-btn"
         aria-label="How to play"
         aria-haspopup="dialog"
-        title="How to play"
+        aria-keyshortcuts="H"
+        title="How to play (H)"
         onclick={() => (help = true)}
       >
         <Icon svg={helpIcon} />
@@ -194,9 +205,10 @@
         href={reading ? GAME_HASH : HEURISTICS_HASH}
         aria-label={reading ? 'Back to the game' : 'How the solver guesses'}
         aria-current={reading ? 'page' : undefined}
+        aria-keyshortcuts="B"
         title={reading
-          ? 'Back to the game'
-          : 'How the solver guesses: the rules a hint goes by'}
+          ? 'Back to the game (B)'
+          : 'How the solver guesses: the rules a hint goes by (B)'}
       >
         <Icon svg={bookIcon} />
       </a>

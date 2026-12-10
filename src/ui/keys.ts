@@ -56,9 +56,9 @@ export function isStep(key: string): boolean {
 }
 
 // The window-level key handlers (Enter in `App.svelte`, the board's keys in
-// `Board.svelte`, `M` and Escape in `Navbar.svelte`) each leave a key alone
-// in some places. What follows is what they have in common; which places
-// each one means is said here, side by side.
+// `Board.svelte`, `M`, `H`, `B` and Escape in `Navbar.svelte`) each leave a
+// key alone in some places. What follows is what they have in common; which
+// places each one means is said here, side by side.
 
 /** With one of these held the key belongs to the browser (Ctrl+F, Ctrl+K). */
 export function modified(event: KeyboardEvent): boolean {

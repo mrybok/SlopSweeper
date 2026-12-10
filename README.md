@@ -30,16 +30,18 @@ The whole game can be played from the keyboard:
 | Start or end of the row            | Home, End                                   |
 | Top or bottom of the column        | Page Up, Page Down                          |
 | Corners                            | `U` `I` the top two, `J` `K` the bottom two |
-| Go to the hinted tile              | `H`                                         |
+| Go to the hinted tile              | `T`                                         |
 | Have the solver make the next move | `0`                                         |
 | New game                           | Shift + `N`, or the button in the settings  |
 | Show or hide the settings          | `M`, or the sliders button                  |
+| Show or hide the instructions      | `H`, or the **?** button                    |
+| How the solver guesses, and back   | `B`, or the book button                     |
 
 - ⌨️ The keys start from the top left tile. Tab comes back to the tile the keyboard was last on.
 - 🎛️ `M` shows the settings and puts the keyboard in them, so that Tab goes on from there. `M` again, or Escape, hides them and puts the keyboard back where it was.
 - 😛 `0` has the solver play for you. It opens every tile that is provably safe. When there is none it shows a hint, and pressed again it opens the hinted tile, which may be a mine. Pressed again and again it plays the whole game. A game it was pressed in is marked 😛 and is not counted: no time, no win, no loss. It needs solver help to be on.
 
-- ❓ The **?** button in the top bar shows these controls in the game.
+- ❓ The **?** button in the top bar, or `H`, shows these controls in the game. `H` again, or Escape, puts them away.
 - 🍀 The first tile you open is never a mine. Its neighbours can be, unless **First click** in the settings is set to **Safe area**: then no tile next to it is a mine either, and the first click always opens an area. Changing it starts a new game, and the choice is remembered.
 - Double clicking a number only does something when the flags around it match the number.
 - With solver help on **Chances**, every closed tile is shaded by its chance of being a mine, the redder the likelier, and shows it as a percentage. A tile that is provably safe is green.
@@ -50,7 +52,7 @@ The whole game can be played from the keyboard:
 - 🚩 Tiles the solver proves to be mines are flagged for you, at the two levels of solver help that show figures.
 - 💡 A hint points at a tile that is provably safe if one exists. Otherwise it goes by the level of solver help, so that it agrees with what the board shows. With **Chances** it is a tile least likely to be a mine, and of several the one most likely to prove another tile safe: nothing is weighed against the chance of a mine, and nothing is searched. With **Scores** it is the tile with the lowest risk by the weights of the slider, and near the end of a game the tile that wins most often when every way the game could go is tried, which is sometimes not the one with the lowest figure. With **Hints only** it is the same at 90% safety. That is the best play the solver knows, and it wins more games than the least likely mine does (see [Benchmarks](#-benchmarks)). The first hint is always a corner, under either rule of the first click. That is the best start with a safe tile. With a safe area it is not: a tile away from the walls wins more games there (see [Benchmarks](#-where-to-click-first)).
 - ⚙️ The sliders button in the top bar, or `M`, opens the settings: the board, the first click, solver help, the theme, a button that starts the board over, and, in a red frame of its own, one that resets all records.
-- 📖 The book button beside it opens [How the solver guesses](docs/heuristics.md) inside the game: the rules a hint goes by, with pictures. The game in progress waits, and the same button leads back to it, as does the name WebSweeper in the top bar.
+- 📖 The book button beside it, or `B`, opens [How the solver guesses](docs/heuristics.md) inside the game: the rules a hint goes by, with pictures. The game in progress waits, and the same button or key leads back to it, as does the name WebSweeper in the top bar.
 - How much the solver shows is up to you: "Solver help" in the settings has four levels. **Off** is plain Minesweeper, with no hints. **Hints only** shows nothing on the board, but a hint can be asked for, and it is the best move the solver knows. **Chances** shades the tiles by their chance of being a mine, shows it on them and places the flags; its hints keep to the least likely mine. **Scores**, the default, does the same with the risk, and has the slider. The choice is remembered.
 - Easy is 9×9 with 10 mines, Normal 16×16 with 40, Difficult 16×30 with 99 (turned to 30×16 on a tall screen). Custom goes from 2×2 to 30×30, with at most one mine fewer than there are tiles. With a safe area it goes from 4×4, with at most nine mines fewer, so that the area fits wherever the first click lands.
 - 🌗 The page is light or dark as your device is set, or held to one of the two in the settings.
