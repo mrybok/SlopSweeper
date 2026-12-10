@@ -267,6 +267,7 @@ export class GameSession {
   #startedAt: number | null = null;
   #stopTicking: (() => void) | null = null;
 
+  // Stryker disable next-line BlockStatement: emptying the body wraps it in a block, and `$state.raw` has to stay at the top level of the constructor
   constructor(options: SessionOptions = {}) {
     this.#client = options.solverClient ?? createSolverClient();
     this.#clock = options.clock ?? systemClock;

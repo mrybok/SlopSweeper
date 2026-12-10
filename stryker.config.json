@@ -5,8 +5,16 @@
   "vitest": { "configFile": "stryker.vitest.config.ts" },
   "mutate": [
     "src/core/**/*.ts",
-    "!src/core/**/*.test.ts",
-    "!src/core/**/testing/**"
+    "src/app/**/*.ts",
+    "src/ui/**/*.ts",
+    "sim/**/*.ts",
+    "build/**/*.ts",
+    "!**/*.test.ts",
+    "!**/testing/**",
+    "!sim/cli.ts",
+    "!sim/vite.config.ts",
+    "!src/ui/actions.ts",
+    "!src/ui/icons.ts"
   ],
   "ignorePatterns": [
     "plans",
