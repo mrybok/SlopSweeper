@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { GAME_HASH, withSectionLinks } from '../app/route';
   import { focus } from './actions';
   import Icon from './Icon.svelte';
@@ -11,18 +12,36 @@
   let html = $state<string | null>(null);
   let failed = $state(false);
   let page = $state<HTMLElement>();
+  let article = $state<HTMLElement>();
+  /** Draws the figures of the text, once the code for them has come. */
+  let draw = $state<((text: HTMLElement) => () => void) | null>(null);
 
   // The text is `docs/heuristics.md`, turned into HTML when the app is built
   // (`build/markdown.ts`). It is fetched when first asked for, so that the
-  // game does not carry it.
-  import('../../docs/heuristics.md').then(
-    (text) => {
+  // game does not carry it. So are its figures, which bring the solver with
+  // them: the game has its own in the worker.
+  Promise.all([
+    import('../../docs/heuristics.md'),
+    import('./figures/mount'),
+  ]).then(
+    ([text, figures]) => {
       html = withSectionLinks(text.default);
+      draw = figures.drawFigures;
     },
     () => {
       failed = true;
     },
   );
+
+  // The pictures of boards are left empty in the HTML, and drawn here from
+  // the game's own tiles. Before the scrolling below, which has to find the
+  // text at its full height.
+  $effect(() => {
+    if (html === null || article === undefined || draw === null) return;
+    const text = article;
+    const figures = draw;
+    return untrack(() => figures(text));
+  });
 
   // The page scrolls inside itself (the top bar stays put), so the browser
   // does not take it to the heading an address names: that is done here,
@@ -52,7 +71,7 @@
     {#if html !== null}
       <!-- Made from a file of this repository when the app is built, never
            from anything a player enters. -->
-      <article>{@html html}</article>
+      <article bind:this={article}>{@html html}</article>
     {:else if failed}
       <p role="alert">The text could not be loaded. Check the connection.</p>
     {:else}
@@ -219,12 +238,58 @@
 
     /* Two views of the game side by side: they share the width, however
        narrow, and do not scroll. */
-    table:has(img) {
+    table:has(img),
+    table:has(.figure) {
       table-layout: fixed;
     }
 
     td > img {
       margin-top: 0;
+    }
+
+    /* A figure the app draws itself (`figures/`) is a card, and what it
+       holds is sized from the card's own width. */
+    .figure {
+      margin-top: 1rem;
+      padding: 1rem 1.25rem;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background-color: var(--surface);
+      font-size: 0.8125rem;
+      line-height: 1.4;
+      container-type: inline-size;
+    }
+
+    /* In a table it has the cell for a frame. */
+    td > .figure {
+      margin-top: 0;
+      padding: 0;
+      border: 0;
+      background: none;
+    }
+
+    /* What the figures have in common: the line over a part, the quieter
+       text, and the letter a tile is called by. */
+    .fig-title {
+      margin: 0 0 0.75rem;
+      font-weight: 600;
+    }
+
+    .fig-muted {
+      color: var(--muted);
+    }
+
+    .fig-badge {
+      display: inline-grid;
+      flex: none;
+      place-items: center;
+      width: 1.35rem;
+      height: 1.35rem;
+      border-radius: 50%;
+      background-color: var(--text);
+      color: var(--surface);
+      font-size: 0.75rem;
+      font-weight: 700;
     }
   }
 </style>

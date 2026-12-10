@@ -44,6 +44,17 @@ async function read(page: Page, section = ''): Promise<void> {
 /** The pictures showing: of each picture's two versions, the one in use. */
 const pictures = (page: Page): Locator => text(page).locator('img:visible');
 
+/**
+ * A figure the app draws itself, by the name of the picture it stands for.
+ * Its boards are made of the game's own tiles.
+ */
+const figure = (page: Page, name: string): Locator =>
+  text(page).locator(`[data-figure="${name}"]`);
+
+/** The tiles of the game's board, which is no part of the text. */
+const gameTiles = (page: Page): Locator =>
+  page.locator('[data-index]:not(main [data-index])');
+
 test.describe('the text on how the solver guesses', () => {
   test('opens from the top bar, and the game is still there afterwards', async ({
     page,
@@ -55,7 +66,7 @@ test.describe('the text on how the solver guesses', () => {
 
     await inBar(page, TITLE).click();
     await expect(heading(page, TITLE)).toBeVisible();
-    await expect(tiles(page)).toHaveCount(0);
+    await expect(gameTiles(page)).toHaveCount(0);
     await expect(page).toHaveTitle(/How the solver guesses/);
     expect(hash(page)).toBe('#heuristics');
     // The link that led here now leads back, and says so.
@@ -252,12 +263,13 @@ test.describe('the text on how the solver guesses', () => {
       }) => {
         const other = scheme === 'dark' ? 'light' : 'dark';
         await read(page);
-        // Seven diagrams and two views of the game, each drawn twice.
-        await expect(text(page).locator('img')).toHaveCount(18);
-        await expect(pictures(page)).toHaveCount(9);
+        // Two charts and a diagram, each drawn twice. The pictures of
+        // boards are not among them: those the app draws itself.
+        await expect(text(page).locator('img')).toHaveCount(6);
+        await expect(pictures(page)).toHaveCount(3);
         await expect(
           text(page).locator(`img.only-${scheme}:visible`),
-        ).toHaveCount(9);
+        ).toHaveCount(3);
 
         // They load as they come into view, and every one of them does.
         for (const picture of await pictures(page).all()) {
@@ -274,13 +286,229 @@ test.describe('the text on how the solver guesses', () => {
         await settingsPanel(page)
           .getByRole('button', { name: other === 'dark' ? 'Dark' : 'Light' })
           .click();
-        await expect(pictures(page)).toHaveCount(9);
+        await expect(pictures(page)).toHaveCount(3);
         await expect(
           text(page).locator(`img.only-${other}:visible`),
-        ).toHaveCount(9);
+        ).toHaveCount(3);
       });
     });
   }
+
+  test.describe("the figures drawn from the game's own tiles", () => {
+    test('stand where the pictures of boards do, each with what it shows', async ({
+      page,
+    }) => {
+      await read(page);
+      const names = await text(page)
+        .locator('[data-figure]')
+        .evaluateAll((all) =>
+          all.map((one) => (one as HTMLElement).dataset.figure),
+        );
+      expect(names).toEqual([
+        'first-click',
+        'lookahead',
+        'endgame',
+        'trade',
+        'app-chances',
+        'app-scores',
+      ]);
+      for (const name of names) {
+        // Drawn, and named for a screen reader by what the picture says.
+        const drawn = figure(page, name!).getByRole('figure');
+        await expect(drawn).toBeVisible();
+        expect(
+          (await drawn.getAttribute('aria-label'))!.length,
+        ).toBeGreaterThan(40);
+        await expect(
+          figure(page, name!).locator('[data-index]'),
+        ).not.toHaveCount(0);
+      }
+      // The position of the text: A and B at 4.8% each, as it says.
+      const ahead = figure(page, 'lookahead');
+      await expect(ahead).toContainText('4.8% mine');
+      await expect(ahead).toContainText(
+        'Proves another tile safe in 70.0% of the layouts',
+      );
+      await expect(ahead).toContainText(
+        'Proves another tile safe in 11.1% of the layouts',
+      );
+      const trade = figure(page, 'trade');
+      await expect(trade).toContainText('0.9 × 92.1 + 0.1 × 56.2 = 88.5');
+      await expect(trade).toContainText('0.9 × 90.9 + 0.1 × 90.9 = 90.9');
+      await expect(figure(page, 'endgame')).toContainText('2 of 5');
+      await expect(figure(page, 'endgame')).toContainText('3 of 5');
+    });
+
+    test('a part of a bar shows the board it leads to', async ({ page }) => {
+      await read(page);
+      const ahead = figure(page, 'lookahead');
+      await ahead.scrollIntoViewIfNeeded();
+      const a = ahead.locator('[data-index="28"]');
+      await expect(a).toHaveAccessibleName(/closed, 5% mine/);
+      await expect(ahead.locator('.tile.safe')).toHaveCount(0);
+
+      // A shows a 2 in 70% of the layouts, and three tiles are then safe.
+      const two = ahead.getByRole('button', { name: /^Shows 2 in 70\.0%/ });
+      await two.hover();
+      await expect(ahead).toContainText('If A shows 2');
+      await expect(a).toHaveAccessibleName(/open, 2$/);
+      await expect(ahead.locator('.tile.safe')).toHaveCount(3);
+      await expect(ahead).toContainText('3 tiles proven safe');
+
+      // Where it is a mine the game is lost.
+      await ahead
+        .getByRole('button', { name: /^A mine in 4\.8%/ })
+        .first()
+        .hover();
+      await expect(ahead).toContainText('If A is a mine');
+      await expect(a).toHaveAccessibleName(/, mine$/);
+
+      // Pointed at nothing, the board is the position again.
+      await ahead.getByText('What opening the tile leads to').hover();
+      await expect(ahead).toContainText('Chance of a mine, in percent');
+      await expect(a).toHaveAccessibleName(/closed, 5% mine/);
+      await expect(ahead.locator('.tile.safe')).toHaveCount(0);
+
+      // The keyboard points as well: the arrows move along a bar.
+      await two.focus();
+      await expect(ahead).toContainText('If A shows 2');
+      await page.keyboard.press('ArrowRight');
+      await expect(ahead).toContainText('If A shows 3');
+      await page.keyboard.press('ArrowLeft');
+      await expect(two).toBeFocused();
+    });
+
+    test('a tile pointed at is counted beside the two of the text', async ({
+      page,
+    }) => {
+      await read(page);
+      const trade = figure(page, 'trade');
+      await trade.scrollIntoViewIfNeeded();
+      await expect(trade).toContainText('The tile in row 9, column 9');
+      await trade.locator('[data-index="40"]').hover();
+      await expect(trade).toContainText('The tile in row 5, column 5');
+      await expect(trade).not.toContainText('The tile in row 9, column 9');
+      // It stays when the pointer goes, so that its bar can be reached.
+      await trade.getByText('What opening the tile leads to').hover();
+      await expect(trade).toContainText('The tile in row 5, column 5');
+      // A tile of the text has its own row, and takes no other.
+      await trade.locator('[data-index="23"]').hover();
+      await expect(trade).toContainText('The tile in row 5, column 5');
+      // An open tile has nothing to count.
+      await trade.locator('[data-index="8"]').hover();
+      await expect(trade).toContainText('The tile in row 5, column 5');
+    });
+
+    test('the arrows move over a board, and scroll the text from anywhere else', async ({
+      page,
+    }) => {
+      await read(page);
+      const trade = figure(page, 'trade');
+      await trade.scrollIntoViewIfNeeded();
+      const scrolled = (): Promise<number> =>
+        text(page).evaluate((main) => main.scrollTop);
+      // One stop for Tab on the board, at the first tile the text names.
+      await expect(trade.locator('[data-index][tabindex="0"]')).toHaveCount(1);
+      await trade.locator('[data-index="33"]').focus();
+      const before = await scrolled();
+      await page.keyboard.press('ArrowDown');
+      await expect(trade.locator('[data-index="42"]')).toBeFocused();
+      await page.keyboard.press('ArrowLeft');
+      await expect(trade.locator('[data-index="41"]')).toBeFocused();
+      expect(await scrolled()).toBe(before);
+      // The tile the keyboard is on is counted, as one pointed at is.
+      await expect(trade).toContainText('The tile in row 5, column 6');
+      // No key of the game reaches a figure: nothing opens, nothing is lit.
+      for (const key of ['Space', 'Enter', 'f', '0']) {
+        await page.keyboard.press(key);
+      }
+      await expect(trade.locator('[data-index="41"]')).toHaveAccessibleName(
+        /closed/,
+      );
+      await expect(trade.locator('.tile.hint')).toHaveCount(0);
+      await expect(trade.locator('[aria-label$=", flagged"]')).toHaveCount(0);
+    });
+
+    test('the two views of one position mark the same tile', async ({
+      page,
+    }) => {
+      await read(page);
+      const chances = figure(page, 'app-chances');
+      const scores = figure(page, 'app-scores');
+      await chances.scrollIntoViewIfNeeded();
+      // With Chances the hint is A, the least likely mine; with Scores B.
+      await expect(chances.locator('.tile.hint')).toHaveAttribute(
+        'data-index',
+        '33',
+      );
+      await expect(scores.locator('.tile.hint')).toHaveAttribute(
+        'data-index',
+        '23',
+      );
+      await expect(chances.locator('.tile.hint')).toHaveText('8');
+      await expect(scores.locator('.tile.hint')).toHaveText('9');
+      await expect(scores.locator('[data-index="33"]')).toHaveAccessibleName(
+        /risk 11%/,
+      );
+      await expect(chances).toContainText('The hint (yellow) is tile A');
+      await expect(scores).toContainText('The hint (yellow) is tile B');
+
+      await chances.locator('[data-index="33"]').hover();
+      await expect(chances).toContainText('Tile A: a mine in 7.9%');
+      await expect(scores).toContainText(
+        'Tile A: risk 11.5 = 0.9 × 7.9 (a mine) + 0.1 × 43.8',
+      );
+      await expect(chances.locator('.ring')).toHaveCount(1);
+      await expect(scores.locator('.ring')).toHaveCount(1);
+    });
+
+    test('a layout is laid on the position, and a tile shown in every layout', async ({
+      page,
+    }) => {
+      await read(page);
+      const end = figure(page, 'endgame');
+      await end.scrollIntoViewIfNeeded();
+      const position = end.getByRole('group', { name: 'The position' });
+      const layouts = end.getByRole('img', { name: /^Layout \d of 5/ });
+      await expect(layouts).toHaveCount(5);
+      await expect(position.locator('[aria-label$=", mine"]')).toHaveCount(0);
+
+      await layouts.nth(3).hover();
+      await expect(end).toContainText('Layout 4 of the 5');
+      await expect(position.locator('[aria-label$=", mine"]')).toHaveCount(4);
+      await end.getByText('The position', { exact: true }).hover();
+      await expect(position.locator('[aria-label$=", mine"]')).toHaveCount(0);
+
+      // B is a mine in two of the five, and shows a 1 or a 2 in the rest.
+      await position.locator('[data-index="8"]').hover();
+      await expect(end).toContainText(
+        'B: a mine in 2, shows 1 in 1, shows 2 in 2',
+      );
+      await expect(end.locator('.layout .tile.exploded')).toHaveCount(2);
+    });
+
+    test('the neighbours of any tile of a patch are counted', async ({
+      page,
+    }) => {
+      await read(page);
+      const first = figure(page, 'first-click');
+      await first.scrollIntoViewIfNeeded();
+      const corner = first.getByRole('group', {
+        name: 'A corner of the board',
+      });
+      await expect(first).toContainText('49.8%');
+      await expect(first).not.toContainText('this tile');
+      await corner.locator('[data-index="6"]').hover();
+      // One step in from both walls a tile has all eight.
+      await expect(first).toContainText('this tile: 8 neighbours');
+      await expect(first).not.toContainText('49.8%');
+      await corner.locator('[data-index="1"]').hover();
+      await expect(first).toContainText('this tile: 5 neighbours');
+      await first.getByText('A corner', { exact: true }).hover();
+      await expect(first).toContainText('49.8%');
+      await expect(first).not.toContainText('this tile');
+    });
+  });
 
   test('fits the narrowest phone', async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 568 });

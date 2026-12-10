@@ -2,6 +2,7 @@ import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { defineConfig } from 'vitest/config';
 import { markdown } from './build/markdown.ts';
 import { REPOSITORY } from './src/app/route.ts';
+import { FIGURE_NAMES } from './src/ui/figures/names.ts';
 
 export default defineConfig({
   // Relative asset paths, so the build works from any GitHub Pages sub-path.
@@ -10,7 +11,9 @@ export default defineConfig({
     svelte(),
     // The page on how the solver guesses is `docs/heuristics.md`, shown by
     // the app as well; its links to other files lead to the repository.
-    markdown({ files: `${REPOSITORY}/blob/main/` }),
+    // The pictures of boards in it are left to the app, which draws them
+    // from the game's own tiles.
+    markdown({ files: `${REPOSITORY}/blob/main/`, figures: FIGURE_NAMES }),
   ],
   test: {
     include: ['src/**/*.test.ts', 'sim/**/*.test.ts', 'build/**/*.test.ts'],

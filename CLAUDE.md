@@ -63,7 +63,8 @@ src/
     theme.ts    light, dark or as the device is set
     safety.ts   the player's weight of safety against progress
   ui/           Svelte components, icons, formatting helpers; keys.ts maps a key
-                to the tile it moves the keyboard to
+                to the tile it moves the keyboard to; figures/ draws the boards
+                of the text on the solver from the game's tiles
   App.svelte, main.ts, app.css
 e2e/            Playwright tests; may import from src/core/ only
 docs/           the README's screenshots, and heuristics.md with its figures
@@ -76,15 +77,15 @@ legacy/         the original university version; frozen (see below)
 
 ## Notes per area
 
-| File                 | What it covers                                                                                                                        |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/core/CLAUDE.md` | the engine, the solver and what must be preserved in it, the guessing policies, the hint's tiles, the figure on a tile                |
-| `src/app/CLAUDE.md`  | `GameSession`, the worker, the levels of solver help, hints, settings and records in `localStorage`                                   |
-| `src/ui/CLAUDE.md`   | the components, keyboard and touch, styles and themes (`src/app.css`), and the text on the solver as a page of the app (`App.svelte`) |
-| `sim/CLAUDE.md`      | the simulator, and how a benchmark is measured                                                                                        |
-| `e2e/CLAUDE.md`      | the browser tests and their helpers                                                                                                   |
-| `docs/CLAUDE.md`     | `docs/heuristics.md` and its pictures                                                                                                 |
-| `build/CLAUDE.md`    | the plugin that turns `docs/heuristics.md` into the HTML the app shows                                                                |
+| File                 | What it covers                                                                                                                                              |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/core/CLAUDE.md` | the engine, the solver and what must be preserved in it, the guessing policies, the hint's tiles, the figure on a tile                                      |
+| `src/app/CLAUDE.md`  | `GameSession`, the worker, the levels of solver help, hints, settings and records in `localStorage`                                                         |
+| `src/ui/CLAUDE.md`   | the components, keyboard and touch, styles and themes (`src/app.css`), and the text on the solver as a page of the app (`App.svelte`) with its live figures |
+| `sim/CLAUDE.md`      | the simulator, and how a benchmark is measured                                                                                                              |
+| `e2e/CLAUDE.md`      | the browser tests and their helpers                                                                                                                         |
+| `docs/CLAUDE.md`     | `docs/heuristics.md` and its pictures                                                                                                                       |
+| `build/CLAUDE.md`    | the plugin that turns `docs/heuristics.md` into the HTML the app shows                                                                                      |
 
 A file loads on its own when a file in its directory is read. Read it first when a task starts somewhere else: `src/app.css`, `App.svelte` and `index.html` go by `src/ui/CLAUDE.md`, and a change to a guessing rule by `src/core/CLAUDE.md`, `sim/CLAUDE.md` and `docs/CLAUDE.md` together. When a change makes a statement in one of them untrue, correct it in the same commit. They hold rules and reasons, not history: what a thing used to be belongs in the commit message.
 

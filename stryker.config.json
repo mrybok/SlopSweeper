@@ -14,7 +14,9 @@
     "!sim/cli.ts",
     "!sim/vite.config.ts",
     "!src/ui/actions.ts",
-    "!src/ui/icons.ts"
+    "!src/ui/icons.ts",
+    "!src/ui/figures/mount.ts",
+    "!src/ui/figures/pointed.svelte.ts"
   ],
   "ignorePatterns": [
     "plans",

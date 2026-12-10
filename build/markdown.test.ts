@@ -109,6 +109,63 @@ describe('renderMarkdown', () => {
     );
   });
 
+  it('leaves a picture the app draws itself empty, with its name', () => {
+    const asked: string[] = [];
+    const html = render(['Before.', PICTURE, 'After.'].join('\n\n'), {
+      figures: ['b', 'a'],
+      sizeOf: (path) => {
+        asked.push(path);
+        return { width: 1, height: 1 };
+      },
+      urlOf: (path) => {
+        asked.push(path);
+        return path;
+      },
+    });
+    expect(html).toContain(
+      '<div class="figure" data-figure="a" data-alt="What it shows"></div>',
+    );
+    expect(html).not.toContain('<img');
+    expect(html).not.toContain('<picture');
+    // Its two images are never asked for, so the build leaves them out.
+    expect(asked).toEqual([]);
+  });
+
+  it('goes by the name of the light version, whatever its kind and place', () => {
+    const png = PICTURE.replaceAll(
+      'figures/a-',
+      'deep/er/app-view-',
+    ).replaceAll('.svg', '.png');
+    expect(render(png, { figures: ['app-view'] })).toContain(
+      '<div class="figure" data-figure="app-view" data-alt="What it shows"></div>',
+    );
+    // A width is for the picture GitHub shows; the app sizes its own.
+    const sized = PICTURE.replace('alt=', 'width="380" alt=');
+    expect(render(sized, { figures: ['a'] })).toContain('data-figure="a"');
+    // No alt, no words.
+    expect(
+      render(PICTURE.replace(' alt="What it shows"', ''), { figures: ['a'] }),
+    ).toContain('data-figure="a" data-alt=""');
+  });
+
+  it('draws only the pictures it is told to', () => {
+    // Another name, a name that only begins alike, and no names at all.
+    for (const figures of [['b'], ['a-light'], ['figures/a'], []]) {
+      const html = render(PICTURE, { figures });
+      expect(html).not.toContain('data-figure');
+      expect(html.match(/<img /g)).toHaveLength(2);
+    }
+    // A picture not named as a light version is none of them.
+    const odd = PICTURE.replace('a-light.svg', 'a.svg');
+    expect(render(odd, { figures: ['a'] })).not.toContain('data-figure');
+  });
+
+  it('holds a picture the app draws to the same form', () => {
+    expect(() =>
+      render(PICTURE.replace('alt=', 'title="x" alt='), { figures: ['a'] }),
+    ).toThrow(/width and an alt/);
+  });
+
   it('wraps a table, to scroll sideways', () => {
     const html = render('| A | B |\n| - | - |\n| 1 | 2 |\n');
     expect(html).toMatch(
@@ -134,8 +191,16 @@ describe('imageSize', () => {
 });
 
 /** Runs the plugin's `transform` the way Vite would, from `root`. */
-async function transform(source: string, id: string, root = process.cwd()) {
-  const plugin = markdown({ files: 'https://example.test/repo/blob/main/' });
+async function transform(
+  source: string,
+  id: string,
+  root = process.cwd(),
+  figures?: readonly string[],
+) {
+  const plugin = markdown({
+    files: 'https://example.test/repo/blob/main/',
+    figures,
+  });
   const { configResolved, transform: hook } = plugin;
   if (typeof configResolved !== 'function' || typeof hook !== 'function') {
     throw new Error('the plugin has no such hook');
@@ -195,6 +260,26 @@ describe('the plugin', () => {
     expect(code!.match(/^import /gm)).toHaveLength(2);
     expect(code!.match(/" \+ image0 \+ "/g)).toHaveLength(2);
     expect(watched).toHaveLength(2);
+  });
+
+  it('imports nothing for a picture the app draws itself', async () => {
+    const both = [PICTURE, PICTURE.replaceAll('figures/a-', 'figures/b-')]
+      .join('\n\n')
+      .replaceAll('figures/a-', 'heuristics/ladder-')
+      .replaceAll('figures/b-', 'heuristics/trade-');
+    const { code, watched } = await transform(
+      both,
+      resolve('docs/page.md'),
+      process.cwd(),
+      ['trade'],
+    );
+    expect(code!.match(/^import /gm)).toHaveLength(2);
+    expect(code).not.toContain('trade-light');
+    expect(code).toContain('data-figure=\\"trade\\"');
+    expect(watched).toEqual([
+      resolve('docs/heuristics/ladder-light.svg'),
+      resolve('docs/heuristics/ladder-dark.svg'),
+    ]);
   });
 
   it('knows where a file deeper in the repository is', async () => {

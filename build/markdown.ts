@@ -24,6 +24,16 @@ export interface RenderOptions {
   sizeOf: (path: string) => Size;
   /** What to write as the address of a picture the text names. */
   urlOf: (path: string) => string;
+  /**
+   * The pictures the app draws itself, by name: the picture
+   * `heuristics/trade-light.svg` is the figure `trade`. None unless given.
+   */
+  figures?: readonly string[];
+}
+
+/** The name of a picture, from the path of its light version. */
+function figureName(light: string): string | null {
+  return /([^/]+)-light\.[a-z]+$/.exec(light)?.[1] ?? null;
 }
 
 /**
@@ -66,6 +76,9 @@ const PICTURE =
  *   one shows is then up to the styles, which know the theme the player
  *   chose; a `<picture>` knows only the device's. Each has its size written
  *   on it, so the text does not jump while the pictures load.
+ * - A picture named in `figures` becomes an empty `.figure` with the name in
+ *   `data-figure` and what the picture shows in `data-alt`: the app draws it
+ *   there itself, and its two images are not asked for.
  * - A link to another file of the repository leads to that file on GitHub,
  *   and every link out of the app opens in a tab of its own: following one
  *   in the same tab would end the game in progress.
@@ -106,6 +119,10 @@ export function renderMarkdown(source: string, options: RenderOptions): string {
       .trim();
     if (other !== '') {
       throw new Error(`a picture may have a width and an alt only: ${other}`);
+    }
+    const figure = figureName(light);
+    if (figure !== null && options.figures?.includes(figure)) {
+      return `<div class="figure" data-figure="${figure}" data-alt="${alt?.[1] ?? ''}"></div>`;
     }
     return (
       [
@@ -175,6 +192,8 @@ export interface MarkdownOptions {
    * them: the address of the repository's root there, ending with a slash.
    */
   files: string;
+  /** The pictures the app draws itself, by name (`RenderOptions.figures`). */
+  figures?: readonly string[];
 }
 
 /**
@@ -200,6 +219,7 @@ export function markdown(options: MarkdownOptions): Plugin {
           inRepository === '' ? './' : `${inRepository}/`,
           options.files,
         ).href,
+        figures: options.figures,
         sizeOf: (path) => imageSize(resolve(directory, path)),
         urlOf: (path) => {
           if (!images.includes(path)) images.push(path);

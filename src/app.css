@@ -84,6 +84,12 @@
   --n7: light-dark(#b02a78, #f27fc0);
   --n8: light-dark(#56657a, #a9b6c9);
 
+  /* The two rules of the first click, where a figure of the text on the
+     solver tells them apart: Safe tile, and Safe area. The colours its
+     charts have for them. */
+  --series-tile: light-dark(#257de0, #338ced);
+  --series-area: light-dark(#f47230, #e76624);
+
   /* Where the keyboard is: a pale ring with a dark line inside it shows on
      every colour a tile can take. */
   --focus-ring: #ffffff;
