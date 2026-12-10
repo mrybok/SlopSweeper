@@ -65,6 +65,13 @@
   let other = $state(at.view.cells.length - 1);
   /** The part of a bar pointed at, and the tile whose bar it is. */
   let shown = $state<{ tile: number; outcome: Outcome } | null>(null);
+  /** The tile whose row the pointer is over. */
+  let over = $state<number | null>(null);
+
+  // One ring on the board, on the tile that is being talked about: the one
+  // pointed at, on the board or by its row, and with none the tile of the
+  // third row, which has no letter to be found by.
+  const ringed = $derived(shown?.tile ?? active ?? over ?? other);
 
   function onactive(tile: number | null): void {
     active = tile;
@@ -126,9 +133,22 @@
 {#snippet row(tile: number)}
   {@const letter = letterOf(at, tile)}
   {@const count = opening(tile)}
-  <div class={['row', { lit: active === tile }]}>
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
+  <div
+    class={['row', { lit: active === tile }]}
+    onpointerenter={() => {
+      over = tile;
+    }}
+    onpointerleave={() => {
+      over = null;
+    }}
+  >
     <p class="who">
-      {#if letter !== null}<span class="fig-badge">{letter}</span>{/if}
+      {#if letter !== null}
+        <span class="fig-badge">{letter}</span>
+      {:else}
+        <span class="ring-key" aria-hidden="true"></span>
+      {/if}
       <strong>
         {letter === null
           ? `The tile in ${whereIs(at.view, tile)}`
@@ -171,7 +191,7 @@
       {risks}
       {exploded}
       {marks}
-      ringed={shown?.tile ?? other}
+      {ringed}
       size={32}
       start={told[0]}
       {onactive}
@@ -248,6 +268,18 @@
 
   .who .fig-muted {
     font-size: 0.8125rem;
+  }
+
+  /* The ring of the board in small: the tile of this row is the ringed one
+     while nothing else is pointed at. */
+  .ring-key {
+    flex: none;
+    width: 1.1rem;
+    height: 1.1rem;
+    border: 2px solid var(--focus-ring);
+    border-radius: 4px;
+    background-color: var(--tile-closed);
+    box-shadow: 0 0 0 1px var(--focus-edge);
   }
 
   .line,

@@ -461,6 +461,20 @@ kbd {
   box-shadow: 0 1px 3px rgb(0 0 0 / 35%);
 }
 
+/* A notch on the track at `--mark` of its way, where the slider starts
+   from. The thumb's middle travels from half a thumb inside one end to half
+   a thumb inside the other, and the notch has to stand where it would. */
+.range.marked {
+  --at: calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--mark) - 1px);
+  --track: linear-gradient(
+    to right,
+    var(--line) var(--at),
+    var(--muted) var(--at),
+    var(--muted) calc(var(--at) + 2px),
+    var(--line) calc(var(--at) + 2px)
+  );
+}
+
 .range:focus-visible {
   outline: none;
 }

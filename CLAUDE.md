@@ -63,8 +63,8 @@ src/
     theme.ts    light, dark or as the device is set
     safety.ts   the player's weight of safety against progress
   ui/           Svelte components, icons, formatting helpers; keys.ts maps a key
-                to the tile it moves the keyboard to; figures/ draws the boards
-                of the text on the solver from the game's tiles
+                to the tile it moves the keyboard to; figures/ draws the pictures
+                of the text on the solver, the boards from the game's tiles
   App.svelte, main.ts, app.css
 e2e/            Playwright tests; may import from src/core/ only
 docs/           the README's screenshots, and heuristics.md with its figures
@@ -102,7 +102,7 @@ These are the user's product decisions. Do not undo one as a side effect of some
 - **Never call `localStorage.clear()`**: every project on a `github.io` origin shares the same storage.
 - **A slip must not end a game or erase anything.** That is why new-game is Shift+`N`, why its button is away from the hint button, and why "Reset all records" asks first.
 - **The controls are listed in three places**: the help dialog (`HelpModal.svelte`), the README's table and the tooltips (`title` attributes). Change them together.
-- **Benchmarks are given in two places**: the README's "Benchmarks" in short and `docs/heuristics.md` in full, each under both rules of the first click. When a rule, a weight or a measured figure changes, change both.
+- **Benchmarks are given in two places**: the README's "Benchmarks" in short and `docs/heuristics.md` in full, each under both rules of the first click. When a rule, a weight or a measured figure changes, change both. The charts the app draws in the text hold the same figures once more (`src/ui/figures/measured.ts`), and a test fails while they differ from the text.
 - **Colours live in `src/app.css`**, each as a custom property with a light and a dark value. Components name a property and never a colour of their own.
 
 ## Legacy (`legacy/`)

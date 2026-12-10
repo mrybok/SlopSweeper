@@ -430,7 +430,7 @@ pnpm sim --start area --games 200000 --policies endgame-centre,trade-centre
 
 The board is the expert one unless `--board` says otherwise, and the difference is always taken against the first policy named. `pnpm sim --help` lists the rest.
 
-- The rougher run over the first clicks of a quarter of the board used the players `random-at-R-C`, which open the tile in row R and column C (counted from 0) first.
+- The rougher run over the first clicks of a quarter of the board used the players `random-at-R-C`, which open the tile in row R and column C (counted from 0) first. In the game, where the picture of the first click answers to the tile pointed at, the games won by a first click on any other tile of its three patches are from runs of the same kind: 10,000 games a tile under each rule, good to about a point.
 - The counts behind single sentences (how many tiles a first click opens, how often the search changes the move, where games are lost) were made with one-off scripts that are not in the repository. So were the runs at other weights and limits, and the design that was dropped before the trade.
 
 ## 📖 Sources

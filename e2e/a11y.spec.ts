@@ -112,6 +112,8 @@ for (const scheme of ['light', 'dark'] as const) {
         await expect(
           page.getByRole('heading', { name: 'How the solver guesses' }),
         ).toBeVisible();
+        // Its figures are drawn a moment after the text shows.
+        await expect(page.locator('[data-figure] figure')).toHaveCount(9);
         await expectAccessible(page);
       });
     }

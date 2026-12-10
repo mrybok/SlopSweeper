@@ -14,7 +14,11 @@
   let page = $state<HTMLElement>();
   let article = $state<HTMLElement>();
   /** Draws the figures of the text, once the code for them has come. */
-  let draw = $state<((text: HTMLElement) => () => void) | null>(null);
+  let draw = $state<
+    ((text: HTMLElement, done: () => void) => () => void) | null
+  >(null);
+  /** Whether the figures are all drawn, and the text has its full height. */
+  let drawn = $state(false);
 
   // The text is `docs/heuristics.md`, turned into HTML when the app is built
   // (`build/markdown.ts`). It is fetched when first asked for, so that the
@@ -33,14 +37,17 @@
     },
   );
 
-  // The pictures of boards are left empty in the HTML, and drawn here from
-  // the game's own tiles. Before the scrolling below, which has to find the
-  // text at its full height.
+  // The pictures are left empty in the HTML, and drawn here by the app
+  // itself: a figure at a time, so the text shows before they are counted.
   $effect(() => {
     if (html === null || article === undefined || draw === null) return;
     const text = article;
     const figures = draw;
-    return untrack(() => figures(text));
+    return untrack(() =>
+      figures(text, () => {
+        drawn = true;
+      }),
+    );
   });
 
   // The page scrolls inside itself (the top bar stays put), so the browser
@@ -54,6 +61,15 @@
     } else {
       page.scrollTop = 0;
     }
+  });
+
+  // A figure drawn above a heading moves it down, so a heading that was
+  // asked for is found again once the text has its full height.
+  $effect(() => {
+    if (!drawn || page === undefined) return;
+    const asked = untrack(() => section);
+    const heading = asked === null ? null : document.getElementById(asked);
+    if (heading && page.contains(heading)) heading.scrollIntoView();
   });
 </script>
 

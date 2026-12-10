@@ -499,18 +499,4 @@
     font-weight: 600;
     white-space: nowrap;
   }
-
-  /* A notch on the track at the weight the slider starts from. The thumb's
-     middle travels from half a thumb inside one end to half a thumb inside
-     the other, and the notch has to stand where it would. */
-  .marked {
-    --at: calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--mark) - 1px);
-    --track: linear-gradient(
-      to right,
-      var(--line) var(--at),
-      var(--muted) var(--at),
-      var(--muted) calc(var(--at) + 2px),
-      var(--line) calc(var(--at) + 2px)
-    );
-  }
 </style>

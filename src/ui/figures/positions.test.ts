@@ -9,6 +9,9 @@ import { CLOSED, MINE } from '../../core/types';
 import {
   chancesOf,
   ENDGAME,
+  HINT_STEPS,
+  hintExamples,
+  hintStep,
   leastLikely,
   letterOf,
   LOOKAHEAD,
@@ -316,5 +319,44 @@ describe('the first click', () => {
     expect(patchNeighbours(size, { ...none, right: true }, 14).count).toBe(5);
     expect(patchNeighbours(size, { ...none, left: true }, 10).count).toBe(5);
     expect(patchNeighbours(size, { ...none, top: true }, 4).count).toBe(5);
+  });
+});
+
+describe('how a hint is chosen', () => {
+  const examples = hintExamples();
+
+  it('has a position for each step, decided by that step', () => {
+    for (const step of HINT_STEPS) {
+      expect(hintStep(examples[step]), step).toBe(step);
+    }
+  });
+
+  it('lights a corner of an untouched board', () => {
+    const { view, hints, solver } = examples.untouched;
+    expect([...view.cells].every((cell) => cell === CLOSED)).toBe(true);
+    expect(hints).toEqual([0, 8, 72, 80]);
+    // Nothing tells the tiles apart: 10 mines on 81 tiles.
+    expect(percent(solver.probabilities[0]!)).toBe('12.3');
+  });
+
+  it('lights a tile proven safe where there is one', () => {
+    const { hints, solver, risks } = examples.proven;
+    expect(solver.safe).toEqual([36, 37, 38]);
+    // Of several, the one whose number is most likely to prove more.
+    expect(hints).toEqual([36]);
+    expect(risks[36]).toBe(0);
+  });
+
+  it('lights the tile the search finds with few layouts left', () => {
+    const { hints, layouts, named } = examples.few;
+    expect(layouts).toBe(5n);
+    expect(hints).toEqual([named.B]);
+  });
+
+  it('lights the tile with the best score otherwise', () => {
+    const { hints, layouts, named, view, solver } = examples.many;
+    expect(layouts).toBeGreaterThan(1000n);
+    expect(hints).toContain(named.B);
+    expect(hints).toEqual(hintTiles(view, solver));
   });
 });

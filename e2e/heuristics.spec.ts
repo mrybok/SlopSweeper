@@ -35,14 +35,15 @@ const heading = (page: Page, name: string | RegExp): Locator =>
 
 const hash = (page: Page): string => new URL(page.url()).hash;
 
+/** What the ring of a figure's board has for a style on a tile. */
+const on = (row: number, column: number): RegExp =>
+  new RegExp(`grid-area: ${row} / ${column};`);
+
 /** Opens the app on the text, at a section of it or at its top. */
 async function read(page: Page, section = ''): Promise<void> {
   await page.goto(`./#heuristics${section === '' ? '' : `/${section}`}`);
   await expect(heading(page, TITLE)).toBeAttached();
 }
-
-/** The pictures showing: of each picture's two versions, the one in use. */
-const pictures = (page: Page): Locator => text(page).locator('img:visible');
 
 /**
  * A figure the app draws itself, by the name of the picture it stands for.
@@ -139,7 +140,9 @@ test.describe('the text on how the solver guesses', () => {
 
     await inBar(page, TITLE).click();
     await expect(heading(page, TITLE)).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Hint' })).toBeDisabled();
+    // By its whole name: a rule of the text's first chart names the hint too.
+    const hint = page.getByRole('button', { name: 'Hint', exact: true });
+    await expect(hint).toBeDisabled();
     // Open the safe tiles, a new game, a hint, go to the hinted tile.
     for (const key of ['0', 'Shift+N', 'Enter', 't']) {
       await page.keyboard.press(key);
@@ -149,7 +152,7 @@ test.describe('the text on how the solver guesses', () => {
     await expectBoard(page, game);
     await expect(page.locator(HINTED)).toHaveCount(0);
     await expect(page.getByTitle(NOT_COUNTED)).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Hint' })).toBeEnabled();
+    await expect(hint).toBeEnabled();
   });
 
   test('scrolls by the keyboard as soon as it shows', async ({ page }) => {
@@ -157,6 +160,9 @@ test.describe('the text on how the solver guesses', () => {
     await inBar(page, TITLE).click();
     await expect(heading(page, TITLE)).toBeVisible();
     await expect(text(page)).toBeFocused();
+    // Its figures are drawn a moment later, and its end is further down
+    // from then.
+    await expect(text(page).locator('[data-figure] figure')).toHaveCount(9);
     await page.keyboard.press('End');
     // Its last line.
     await expect(text(page).getByText('All were read on')).toBeInViewport();
@@ -254,63 +260,28 @@ test.describe('the text on how the solver guesses', () => {
     );
   });
 
-  for (const scheme of ['light', 'dark'] as const) {
-    test.describe(`on a ${scheme} device`, () => {
-      test.use({ colorScheme: scheme });
-
-      test('shows the pictures drawn for the theme in use', async ({
-        page,
-      }) => {
-        const other = scheme === 'dark' ? 'light' : 'dark';
-        await read(page);
-        // Two charts and a diagram, each drawn twice. The pictures of
-        // boards are not among them: those the app draws itself.
-        await expect(text(page).locator('img')).toHaveCount(6);
-        await expect(pictures(page)).toHaveCount(3);
-        await expect(
-          text(page).locator(`img.only-${scheme}:visible`),
-        ).toHaveCount(3);
-
-        // They load as they come into view, and every one of them does.
-        for (const picture of await pictures(page).all()) {
-          await picture.scrollIntoViewIfNeeded();
-          await expect
-            .poll(() =>
-              picture.evaluate((image: HTMLImageElement) => image.naturalWidth),
-            )
-            .toBeGreaterThan(0);
-        }
-
-        // The theme chosen in the settings counts, not the device's.
-        await openPanel(page);
-        await settingsPanel(page)
-          .getByRole('button', { name: other === 'dark' ? 'Dark' : 'Light' })
-          .click();
-        await expect(pictures(page)).toHaveCount(3);
-        await expect(
-          text(page).locator(`img.only-${other}:visible`),
-        ).toHaveCount(3);
-      });
-    });
-  }
-
-  test.describe("the figures drawn from the game's own tiles", () => {
-    test('stand where the pictures of boards do, each with what it shows', async ({
+  test.describe('the figures the app draws itself', () => {
+    test('stand where the pictures do, each with what it shows', async ({
       page,
     }) => {
       await read(page);
+      // No picture of the text is shown as a file: the app draws them all.
+      await expect(text(page).locator('img')).toHaveCount(0);
       const names = await text(page)
         .locator('[data-figure]')
         .evaluateAll((all) =>
           all.map((one) => (one as HTMLElement).dataset.figure),
         );
       expect(names).toEqual([
+        'ladder',
         'first-click',
         'lookahead',
         'endgame',
         'trade',
         'app-chances',
         'app-scores',
+        'weights',
+        'hint-flow',
       ]);
       for (const name of names) {
         // Drawn, and named for a screen reader by what the picture says.
@@ -319,6 +290,8 @@ test.describe('the text on how the solver guesses', () => {
         expect(
           (await drawn.getAttribute('aria-label'))!.length,
         ).toBeGreaterThan(40);
+        // All but the two charts are made of the game's tiles.
+        if (name === 'ladder' || name === 'weights') continue;
         await expect(
           figure(page, name!).locator('[data-index]'),
         ).not.toHaveCount(0);
@@ -399,6 +372,27 @@ test.describe('the text on how the solver guesses', () => {
       await expect(trade).toContainText('The tile in row 5, column 5');
     });
 
+    test('the ring is on the tile pointed at, on the board or by its row', async ({
+      page,
+    }) => {
+      await read(page);
+      const trade = figure(page, 'trade');
+      await trade.scrollIntoViewIfNeeded();
+      const ring = trade.locator('.ring');
+      // With nothing pointed at, the tile of the third row: it has no
+      // letter to be found by.
+      await expect(ring).toHaveAttribute('style', on(9, 9));
+      // A is in row 4, column 7, and B in row 3, column 6.
+      await trade.locator('[data-index="33"]').hover();
+      await expect(ring).toHaveAttribute('style', on(4, 7));
+      await trade.locator('[data-index="23"]').hover();
+      await expect(ring).toHaveAttribute('style', on(3, 6));
+      await trade.getByText('Tile A', { exact: true }).hover();
+      await expect(ring).toHaveAttribute('style', on(4, 7));
+      await trade.getByText('What opening the tile leads to').hover();
+      await expect(ring).toHaveAttribute('style', on(9, 9));
+    });
+
     test('the arrows move over a board, and scroll the text from anywhere else', async ({
       page,
     }) => {
@@ -462,6 +456,54 @@ test.describe('the text on how the solver guesses', () => {
       await expect(scores.locator('.ring')).toHaveCount(1);
     });
 
+    test('the slider under the view with the risk moves its figures and its hint', async ({
+      page,
+    }) => {
+      await read(page);
+      const chances = figure(page, 'app-chances');
+      const scores = figure(page, 'app-scores');
+      await scores.scrollIntoViewIfNeeded();
+      const slider = scores.getByRole('slider');
+      // As in the game: its value is the share of progress.
+      await expect(slider).toHaveValue('10');
+      await expect(scores).toContainText('Safety 90%');
+      await expect(scores.locator('.tile.hint')).toHaveAttribute(
+        'data-index',
+        '23',
+      );
+
+      // With all the weight on safety the risk is the chance of a mine,
+      // and the hint is where the other view has it.
+      await slider.fill('0');
+      await expect(scores).toContainText('Safety 100%');
+      await expect(scores).toContainText('Progress 0%');
+      await expect(scores.locator('.tile.hint')).toHaveAttribute(
+        'data-index',
+        '33',
+      );
+      await expect(scores.locator('.tile.hint')).toHaveText('8');
+      await expect(chances.locator('.tile.hint')).toHaveAttribute(
+        'data-index',
+        '33',
+      );
+      await scores.locator('[data-index="23"]').hover();
+      await expect(scores).toContainText('Tile B: risk 9.1 = 1 × 9.1');
+
+      // The more weight on progress, the more the two tiles are apart.
+      await slider.fill('50');
+      await expect(scores).toContainText('Tile B: risk 9.1 = 0.5 × 9.1');
+      await expect(scores.locator('.tile.hint')).toHaveAttribute(
+        'data-index',
+        '23',
+      );
+      // The other view has no weights: it keeps to the chance of a mine.
+      await expect(chances.locator('.tile.hint')).toHaveAttribute(
+        'data-index',
+        '33',
+      );
+      await expect(chances.getByRole('slider')).toHaveCount(0);
+    });
+
     test('a layout is laid on the position, and a tile shown in every layout', async ({
       page,
     }) => {
@@ -496,17 +538,155 @@ test.describe('the text on how the solver guesses', () => {
       const corner = first.getByRole('group', {
         name: 'A corner of the board',
       });
-      await expect(first).toContainText('49.8%');
-      await expect(first).not.toContainText('this tile');
+      const column = first.locator('.panel').first();
+      await expect(column).toContainText('A corner');
+      await expect(column).toContainText('row 1, column 1 · 3 neighbours');
+      await expect(column).toContainText('49.8%');
+      await expect(column).toContainText('15.8 tiles');
+      await expect(column).toContainText('43.8% of games won');
+
+      // One step in from both walls a tile has all eight, and the column
+      // is about a first click there under both rules.
       await corner.locator('[data-index="6"]').hover();
-      // One step in from both walls a tile has all eight.
-      await expect(first).toContainText('this tile: 8 neighbours');
-      await expect(first).not.toContainText('49.8%');
+      await expect(column).toContainText('Inside the board');
+      await expect(column).not.toContainText('A corner');
+      await expect(column).toContainText('row 2, column 2 · 8 neighbours');
+      await expect(column).toContainText('15.4%');
+      await expect(column).not.toContainText('15.8 tiles');
+      await expect(column).toContainText('about 34% of games won');
+      await expect(column).toContainText('about 48% of games won');
+
       await corner.locator('[data-index="1"]').hover();
-      await expect(first).toContainText('this tile: 5 neighbours');
-      await first.getByText('A corner', { exact: true }).hover();
-      await expect(first).toContainText('49.8%');
-      await expect(first).not.toContainText('this tile');
+      await expect(column).toContainText('On a side');
+      await expect(column).toContainText('row 1, column 2 · 5 neighbours');
+      await expect(column).toContainText('31.3%');
+      await expect(column).toContainText('about 46% of games won');
+
+      // The other patches are where they are on the expert board.
+      await first
+        .getByRole('group', { name: 'The middle of the board of the board' })
+        .locator('[data-index="13"]')
+        .hover();
+      await expect(first.locator('.panel').nth(2)).toContainText(
+        'row 9, column 17 · 8 neighbours',
+      );
+
+      await first.getByText('Point at any tile of a patch').hover();
+      await expect(column).toContainText('A corner');
+      await expect(column).toContainText('49.8%');
+      await expect(column).toContainText('15.8 tiles');
+    });
+
+    test('a rule of the first chart says what it added', async ({ page }) => {
+      await read(page);
+      const ladder = figure(page, 'ladder');
+      await expect(ladder).toContainText('40.7%');
+      await expect(ladder).toContainText('52.8%');
+      const rules = ladder.getByRole('button');
+      await expect(rules).toHaveCount(6);
+      // What a rule added is said in the line under the chart.
+      const said = ladder.locator('.detail');
+      await expect(said).toContainText('Point at a rule');
+
+      await rules.nth(3).hover();
+      await expect(said).toContainText(
+        'Over the rule above it: +1.7 points (1.4 to 2.0) with a safe tile, and +2.1 points (1.8 to 2.4) with a safe area.',
+      );
+      await expect(ladder.locator('.rung.lit')).toHaveCount(1);
+      // The keyboard and a tap point as well.
+      await rules.nth(2).focus();
+      await ladder.getByText('Expert games won (16×30').hover();
+      await expect(said).toContainText(
+        '−0.1 points (−0.4 to +0.1) with a safe area',
+      );
+      await expect(rules.nth(2)).toHaveAccessibleName(
+        /fewest neighbours\s*: 37\.9% with a safe tile, 49\.2% with a safe area/,
+      );
+    });
+
+    test('a weight pointed at is marked in both charts of the weights', async ({
+      page,
+    }) => {
+      await read(page);
+      const weights = figure(page, 'weights');
+      await weights.scrollIntoViewIfNeeded();
+      const charts = weights.locator('.chart');
+      await expect(charts).toHaveCount(2);
+      // With none pointed at, the weight the hint plays at, played twice.
+      for (const chart of await charts.all()) {
+        await expect(chart).toContainText('90% safety');
+        await expect(chart).toContainText('the weight the hint plays at');
+      }
+      await expect(charts.first()).toContainText('+0.30 (+0.0 to +0.6)');
+      await expect(charts.first()).toContainText('+0.32 (+0.18 to +0.46)');
+
+      await charts.first().locator('[data-safety="85"]').hover();
+      await expect(charts.first()).toContainText('85% safety');
+      await expect(charts.first()).toContainText('+0.41 (+0.24 to +0.58)');
+      await expect(charts.nth(1)).toContainText('85% safety');
+      await expect(charts.nth(1)).toContainText('+0.06 (−0.12 to +0.23)');
+      await expect(weights.locator('.stop.lit')).toHaveCount(2);
+
+      // One stop for Tab in a chart, and the arrows move along the weights.
+      await weights.getByText('Games won against').hover();
+      await expect(
+        charts.first().locator('.stop[tabindex="0"]'),
+      ).toHaveAttribute('data-safety', '90');
+      await charts.first().locator('[data-safety="90"]').focus();
+      await page.keyboard.press('ArrowRight');
+      await expect(charts.first().locator('[data-safety="95"]')).toBeFocused();
+      await expect(charts.nth(1)).toContainText('+0.22 (+0.11 to +0.33)');
+      await page.keyboard.press('ArrowRight');
+      await expect(charts.first().locator('[data-safety="95"]')).toBeFocused();
+    });
+
+    test('a step of the hint shows a position that it decides', async ({
+      page,
+    }) => {
+      await read(page);
+      const flow = figure(page, 'hint-flow');
+      await flow.scrollIntoViewIfNeeded();
+      // By their class: the tiles of its board are buttons as well.
+      const steps = flow.locator('.step');
+      await expect(steps).toHaveCount(4);
+      // An untouched board to begin with: the hint is a corner.
+      await expect(steps.first()).toHaveAttribute('aria-pressed', 'true');
+      await expect(flow.locator('[data-index]')).toHaveCount(81);
+      await expect(flow.locator('.tile.hint')).toHaveAttribute(
+        'data-index',
+        '0',
+      );
+      await expect(flow).toContainText('12.3% of the layouts');
+
+      await steps.nth(1).hover();
+      await expect(flow).toContainText('The solver proves 3 tiles safe');
+      await expect(flow.locator('.tile.hint')).toHaveAttribute(
+        'data-index',
+        '36',
+      );
+      await expect(flow.locator('.tile.safe')).toHaveCount(3);
+
+      // It stays when the pointer goes, and the keyboard chooses as well.
+      await flow.getByText('A game with tiles proven safe').hover();
+      await expect(steps.nth(1)).toHaveAttribute('aria-pressed', 'true');
+      await steps.nth(2).focus();
+      await expect(flow.locator('[data-index]')).toHaveCount(16);
+      await expect(flow).toContainText('5 layouts fit');
+      await expect(flow).toContainText('it wins 3 of the 5');
+      await expect(flow.locator('.tile.hint')).toHaveAttribute(
+        'data-index',
+        '8',
+      );
+      await steps.nth(3).focus();
+      await expect(flow).toContainText('267,096,186 layouts fit');
+      await expect(flow.locator('.tile.hint')).toHaveAttribute(
+        'data-index',
+        '23',
+      );
+      // The board is only looked at: no tile of it can be reached.
+      await expect(flow.locator('[data-index][tabindex="0"]')).toHaveCount(1);
+      await page.keyboard.press('Tab');
+      await expect(flow.locator('[data-index]:focus')).toHaveCount(0);
     });
   });
 
@@ -524,12 +704,19 @@ test.describe('the text on how the solver guesses', () => {
         );
       }),
     ).toBe(true);
-    for (const picture of await pictures(page).all()) {
-      await picture.scrollIntoViewIfNeeded();
-      const box = (await picture.boundingBox())!;
+    // Drawn a moment after the text shows, each in the place of a picture.
+    await expect(text(page).locator('[data-figure] figure')).toHaveCount(9);
+    const figures = await text(page).locator('[data-figure]').all();
+    for (const one of figures) {
+      await one.scrollIntoViewIfNeeded();
+      const box = (await one.boundingBox())!;
       expect(box.x).toBeGreaterThanOrEqual(0);
       expect(box.x + box.width).toBeLessThanOrEqual(320);
       expect(box.width).toBeGreaterThan(100);
+      // Nothing in a figure is wider than the figure.
+      expect(
+        await one.evaluate((card) => card.scrollWidth <= card.clientWidth),
+      ).toBe(true);
     }
   });
 });

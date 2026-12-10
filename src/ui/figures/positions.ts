@@ -5,13 +5,13 @@
 // text itself states.
 
 import { colOf, rowOf } from '../../core/board';
-import { endgameChoice } from '../../core/policy/endgame';
+import { ENDGAME_MAX_LAYOUTS, endgameChoice } from '../../core/policy/endgame';
 import { chanceHintTiles, hintTiles } from '../../core/policy/hint';
 import { withOpened } from '../../core/policy/lookahead';
 import { progressChances } from '../../core/policy/progress';
 import { HINT_SAFETY, riskFigure } from '../../core/policy/risk';
-import { safestTiles } from '../../core/policy/safest';
-import { listLayouts, solveCounted } from '../../core/solver';
+import { borderTiles, safestTiles } from '../../core/policy/safest';
+import { listLayouts, needsGuess, solveCounted } from '../../core/solver';
 import type { SolverResult } from '../../core/solver';
 import { CLOSED, MINE } from '../../core/types';
 import type { BoardView, GridSize, TileIndex } from '../../core/types';
@@ -218,24 +218,43 @@ export function chancesOf(of: Position): Figures {
   };
 }
 
+export interface Scores extends Figures {
+  /**
+   * Per tile, the chance that it is a mine or that opening it proves no
+   * tile safe: what the weight that is not on safety is on.
+   */
+  readonly nothing: readonly number[];
+}
+
+/** What `scoresOf` has counted, by the position and the weight. */
+const scored = new WeakMap<Position, Map<number, Scores>>();
+
 /**
  * The board with solver help on Scores: the risk, with being safe counting
- * `safety` percent. `nothing` is, per tile, the chance that it is a mine or
- * that opening it proves no tile safe: what the rest of the weight is on.
+ * `safety` percent. It takes a solve for every number every tile could
+ * show, and several figures ask for the same position, so a position is
+ * counted once at each weight.
  */
-export function scoresOf(
-  of: Position,
-  safety = HINT_SAFETY,
-): Figures & { readonly nothing: readonly number[] } {
-  const progress = progressChances(of.view, of.solver);
-  if (progress === null) throw new Error('the position was not counted');
-  return {
-    risks: [...of.solver.probabilities].map((mine, tile) =>
-      riskFigure(mine, progress[tile]!, safety),
-    ),
-    nothing: [...progress].map((chance) => 1 - chance),
-    hints: hintTiles(of.view, of.solver, safety),
-  };
+export function scoresOf(of: Position, safety = HINT_SAFETY): Scores {
+  let weights = scored.get(of);
+  if (weights === undefined) {
+    weights = new Map();
+    scored.set(of, weights);
+  }
+  let scores = weights.get(safety);
+  if (scores === undefined) {
+    const progress = progressChances(of.view, of.solver);
+    if (progress === null) throw new Error('the position was not counted');
+    scores = {
+      risks: [...of.solver.probabilities].map((mine, tile) =>
+        riskFigure(mine, progress[tile]!, safety),
+      ),
+      nothing: [...progress].map((chance) => 1 - chance),
+      hints: hintTiles(of.view, of.solver, safety),
+    };
+    weights.set(safety, scores);
+  }
+  return scores;
 }
 
 // --- near the end -----------------------------------------------------------
@@ -305,6 +324,73 @@ export function shownIn(
  * fit, and the least likely mine, A, is not the best tile to open.
  */
 export const ENDGAME: Endgame = endgame();
+
+// --- how a hint is chosen ---------------------------------------------------
+
+/**
+ * What decides a hint, in the order it is asked: an `untouched` board, a
+ * tile `proven` safe, `few` enough layouts to try every line of play, and
+ * otherwise (`many`) the score.
+ */
+export type HintStep = 'untouched' | 'proven' | 'few' | 'many';
+
+export const HINT_STEPS: readonly HintStep[] = [
+  'untouched',
+  'proven',
+  'few',
+  'many',
+];
+
+/** The step that decides the hint of a position. */
+export function hintStep(of: Position): HintStep {
+  if (of.view.cells.every((cell) => cell === CLOSED)) return 'untouched';
+  if (!needsGuess(of.solver)) return 'proven';
+  return of.layouts <= BigInt(ENDGAME_MAX_LAYOUTS) ? 'few' : 'many';
+}
+
+/** A position, as the game shows it with its hint. */
+export interface HintExample extends Position, Figures {
+  /** Whether `risks` are weighed against progress. */
+  readonly weighed: boolean;
+}
+
+/**
+ * A position for each step: a new game, the position of one move ahead
+ * once A has shown its 2, the 4×4 game near its end and the position of the
+ * trade. Each is decided by the step it is given for.
+ */
+export function hintExamples(): Record<HintStep, HintExample> {
+  const untouched = position(Array<string>(9).fill('#########'), 10, {});
+  const after = withOpened(LOOKAHEAD.view, LOOKAHEAD.named.A!, 2);
+  const solved = solveCounted(after);
+  if (solved.layouts === null) throw new Error('the position was not counted');
+  const proven: Position = {
+    view: after,
+    solver: solved.result,
+    layouts: solved.layouts,
+    named: {},
+  };
+  return {
+    // Before the first move the game does not ask the solver: a hint is a
+    // tile with the fewest neighbours, which is a corner.
+    untouched: {
+      ...untouched,
+      risks: scoresOf(untouched).risks,
+      hints: borderTiles(untouched.view, null),
+      weighed: true,
+    },
+    // With a tile proven safe nothing is weighed: the board shows the
+    // chance of a mine, and the hint is such a tile.
+    proven: {
+      ...proven,
+      risks: [...proven.solver.probabilities],
+      hints: hintTiles(proven.view, proven.solver),
+      weighed: false,
+    },
+    few: { ...ENDGAME, ...scoresOf(ENDGAME), weighed: true },
+    many: { ...TRADE, ...scoresOf(TRADE), weighed: true },
+  };
+}
 
 // --- the first click --------------------------------------------------------
 

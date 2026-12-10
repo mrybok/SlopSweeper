@@ -2,14 +2,17 @@
   import { CLOSED } from '../../core/types';
   import type { BoardView } from '../../core/types';
   import FigureBoard from './FigureBoard.svelte';
-  import { patchNeighbours, percent, zeroChance } from './positions';
+  import { PATCH_GAMES, PATCH_SIDE, PATCHES } from './measured';
+  import type { Patch } from './measured';
+  import { patchNeighbours, percent, whereIs, zeroChance } from './positions';
   import type { Walls } from './positions';
 
   // Three patches of the expert board: a corner, the middle of a side and
   // the middle of the board, each with the tile opened first and the
   // neighbours that all have to be free of mines for it to open an area.
-  // Any other tile of a patch can be pointed at: its neighbours are marked
-  // and counted in its place.
+  // Any other tile of a patch can be pointed at, and the column is then
+  // about a first click there: what kind of tile it is, its neighbours
+  // marked and counted, and what was measured for it under both rules.
 
   interface Props {
     /** What the picture in its place says, for a screen reader. */
@@ -18,12 +21,12 @@
 
   let { alt }: Props = $props();
 
-  const SIDE = 5;
-  const size = { rows: SIDE, cols: SIDE };
+  const EXPERT = { rows: 16, cols: 30 };
+  const size = { rows: PATCH_SIDE, cols: PATCH_SIDE };
   const patch: BoardView = {
     ...size,
     mines: 0,
-    cells: new Int8Array(SIDE * SIDE).fill(CLOSED),
+    cells: new Int8Array(PATCH_SIDE * PATCH_SIDE).fill(CLOSED),
   };
 
   interface Panel {
@@ -31,7 +34,12 @@
     /** The tile opened first. */
     clicked: number;
     walls: Walls;
-    /** Measured over 100,000 expert games, not counted here. */
+    /** What was measured for every tile of the patch. */
+    patch: Patch;
+    /**
+     * What the text states for the tile opened first, measured over
+     * 100,000 expert games; for a side, over both sides of the board.
+     */
     won: string;
     opened: string;
     areaWon: string;
@@ -43,6 +51,7 @@
       name: 'A corner',
       clicked: 0,
       walls: { ...open, top: true, left: true },
+      patch: PATCHES.corner,
       won: '35.7% of games won',
       opened: '15.8 tiles',
       areaWon: '43.8% of games won',
@@ -51,6 +60,7 @@
       name: 'The middle of a side',
       clicked: 2,
       walls: { ...open, top: true },
+      patch: PATCHES.side,
       won: '34.3% to 34.4% won',
       opened: '25 to 26 tiles',
       areaWon: '47.8% to 48.0% won',
@@ -59,11 +69,29 @@
       name: 'The middle of the board',
       clicked: 12,
       walls: open,
+      patch: PATCHES.middle,
       won: '32.6% won',
       opened: '40.5 tiles',
       areaWon: '49.3% won',
     },
   ];
+
+  /** What a tile is by its neighbours: three, five or all eight. */
+  function kind(neighbours: number): string {
+    if (neighbours === 3) return 'A corner';
+    return neighbours === 5 ? 'On a side' : 'Inside the board';
+  }
+
+  /** Where a tile of a patch is on the expert board. */
+  function where(panel: Panel, tile: number): string {
+    const row = panel.patch.top + Math.floor(tile / PATCH_SIDE);
+    const col = panel.patch.left + (tile % PATCH_SIDE);
+    return whereIs(EXPERT, row * EXPERT.cols + col);
+  }
+
+  /** Games won of the fewer that every tile of a patch was played. */
+  const about = (wins: number): string =>
+    `about ${Math.round((wins / PATCH_GAMES) * 100)}% of games won`;
 
   /** Per panel, the tile pointed at in its patch. */
   let pointed = $state<(number | null)[]>(panels.map(() => null));
@@ -114,9 +142,11 @@
           }}
         />
       </div>
-      <p class="name"><strong>{panel.name}</strong></p>
+      <p class="name">
+        <strong>{own ? panel.name : kind(around.count)}</strong>
+      </p>
       <p class="fig-muted">
-        {own ? '' : 'this tile: '}{around.count} neighbours
+        {where(panel, tile)} · {around.count} neighbours
       </p>
 
       <p class="rule">
@@ -124,18 +154,31 @@
       </p>
       <p class="big">{percent(zeroChance(around.count))}%</p>
       <p class="fig-muted">chance that it opens an area</p>
-      <p class={['measured', { away: !own }]}><strong>{panel.won}</strong></p>
+      <p class="measured">
+        <strong>{own ? panel.won : about(panel.patch.won.tile[tile]!)}</strong>
+      </p>
 
-      <div class={['area', { away: !own }]}>
+      <div class="area">
         <p class="rule">
           <span class="key area-key"></span><strong>Safe area</strong>
         </p>
-        <p class="big">{panel.opened}</p>
+        <p class="big">
+          {own ? panel.opened : `${panel.patch.opened[tile]!.toFixed(1)} tiles`}
+        </p>
         <p class="fig-muted">opened on average</p>
-        <p class="measured"><strong>{panel.areaWon}</strong></p>
+        <p class="measured">
+          <strong>
+            {own ? panel.areaWon : about(panel.patch.won.area[tile]!)}
+          </strong>
+        </p>
       </div>
     </div>
   {/each}
+  <p class="fig-muted ask">
+    Point at any tile of a patch, or tap it, for a first click there. The three
+    tiles the patches are named for were played 100,000 games each; every other
+    tile {PATCH_GAMES.toLocaleString('en-US')}, which is good to about a point.
+  </p>
 </figure>
 
 <style>
@@ -155,6 +198,12 @@
 
   .panel p {
     margin: 0;
+  }
+
+  .ask {
+    grid-column: 1 / -1;
+    margin: 0;
+    text-align: left;
   }
 
   /* A wall of the board is a line; where the board goes on, the patch
@@ -215,11 +264,5 @@
     margin-top: 1rem;
     padding-top: 0.1rem;
     border-top: 1px solid var(--line);
-  }
-
-  /* What was measured was measured for the tile the panel is named for:
-     with another one pointed at it steps back. */
-  .away {
-    opacity: 0.35;
   }
 </style>

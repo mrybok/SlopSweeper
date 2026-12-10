@@ -14,7 +14,7 @@ describe('the figures the app draws itself', () => {
     }
   });
 
-  it('are named once each, and are the pictures of boards', () => {
+  it('are named once each, and are every picture of the text', () => {
     expect(new Set(FIGURE_NAMES).size).toBe(FIGURE_NAMES.length);
     const names = [...FIGURE_NAMES];
     names.sort();
@@ -23,8 +23,13 @@ describe('the figures the app draws itself', () => {
       'app-scores',
       'endgame',
       'first-click',
+      'hint-flow',
+      'ladder',
       'lookahead',
       'trade',
+      'weights',
     ]);
+    // The app shows no picture as a file: a new one is a new figure.
+    expect(text.match(/<img /g)).toHaveLength(FIGURE_NAMES.length);
   });
 });
