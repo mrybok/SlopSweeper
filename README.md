@@ -1,5 +1,9 @@
 # 💣 WebSweeper
 
+[![Play WebSweeper](https://img.shields.io/badge/play-WebSweeper-2ea44f)](https://mrybok.github.io/SlopSweeper/)
+[![Deploy to GitHub Pages](https://github.com/mrybok/SlopSweeper/actions/workflows/deploy.yml/badge.svg?branch=main)](https://github.com/mrybok/SlopSweeper/actions/workflows/deploy.yml)
+[![Licence: MIT](https://img.shields.io/github/license/mrybok/SlopSweeper)](LICENSE)
+
 Minesweeper in the browser with a solver looking over your shoulder: after every move it works out the exact probability that each closed tile hides a mine, and shows how risky each one is to open.
 
 <picture>
