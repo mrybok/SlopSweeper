@@ -72,6 +72,19 @@ describe('parseOptions', () => {
     });
   });
 
+  it('takes a policy that opens any tile of the board first', () => {
+    // The last tile of a 3 by 4 board, counted from 0.
+    expect(
+      run('--board', '3x4x2', '--policies', 'first,trade-at-2-3').policies,
+    ).toEqual(['first', 'trade-at-2-3']);
+    expect(
+      usageError('--board', '3x4x2', '--policies', 'trade-at-3-3'),
+    ).toMatch(/not on a 3x4 board/);
+    expect(
+      usageError('--board', '3x4x2', '--policies', 'trade-at-2-4'),
+    ).toMatch(/not on a 3x4 board/);
+  });
+
   it('holds a board to the mines the first click leaves room for', () => {
     expect(run('--board', '5x6x29').config.mines).toBe(29);
     expect(run('--board', '5x6x21', '--start', 'area').config.mines).toBe(21);
@@ -98,6 +111,8 @@ describe('parseOptions', () => {
     expect(usageError('--board', 'huge')).toMatch(/easy, normal, difficult/);
     expect(usageError('--board', '3x3x9')).toMatch(/mines must be/);
     expect(usageError('--board', '0x3x1')).toMatch(/rows must be/);
+    expect(usageError('--board', 'a9x9x10')).toMatch(/ROWSxCOLSxMINES/);
+    expect(usageError('--board', '9x9x10x')).toMatch(/ROWSxCOLSxMINES/);
     expect(usageError('--policies', 'first,best')).toMatch(
       /unknown policy "best".*first, random, centre/,
     );

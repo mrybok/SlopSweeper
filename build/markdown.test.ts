@@ -77,6 +77,19 @@ describe('renderMarkdown', () => {
     );
     expect(html).not.toContain('<picture');
     expect(html).not.toContain('<source');
+    // One straight after the other, with nothing between.
+    expect(html).toMatch(
+      /<img class="only-light"[^>]*><img class="only-dark"[^>]*>/,
+    );
+  });
+
+  it('gives a picture with no alt an empty one', () => {
+    const html = render(PICTURE.replace(' alt="What it shows"', ''));
+    expect(html.match(/ alt=""/g)).toHaveLength(2);
+  });
+
+  it('lets the keyboard reach a block of code, which may scroll', () => {
+    expect(render('```\ncode\n```\n')).toContain('<pre tabindex="0"><code>');
   });
 
   it('keeps the width a picture is given, and its proportions', () => {
@@ -136,7 +149,7 @@ async function transform(source: string, id: string, root = process.cwd()) {
     {} as never,
   );
   const code =
-    typeof result === 'object' && result !== null ? result.code : null;
+    typeof result === 'object' && result !== null ? String(result.code) : null;
   return { code, watched };
 }
 
@@ -172,6 +185,35 @@ describe('the plugin', () => {
       resolve('docs/heuristics/ladder-light.svg'),
       resolve('docs/heuristics/ladder-dark.svg'),
     ]);
+  });
+
+  it('imports a picture once, however often the text shows it', async () => {
+    const twice = [PICTURE, 'Between.', PICTURE]
+      .join('\n\n')
+      .replaceAll('figures/a-', 'heuristics/ladder-');
+    const { code, watched } = await transform(twice, resolve('docs/page.md'));
+    expect(code!.match(/^import /gm)).toHaveLength(2);
+    expect(code!.match(/" \+ image0 \+ "/g)).toHaveLength(2);
+    expect(watched).toHaveLength(2);
+  });
+
+  it('knows where a file deeper in the repository is', async () => {
+    const { code } = await transform(
+      '[The notes](CLAUDE.md)',
+      resolve('src/core/policy/page.md'),
+    );
+    expect(code).toContain(
+      'https://example.test/repo/blob/main/src/core/policy/CLAUDE.md',
+    );
+  });
+
+  it('puts an address on every picture of the real page', async () => {
+    const id = resolve('docs/heuristics.md');
+    const { code, watched } = await transform(readFileSync(id, 'utf8'), id);
+    // More than ten of them, so their numbers run to two digits.
+    expect(watched.length).toBeGreaterThan(10);
+    expect(code).toContain(`" + image${watched.length - 1} + "`);
+    expect(code).not.toContain('__WEBSWEEPER_IMAGE_');
   });
 
   it('reads a file at the root of the repository as being there', async () => {

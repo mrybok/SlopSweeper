@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cursorAfter, isStep } from './keys';
+import { cursorAfter, isStep, modified } from './keys';
 
 // 3 rows of 5:   0  1  2  3  4
 //                5  6  7  8  9
@@ -54,5 +54,23 @@ describe('cursorAfter', () => {
     expect(isStep('ArrowLeft')).toBe(true);
     expect(isStep('Home')).toBe(false);
     expect(isStep('u')).toBe(false);
+  });
+});
+
+const pressed = (held: Partial<KeyboardEvent>): KeyboardEvent =>
+  ({
+    ctrlKey: false,
+    altKey: false,
+    metaKey: false,
+    ...held,
+  }) as KeyboardEvent;
+
+describe('modified', () => {
+  it('is a key with Ctrl, Alt or the command key held, and not with Shift', () => {
+    expect(modified(pressed({}))).toBe(false);
+    expect(modified(pressed({ shiftKey: true }))).toBe(false);
+    expect(modified(pressed({ ctrlKey: true }))).toBe(true);
+    expect(modified(pressed({ altKey: true }))).toBe(true);
+    expect(modified(pressed({ metaKey: true }))).toBe(true);
   });
 });

@@ -97,6 +97,25 @@ describe('joinFigures', () => {
       bottomRight: false,
     });
     expect(joined[0]).toMatchObject({ bottom: true, bottomRight: false });
+    // The same bend turned each of the other three ways.
+    expect(join(['.1', '11'])[3]).toMatchObject({
+      topLeft: true,
+      topRight: false,
+      bottomLeft: false,
+      bottomRight: false,
+    });
+    expect(join(['11', '.1'])[1]).toMatchObject({
+      topLeft: false,
+      topRight: false,
+      bottomLeft: true,
+      bottomRight: false,
+    });
+    expect(join(['11', '1.'])[0]).toMatchObject({
+      topLeft: false,
+      topRight: false,
+      bottomLeft: false,
+      bottomRight: true,
+    });
     // A full block turns inwards nowhere.
     for (const tile of join(['11', '11'])) {
       expect(tile).toMatchObject({

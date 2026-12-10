@@ -25,7 +25,7 @@ describe('the rule of the first click', () => {
   it('has a name and a description for every rule', () => {
     for (const rule of START_RULES) {
       expect(START_LABELS[rule]).not.toBe('');
-      expect(START_DESCRIPTIONS[rule]).not.toBe('');
+      expect(START_DESCRIPTIONS[rule].length, rule).toBeGreaterThan(20);
     }
     expect(new Set(Object.values(START_LABELS)).size).toBe(START_RULES.length);
   });

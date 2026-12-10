@@ -126,9 +126,13 @@ describe('GameSession timer and outcome', () => {
     expect(session.view.cells[0]).toBe(CLOSED);
   });
 
-  it('forces a loss at 59:59', () => {
+  it('forces a loss at 59:59', async () => {
     const { session, advance, running } = setup(UNCERTAIN);
     session.reveal(1);
+    await settle();
+    session.requestHint();
+    await settle();
+    expect(session.hint).not.toBeNull();
     advance(TIME_LIMIT_MS - 1000);
     expect(session.status).toBe('playing');
     expect(session.timeText).toBe('59:58');
@@ -140,6 +144,8 @@ describe('GameSession timer and outcome', () => {
       timeMs: TIME_LIMIT_MS,
     });
     expect(running()).toBe(0);
+    // The hint that was showing went with the game.
+    expect(session.hint).toBeNull();
     // The mines are shown, as after any loss.
     expect(session.view.cells[2]).toBe(MINE);
 

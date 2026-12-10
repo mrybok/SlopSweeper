@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  ASSIST_DESCRIPTIONS,
   ASSIST_LABELS,
   ASSIST_LEVELS,
   ASSIST_STORAGE_KEY,
@@ -19,8 +20,14 @@ describe('assist levels', () => {
   it('run from no help to full help, and full help is the default', () => {
     expect(ASSIST_LEVELS).toEqual(['off', 'hints', 'chances', 'full']);
     expect(DEFAULT_ASSIST).toBe('full');
+    expect(ASSIST_LABELS).toEqual({
+      off: 'Off',
+      hints: 'Hints only',
+      chances: 'Chances',
+      full: 'Scores',
+    });
     for (const level of ASSIST_LEVELS) {
-      expect(ASSIST_LABELS[level]).not.toBe('');
+      expect(ASSIST_DESCRIPTIONS[level].length, level).toBeGreaterThan(20);
     }
   });
 

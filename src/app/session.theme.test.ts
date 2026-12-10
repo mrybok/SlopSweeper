@@ -1,9 +1,14 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { GameSession } from './session.svelte';
 import { THEME_STORAGE_KEY } from './theme';
 import { memoryStorage } from './testing/storage';
 import { instantClient, TIED, setup } from './testing/session';
 
 describe('GameSession theme', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   it('follows the device when nothing is remembered', () => {
     expect(setup(TIED).session.theme).toBe('system');
   });
@@ -17,6 +22,16 @@ describe('GameSession theme', () => {
     session.setTheme('light');
     expect(session.theme).toBe('light');
     expect(storage.getItem(THEME_STORAGE_KEY)).toBe('light');
+  });
+
+  it('reads the storage of the browser when it is given none', () => {
+    vi.stubGlobal(
+      'localStorage',
+      memoryStorage({ [THEME_STORAGE_KEY]: 'dark' }),
+    );
+    const session = new GameSession({ solverClient: instantClient });
+    expect(session.theme).toBe('dark');
+    session.dispose();
   });
 
   it('leaves the game alone', () => {

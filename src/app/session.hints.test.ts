@@ -269,4 +269,13 @@ describe('GameSession hints', () => {
     await settle();
     expect(session.hint).toBeNull();
   });
+
+  it('asks the worker for nothing once the game is over', () => {
+    const { hints, client } = manualClient();
+    const { session } = setup(TWO_MINES, client);
+    session.reveal(0);
+    expect(session.status).toBe('lost');
+    session.requestHint();
+    expect(hints).toHaveLength(0);
+  });
 });

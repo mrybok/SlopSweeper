@@ -59,6 +59,13 @@ describe('summarise', () => {
     expect(random).toMatchObject({ tiedPerGame: 0, tilesPerTie: 0 });
   });
 
+  it('gives the solves per game', () => {
+    const solved = records([1, 0, 1, 1]);
+    solved.solves.set([3, 5, 4, 8]);
+    const [only] = summarise(options(['first'], 4), [solved], 1).policies;
+    expect(only!.solvesPerGame).toBe(5);
+  });
+
   it('compares the later policies with the first, game by game', () => {
     expect(summary.comparisons).toHaveLength(1);
     expect(summary.comparisons[0]).toMatchObject({
@@ -122,6 +129,29 @@ describe('formatText', () => {
     );
     expect(lines.at(-1)).toBe('p is from the exact McNemar test.');
     expect(lines.every((line) => line === line.trimEnd())).toBe(true);
+  });
+
+  it('reads like this, to the letter', () => {
+    const text = formatText(
+      summarise(options(['first', 'random'], 4), played, 2),
+    );
+    expect(text.split('\n')).toEqual([
+      'Board 9x9 with 10 mines, 4 games per policy (seeds 1 to 4)',
+      'First click: the first tile opened is never a mine (tile)',
+      '2 threads, 2.0 s, 4 games/s',
+      '',
+      'Policy  Won  Win rate  95% interval    Guesses/game  Tied/game  Tiles/tie',
+      'first   2    50.0%     15.0% to 85.0%  2.50          1.00       3.0',
+      'random  3    75.0%     30.1% to 95.4%  0.00          0.00       -',
+      '',
+      'Tied: guesses picked at random among tiles the policy held equal. Tiles/tie: how many, on average.',
+      '',
+      'Against first on the same games (difference in percentage points):',
+      'Policy  Difference  95% interval    Only it won  Only first won  Disagree  p',
+      'random  +25.0       -47.3 to +80.6  2            1               75.0%     1.000',
+      '',
+      'p is from the exact McNemar test.',
+    ]);
   });
 
   it('shows a loss as a negative difference and a small p as a bound', () => {

@@ -293,6 +293,15 @@ describe('solver client', () => {
     expect(workers).toHaveLength(1);
   });
 
+  it('ignores an answer to a solve that is no longer wanted', async () => {
+    const { client, workers } = setup();
+    const promise = client.solve(viewA, false);
+    const request = workers[0]!.requests[0]!;
+    client.cancel();
+    expect(await promise).toBeNull();
+    expect(() => workers[0]!.reply(request)).not.toThrow();
+  });
+
   it('dispose terminates the worker and refuses further work', async () => {
     const { client, workers } = setup();
     const promise = client.solve(viewA, false);

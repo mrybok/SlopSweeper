@@ -2,6 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { mcnemarExact, pairCounts, pairedDifference, wilson } from './stats';
 
 describe('wilson', () => {
+  it('says nothing of no games at all', () => {
+    expect(wilson(0, 0)).toEqual({ low: 0, high: 1 });
+  });
+
   it('matches values worked out by hand', () => {
     const half = wilson(50, 100);
     expect(half.low).toBeCloseTo(0.4038, 4);
