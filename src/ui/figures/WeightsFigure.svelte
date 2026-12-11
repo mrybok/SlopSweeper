@@ -431,4 +431,12 @@
       min-height: 5.6em;
     }
   }
+
+  /* In a contrast theme of the device (`app.css`) the ground of the weight
+     pointed at is not there to mark it: a line round its slot is. */
+  @media (forced-colors: active) {
+    .stop.lit {
+      border: 1px solid CanvasText;
+    }
+  }
 </style>

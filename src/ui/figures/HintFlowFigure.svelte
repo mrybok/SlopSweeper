@@ -235,4 +235,15 @@
     min-height: 5.6em;
     margin: 0.6rem 0 0;
   }
+
+  /* In a contrast theme of the device (`app.css`) the step pointed at has
+     a broad line of the theme's mark for what is chosen: its ground and
+     its shadow are not there. */
+  @media (forced-colors: active) {
+    .step.lit {
+      border-color: Highlight;
+      outline: 2px solid Highlight;
+      outline-offset: -1px;
+    }
+  }
 </style>

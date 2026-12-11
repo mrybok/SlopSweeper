@@ -5,7 +5,12 @@
    colour itself. Which of the two applies follows `color-scheme`: the
    device's setting, unless the player holds the page to one of them
    (`data-theme` on the root, set by `App.svelte` and, before the first
-   paint, by `index.html`). */
+   paint, by `index.html`).
+
+   A device that asks for more contrast gets it, in either theme: stronger
+   values of the same properties under `prefers-contrast: more`, and under
+   a contrast theme of Windows (`forced-colors`) the theme's own colours.
+   Both follow the first list. */
 
 :root {
   color-scheme: light dark;
@@ -103,6 +108,63 @@
     0 12px 32px -8px light-dark(rgb(16 24 40 / 22%), rgb(0 0 0 / 60%));
 
   --radius: 10px;
+}
+
+/* More contrast, where the device asks for it: text of every colour at 7
+   to 1 on the grounds it stands on (WCAG's AAA), the figure of a closed
+   tile at 7 to 1 on every shade, and lines that are plain to see. Only
+   what changes is listed. `e2e/contrast.spec.ts` measures it. */
+@media (prefers-contrast: more) {
+  :root {
+    --line: light-dark(#6f7c91, #7387b8);
+    --line-strong: light-dark(#3f4b5e, #a5b5d8);
+    --muted: light-dark(#3f4b5e, #b9c4d6);
+
+    --accent: light-dark(#0a43a8, #a8ccff);
+    --danger: light-dark(#a81c2a, #ff9096);
+    --danger-text: light-dark(#9c1422, #ffa8ad);
+    --success: light-dark(#06603f, #6fe0b3);
+    --gold-text: light-dark(#664100, #f7b32b);
+
+    --grid: light-dark(#8f9cb0, #4a5b85);
+    --tile-closed: light-dark(#44546f, #3b4b69);
+    --tile-hot: #a81c2a;
+    --tile-safe: #06603f;
+    --tile-frame: light-dark(rgb(16 24 40 / 85%), rgb(255 255 255 / 65%));
+    --tile-seam: light-dark(rgb(255 255 255 / 80%), rgb(4 8 16 / 70%));
+    --flag: light-dark(#a81c2a, #ff6b70);
+
+    --n1: light-dark(#1449b8, #6aa8ff);
+    --n2: light-dark(#0b5c2a, #4fd08a);
+    --n3: light-dark(#a01a27, #ff8a90);
+    --n4: light-dark(#5429c2, #b594ff);
+    --n5: light-dark(#7d390c, #f2a65a);
+    --n6: light-dark(#07585f, #3fd0d8);
+    --n7: light-dark(#8a1c5b, #f27fc0);
+    --n8: light-dark(#3f4a5b, #a9b6c9);
+
+    --series-tile: light-dark(#1463c4, #338ced);
+    --series-area: light-dark(#c2500f, #e76624);
+  }
+}
+
+/* A contrast theme of the device (`forced-colors`: Windows' "Contrast
+   themes") paints the page in its own few colours. The browser replaces
+   every colour of text, ground and line with one of them and drops shadows
+   and gradients, which serves most of the page as it is. What the page
+   says by a fill alone would be lost, so those fills are given here, from
+   the theme's own colours: a colour named as the theme names it
+   (`Highlight`, `CanvasText`) is left as it is. A component does the same
+   for a mark of its own; those names are the one colour it may write
+   itself. `e2e/contrast.spec.ts` checks what must not be lost. */
+@media (forced-colors: active) {
+  :root {
+    /* The marks of a chart: the two rules of the first click, and a mark
+       that belongs to neither. */
+    --series-tile: CanvasText;
+    --series-area: Highlight;
+    --muted: CanvasText;
+  }
 }
 
 :root[data-theme='light'] {
@@ -487,4 +549,68 @@ kbd {
 .range:focus-visible::-moz-range-thumb {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+
+/* In a contrast theme of the device (see the top of this file) a ground is
+   not there to tell the chosen one of a few from the others, nor a track
+   from the bar it lies on. */
+@media (forced-colors: active) {
+  .segmented > button[aria-pressed='true'],
+  .icon-btn[aria-expanded='true'],
+  .icon-btn[aria-current='page'] {
+    /* Left to the browser, words on a fill get a patch of the page's
+       ground under them. */
+    forced-color-adjust: none;
+    background-color: Highlight;
+    box-shadow: none;
+    color: HighlightText;
+  }
+
+  /* The slider is drawn by hand, so here too: a track with a line round
+     it, the notch a line across it, and a thumb that is filled. */
+  .range {
+    forced-color-adjust: none;
+    --track: Canvas;
+  }
+
+  .range.marked {
+    --track: linear-gradient(
+      to right,
+      Canvas var(--at),
+      CanvasText var(--at),
+      CanvasText calc(var(--at) + 2px),
+      Canvas calc(var(--at) + 2px)
+    );
+  }
+
+  .range::-webkit-slider-runnable-track {
+    box-sizing: border-box;
+    border: 1px solid CanvasText;
+  }
+
+  .range::-moz-range-track {
+    box-sizing: border-box;
+    border: 1px solid CanvasText;
+  }
+
+  .range::-webkit-slider-thumb {
+    margin-top: calc((0.375rem - var(--thumb)) / 2 - 1px);
+    border-color: Canvas;
+    background-color: Highlight;
+    box-shadow: 0 0 0 1px CanvasText;
+  }
+
+  .range::-moz-range-thumb {
+    border-color: Canvas;
+    background-color: Highlight;
+    box-shadow: 0 0 0 1px CanvasText;
+  }
+
+  .range:focus-visible::-webkit-slider-thumb {
+    outline-color: Highlight;
+  }
+
+  .range:focus-visible::-moz-range-thumb {
+    outline-color: Highlight;
+  }
 }

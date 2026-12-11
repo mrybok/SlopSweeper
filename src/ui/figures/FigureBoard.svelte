@@ -317,4 +317,21 @@
       0 0 0 1px var(--focus-edge),
       inset 0 0 0 1px var(--focus-edge);
   }
+
+  /* In a contrast theme of the device (`app.css`): a letter keeps its disc,
+     and the ring is the theme's mark for what is chosen. */
+  @media (forced-colors: active) {
+    .mark {
+      /* Left to the browser, words on a fill get a patch of the page's
+         ground under them. */
+      forced-color-adjust: none;
+      background-color: CanvasText;
+      box-shadow: 0 0 0 1.5px Canvas;
+      color: Canvas;
+    }
+
+    .ring {
+      border-color: Highlight;
+    }
+  }
 </style>

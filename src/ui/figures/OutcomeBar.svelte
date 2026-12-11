@@ -172,4 +172,40 @@
       display: inline;
     }
   }
+
+  /* In a contrast theme of the device (`app.css`) the three are told apart
+     by what the theme has: filled with its mark for what is chosen, the
+     ground with a line round it, and the colour of its text turned over. */
+  @media (forced-colors: active) {
+    .part {
+      border: 1px solid CanvasText;
+    }
+
+    .part.progress {
+      background-color: Highlight;
+      color: HighlightText;
+    }
+
+    .part.nothing {
+      background-color: Canvas;
+      color: CanvasText;
+    }
+
+    .part.mine {
+      background-color: CanvasText;
+      color: Canvas;
+    }
+
+    .part {
+      /* Left to the browser, words on a fill get a patch of the page's
+         ground under them. */
+      forced-color-adjust: none;
+      line-height: 24px;
+    }
+
+    .part:focus-visible {
+      outline: 2px solid CanvasText;
+      outline-offset: 1px;
+    }
+  }
 </style>

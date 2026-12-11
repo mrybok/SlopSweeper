@@ -378,6 +378,36 @@ export async function shades(page: Page): Promise<Record<number, string>> {
 }
 
 /**
+ * How far the text of an element stands out from the element's own ground:
+ * the contrast WCAG measures, from 1 (none) to 21.
+ */
+export async function contrastOf(locator: Locator): Promise<number> {
+  return locator.evaluate((element) => {
+    // A canvas turns any colour the browser can compute into sRGB bytes.
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 1;
+    const context = canvas.getContext('2d', { willReadFrequently: true })!;
+    const luminance = (colour: string): number => {
+      context.fillStyle = colour;
+      context.fillRect(0, 0, 1, 1);
+      const [r, g, b] = [...context.getImageData(0, 0, 1, 1).data].map(
+        (byte) => {
+          const c = byte / 255;
+          return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+        },
+      );
+      return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+    };
+    const style = getComputedStyle(element);
+    const [low, high] = [
+      luminance(style.backgroundColor),
+      luminance(style.color),
+    ].toSorted((a, b) => a - b);
+    return (high! + 0.05) / (low! + 0.05);
+  });
+}
+
+/**
  * Finishes a game by opening every safe tile, following the engine's account
  * of it. Returns the engine's final state.
  */

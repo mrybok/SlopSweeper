@@ -356,4 +356,43 @@
       gap: 0 0.4rem;
     }
   }
+
+  /* In a contrast theme of the device (`app.css`): won is filled with the
+     theme's mark for what is chosen, lost has the colour of its text turned
+     over, and what a tile only tells keeps the ground. */
+  @media (forced-colors: active) {
+    .chip {
+      /* Left to the browser, words on a fill get a patch of the page's
+         ground under them. */
+      forced-color-adjust: none;
+      border-color: CanvasText;
+    }
+
+    .chip.told {
+      border-color: CanvasText;
+      background-color: Canvas;
+      color: CanvasText;
+    }
+
+    /* The line round a layout is there only for the one pointed at: one
+       that is not seen would be drawn. */
+    .layout {
+      outline-style: none;
+    }
+
+    .layout.on,
+    .layout:focus-visible {
+      outline: 2px solid Highlight;
+    }
+
+    .chip.won {
+      background-color: Highlight;
+      color: HighlightText;
+    }
+
+    .chip.lost {
+      background-color: CanvasText;
+      color: Canvas;
+    }
+  }
 </style>

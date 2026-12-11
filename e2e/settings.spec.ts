@@ -4,6 +4,7 @@ import {
   ASSIST_STORAGE_KEY,
   BEST_TIMES_STORAGE_KEY,
   closePanel,
+  contrastOf,
   EASY,
   expect,
   expectBoard,
@@ -379,30 +380,7 @@ test.describe('the theme', () => {
       await tile(page, FIRST).click();
       const figure = page.locator('.tile.rated:has(.chance)').first();
       await expect(figure).toBeVisible();
-      const contrast = await figure.evaluate((element) => {
-        // A canvas turns any colour the browser can compute into sRGB bytes.
-        const canvas = document.createElement('canvas');
-        canvas.width = canvas.height = 1;
-        const context = canvas.getContext('2d', { willReadFrequently: true })!;
-        const luminance = (colour: string): number => {
-          context.fillStyle = colour;
-          context.fillRect(0, 0, 1, 1);
-          const [r, g, b] = [...context.getImageData(0, 0, 1, 1).data].map(
-            (byte) => {
-              const c = byte / 255;
-              return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-            },
-          );
-          return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
-        };
-        const style = getComputedStyle(element);
-        const [low, high] = [
-          luminance(style.backgroundColor),
-          luminance(style.color),
-        ].toSorted((a, b) => a - b);
-        return (high! + 0.05) / (low! + 0.05);
-      });
-      expect(contrast).toBeGreaterThan(3);
+      expect(await contrastOf(figure)).toBeGreaterThan(3);
     }
   });
 });

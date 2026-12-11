@@ -426,4 +426,33 @@
       animation: none;
     }
   }
+
+  /* In a contrast theme of the device no tile is shaded: its figure says
+     its risk. The hinted tile keeps a fill, the theme's mark for what is
+     chosen, and so does the mine that went off; where the keyboard is, the ring is
+     a broad one of the theme's own, since the dark line inside it was a
+     shadow. */
+  @media (forced-colors: active) {
+    /* Not left to the browser, which puts a patch of the page's ground
+       under a figure, and takes a fill that an animation gives. */
+    .tile.hint,
+    .tile.exploded {
+      forced-color-adjust: none;
+      border-color: Canvas;
+      background-color: Highlight;
+      box-shadow: none;
+      color: HighlightText;
+      animation: none;
+    }
+
+    .tile:focus-visible {
+      outline: calc(var(--ring) * 2) solid Highlight;
+      outline-offset: calc(var(--ring) * -2);
+    }
+
+    .tile.hint:focus-visible,
+    .tile.exploded:focus-visible {
+      outline-color: HighlightText;
+    }
+  }
 </style>

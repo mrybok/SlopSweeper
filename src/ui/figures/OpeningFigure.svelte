@@ -332,4 +332,33 @@
   .key.mine {
     background-color: var(--tile-hot);
   }
+
+  /* In a contrast theme of the device (`app.css`) the three are told apart
+     by what the theme has: filled with its mark for what is chosen, the
+     ground with a line round it, and the colour of its text turned over. */
+  @media (forced-colors: active) {
+    .key {
+      border: 1px solid CanvasText;
+    }
+
+    .key.progress {
+      background-color: Highlight;
+      color: HighlightText;
+    }
+
+    .key.nothing {
+      background-color: Canvas;
+      color: CanvasText;
+    }
+
+    .key.mine {
+      background-color: CanvasText;
+      color: Canvas;
+    }
+
+    /* A row's ground is not there to mark it: a line round it is. */
+    .row.lit {
+      outline: 1px solid CanvasText;
+    }
+  }
 </style>

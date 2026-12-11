@@ -330,4 +330,23 @@
       min-height: 5.6em;
     }
   }
+
+  /* In a contrast theme of the device (`app.css`) a gradient is dropped,
+     and the bar with it: the split is a gap in a bar of one colour. */
+  @media (forced-colors: active) {
+    .rung.lit .bar:not(.whole) {
+      forced-color-adjust: none;
+      background: linear-gradient(
+        to right,
+        var(--series) 0 calc(var(--split) - 2px),
+        Canvas calc(var(--split) - 2px) calc(var(--split) + 2px),
+        var(--series) calc(var(--split) + 2px)
+      );
+    }
+
+    .rung.lit {
+      outline: 1px solid CanvasText;
+      outline-offset: -1px;
+    }
+  }
 </style>

@@ -265,4 +265,20 @@
     padding-top: 0.1rem;
     border-top: 1px solid var(--line);
   }
+
+  /* In a contrast theme of the device (`app.css`) a line that is not seen
+     would be drawn, and every side of a patch would be a wall. */
+  @media (forced-colors: active) {
+    .patch {
+      border-color: Canvas;
+    }
+
+    .patch.top {
+      border-top-color: CanvasText;
+    }
+
+    .patch.left {
+      border-left-color: CanvasText;
+    }
+  }
 </style>
