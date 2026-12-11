@@ -9,21 +9,24 @@ import {
   toView,
 } from '../src/core/game';
 import { hintTiles } from '../src/core/policy/hint';
-import { solve } from '../src/core/solver';
+import { needsGuess, solve } from '../src/core/solver';
 import {
   chooseAssist,
   chordable,
+  closedSafeTiles,
   closePanel,
   EASY,
   expect,
   expectBoard,
   FIRST,
   flagged,
+  GUESS_SEED,
   HINTED,
   minesOf,
   opened,
   openPanel,
   resultModal,
+  SAFE_SEED,
   SEED,
   settingsPanel,
   start,
@@ -37,6 +40,11 @@ import {
 
 const time = (page: Page) => page.getByTitle('Time', { exact: true });
 const bombsLeft = (page: Page) => page.getByTitle('Mines left');
+/** A chance as a tile prints it, in whole percent. */
+const percent = (chance: number) => Math.round(chance * 100);
+/** The lowest chance of a mine of any closed tile. */
+const safestOf = (chances: Float64Array) =>
+  Math.min(...[...chances].filter((chance) => !Number.isNaN(chance)));
 
 test.describe('playing', () => {
   test('the first click opens what the engine says and starts the clock', async ({
@@ -165,6 +173,82 @@ test.describe('the end of a game', () => {
       page.locator('[data-index][aria-label$=", closed"]'),
     ).toHaveCount(81);
     await expect(time(page)).toHaveText('00:00');
+  });
+
+  test('a lost game says whether a safer tile was there', async ({ page }) => {
+    await start(page, { seed: GUESS_SEED, assist: 'chances' });
+    const modal = resultModal(page);
+
+    // The first click proves nothing, and here it leaves every tile as
+    // likely a mine as every other: whichever goes off, no tile was safer.
+    const game = opened(GUESS_SEED);
+    const first = solve(toView(game)).probabilities;
+    const any = minesOf(game)[0]!;
+    expect(percent(first[any]!)).toBe(percent(safestOf(first)));
+    await tile(page, FIRST).click();
+    await tile(page, any).click();
+    await expect(modal).toContainText('Game over');
+    await expect(modal).toContainText('Bad luck');
+    await expect(modal).toContainText(
+      `No tile was less likely a mine than this one: ${percent(first[any]!)}%.`,
+    );
+
+    // One more tile opened, and a guess that a safer one was there for.
+    const second = closedSafeTiles(game)
+      .map((opening) => {
+        const next = reveal(game, opening);
+        const solver = solve(toView(next));
+        const chances = solver.probabilities;
+        const mine = minesOf(next).find(
+          (at) =>
+            chances[at]! < 1 &&
+            percent(chances[at]!) > percent(safestOf(chances)),
+        );
+        return { opening, next, solver, chances, mine };
+      })
+      .find(
+        ({ next, solver, mine }) =>
+          next.status === 'playing' && needsGuess(solver) && mine !== undefined,
+      );
+    if (second === undefined) throw new Error('no second move leaves a choice');
+    await modal.getByRole('button', { name: 'Play again' }).click();
+    await tile(page, FIRST).click();
+    await tile(page, second.opening).click();
+    await tile(page, second.mine!).click();
+    await expect(modal).toContainText('A safer tile was there');
+    await expect(modal).toContainText(
+      `This one was ${percent(second.chances[second.mine!]!)}% likely a mine, ` +
+        `the safest ${percent(safestOf(second.chances))}%.`,
+    );
+
+    // Put aside, the result keeps to its one line.
+    await modal.getByRole('button', { name: 'View board' }).click();
+    await expect(modal).not.toContainText('A safer tile');
+  });
+
+  test('a lost game says when a tile was proven safe, with solver help off too', async ({
+    page,
+  }) => {
+    await start(page, { seed: SAFE_SEED, assist: 'off' });
+    await tile(page, FIRST).click();
+    const game = opened(SAFE_SEED);
+    const solver = solve(toView(game));
+    const mine = minesOf(game).find((at) => solver.probabilities[at]! < 1);
+    if (mine === undefined) throw new Error('every mine is proven');
+
+    await tile(page, mine).click();
+    const modal = resultModal(page);
+    await expect(modal).toContainText('Avoidable');
+    await expect(modal).toContainText(
+      `${solver.safe.length} tiles were proven safe.`,
+    );
+
+    // A game won has no such line.
+    await modal.getByRole('button', { name: 'Play again' }).click();
+    await tile(page, FIRST).click();
+    await win(page, game);
+    await expect(modal).toContainText('You won');
+    await expect(modal.locator('.verdict')).toHaveCount(0);
   });
 
   test('the result counts the games won and lost, also between visits', async ({

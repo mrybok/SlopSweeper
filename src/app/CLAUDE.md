@@ -50,6 +50,14 @@ Under Vitest, Svelte compiles in server mode, where `$derived` is recomputed on 
 - A game it was called in is `session.cheated`, whatever it found to do: the top bar and the result show 😛, and the game counts for nothing, neither a time nor a win or a loss. That is the player's decision; do not turn it into a level of help with records of its own.
 - The safe tiles are `session.solver.safe`, which may describe the position before the last move (a tile proven safe then is safe still), never tiles whose figure rounds to 0%. With help off it does nothing and marks nothing.
 
+## The verdict on a lost game (`verdict.ts`)
+
+- `Outcome.verdict` is what the solver makes of the move that opened the mine, from the position before it (`verdictOf`): `certain` (the tile was a proven mine), `avoidable` (another tile was proven safe), `unlucky` (no tile had a lower figure), `hint` (one had, but this was the tile the hint was showing) or `better` (one had). It is `null` for a game won or lost on time, and when the solver could not count the position.
+- It goes by the measure the board showed when the move was made, as the levels of help do: the risk where the figures were weighed (`session.weighs`, with the progress chances of that position), and the chance of a mine everywhere else, the levels that show nothing included. Two tiles are told apart by the whole percent a tile prints (`wholePercent`) and no finer: the player was shown no more.
+- The tile of the hint is never called a worse choice. At `full` it may be the search's tile and at `hints` the best move known, neither of which need have the lowest figure by the measure above; `hint` is the kind for that.
+- `session.solver` is the answer for the position of the last move only if it had arrived by then. If it had not (a move made before the answer, or progress asked for and not yet there), `#finish` gives the solve in flight up as before and `#judge` asks for that position once more: the verdict is `'pending'` until the answer comes and is then put into the result (`#patchOutcome`). A new game gives that solve up. `session.solver` is left as it was.
+- It is said of every lost game: with help off (the game is over, nothing is given away), and of a `cheated` one. It is the game's alone and is stored nowhere, like `Outcome.hints`.
+
 ## Records
 
 - Records are kept per board, per level of help (`assistUsed`), per games with a hint or without (`hinted`) and per rule of the first click (`start`).

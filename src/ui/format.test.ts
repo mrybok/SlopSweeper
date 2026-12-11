@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { solve } from '../core/solver';
 import { parseView } from '../core/solver/testing/ascii';
-import { formatPercent, residualText, riskStyle, tallyText } from './format';
+import type { Verdict } from '../app/verdict';
+import {
+  formatPercent,
+  residualText,
+  riskStyle,
+  tallyText,
+  verdictText,
+} from './format';
 
 describe('formatPercent', () => {
   it('shows one decimal', () => {
@@ -53,5 +60,96 @@ describe('tallyText', () => {
 
   it('is a dash of no games', () => {
     expect(tallyText({ won: 0, lost: 0 })).toBe('–');
+  });
+});
+
+/** A verdict of bad luck at one in four, but for what `change` says. */
+const verdict = (change: Partial<Verdict>): Verdict => ({
+  kind: 'unlucky',
+  mine: 0.25,
+  weighed: false,
+  figure: 0.25,
+  best: 0.25,
+  safe: 0,
+  ...change,
+});
+
+describe('verdictText', () => {
+  it('calls a guess no tile was better than bad luck, by the figure the board showed', () => {
+    expect(verdictText(verdict({}))).toEqual({
+      title: 'Bad luck',
+      detail: 'No tile was less likely a mine than this one: 25%.',
+    });
+    expect(
+      verdictText(verdict({ weighed: true, figure: 0.3125, best: 0.3125 })),
+    ).toEqual({
+      title: 'Bad luck',
+      detail: 'No tile had a lower risk than this one: 31%.',
+    });
+  });
+
+  it('says of the tile of the hint that it was that', () => {
+    expect(
+      verdictText(
+        verdict({ kind: 'hint', weighed: true, figure: 0.3, best: 0.2 }),
+      ),
+    ).toEqual({
+      title: 'Bad luck',
+      detail: 'This was the tile of the hint, 25% likely a mine.',
+    });
+  });
+
+  it('gives both figures where a better tile was there', () => {
+    expect(
+      verdictText(
+        verdict({ kind: 'better', mine: 2 / 3, figure: 2 / 3, best: 1 / 3 }),
+      ),
+    ).toEqual({
+      title: 'A safer tile was there',
+      detail: 'This one was 67% likely a mine, the safest 33%.',
+    });
+    expect(
+      verdictText(
+        verdict({ kind: 'better', weighed: true, figure: 0.34375, best: 0.25 }),
+      ),
+    ).toEqual({
+      title: 'A better tile was there',
+      detail: 'This one had a risk of 34%, the lowest was 25%.',
+    });
+  });
+
+  it('counts the tiles that were proven safe', () => {
+    expect(
+      verdictText(verdict({ kind: 'avoidable', best: 0, safe: 1 })),
+    ).toEqual({
+      title: 'Avoidable',
+      detail: 'A tile was proven safe. This one was 25% likely a mine.',
+    });
+    expect(
+      verdictText(verdict({ kind: 'avoidable', best: 0, safe: 3 })).detail,
+    ).toBe('3 tiles were proven safe. This one was 25% likely a mine.');
+  });
+
+  it('says of a proven mine that the numbers proved it', () => {
+    expect(
+      verdictText(
+        verdict({ kind: 'certain', mine: 1, figure: 1, best: 0, safe: 2 }),
+      ),
+    ).toEqual({
+      title: 'Avoidable',
+      detail: 'The numbers proved this tile a mine.',
+    });
+  });
+
+  it('never prints a guess as nothing or as certain', () => {
+    expect(verdictText(verdict({ mine: 0.004 })).detail).toBe(
+      'No tile was less likely a mine than this one: under 1%.',
+    );
+    expect(verdictText(verdict({ mine: 0.006 })).detail).toBe(
+      'No tile was less likely a mine than this one: 1%.',
+    );
+    expect(
+      verdictText(verdict({ kind: 'better', mine: 0.996, best: 0.994 })).detail,
+    ).toBe('This one was over 99% likely a mine, the safest 99%.');
   });
 });

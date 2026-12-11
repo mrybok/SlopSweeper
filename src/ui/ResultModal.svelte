@@ -6,7 +6,7 @@
   import { START_LABELS } from '../app/start';
   import { formatTime } from '../app/time';
   import { focus } from './actions';
-  import { NOT_COUNTED, tallyText } from './format';
+  import { JUDGING, NOT_COUNTED, tallyText, verdictText } from './format';
   import Icon from './Icon.svelte';
   import { sadIcon, starIcon, trophyIcon, viewIcon } from './icons';
 
@@ -23,6 +23,16 @@
   const title = $derived(won ? 'You won' : 'Game over');
   /** The share won of the games this one is counted with. */
   const rate = $derived(winRate(outcome.tally));
+
+  /**
+   * What the solver makes of the move that lost the game, in words; `null`
+   * while it is still looked at, and where there is nothing to say.
+   */
+  const verdict = $derived(
+    outcome.verdict === null || outcome.verdict === 'pending'
+      ? null
+      : verdictText(outcome.verdict),
+  );
 
   /** Games with a hint and games without are kept apart. */
   const withHints = $derived(outcome.hinted ? 'with hints' : 'without hints');
@@ -72,6 +82,18 @@
       {/if}
       {#if outcome.cheated}
         <p class="remark">😛 {NOT_COUNTED}</p>
+      {/if}
+      {#if outcome.verdict !== null}
+        <!-- It may come a moment after the result: read out when it does,
+             and in room that was kept for it. -->
+        <p class="verdict" aria-live="polite">
+          {#if verdict === null}
+            {JUDGING}
+          {:else}
+            <strong>{verdict.title}</strong>
+            {verdict.detail}
+          {/if}
+        </p>
       {/if}
 
       <dl class="facts">
@@ -247,6 +269,23 @@
     margin-top: 0.25rem;
     color: var(--muted);
     font-size: 0.875rem;
+  }
+
+  /* Room for its name and two lines under it from the start: when it comes
+     after the result, no button moves from under the pointer. */
+  .verdict {
+    min-height: calc(3 * 1.4em);
+    margin-top: 0.5rem;
+    color: var(--muted);
+    font-size: 0.875rem;
+    line-height: 1.4;
+    text-wrap: balance;
+  }
+
+  .verdict strong {
+    display: block;
+    color: var(--text);
+    font-weight: 700;
   }
 
   .facts {

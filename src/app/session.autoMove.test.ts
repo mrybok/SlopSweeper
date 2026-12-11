@@ -204,6 +204,7 @@ describe('GameSession having the solver play', () => {
       isNewBest: false,
       tally: { won: 0, lost: 1 },
       cheated: true,
+      verdict: null,
     });
     expect(getBestTime('3x3x2', storage)).toBe(50_000);
     expect(getTally('3x3x2', storage)).toEqual({ won: 0, lost: 1 });

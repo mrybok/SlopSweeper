@@ -268,6 +268,11 @@
         {@render e('🗑️')}, after asking once more; your settings stay. How many
         hints a game took is shown with its result and kept nowhere.
       </p>
+      <p>
+        The result of a lost game also says what the solver makes of the move
+        that lost it {@render e('⚖️')}: bad luck when no tile was a better one
+        to open, and otherwise that a safer tile was there, or one proven safe.
+      </p>
     </div>
   </div>
 </dialog>

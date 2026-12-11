@@ -12,6 +12,7 @@ import type { SolverResult } from '../core/solver';
 import { CLOSED } from '../core/types';
 import type {
   BoardConfig,
+  BoardView,
   GameState,
   StartRule,
   TileIndex,
@@ -52,6 +53,8 @@ import type { Theme } from './theme';
 import { createSolverClient } from './solverClient';
 import type { SolverClient } from './solverClient';
 import { formatTime, TIME_LIMIT_MS } from './time';
+import { verdictOf } from './verdict';
+import type { Verdict } from './verdict';
 
 export interface Outcome {
   readonly status: 'won' | 'lost';
@@ -87,6 +90,22 @@ export interface Outcome {
    * nor lost in the count.
    */
   readonly cheated: boolean;
+  /**
+   * What the solver makes of the move that opened the mine (`verdict.ts`):
+   * whether a better tile was there. `'pending'` while the position before
+   * that move is still being solved, which it is when the move was made
+   * before the solver had answered. `null` when there is nothing to say: the
+   * game was won or ran out of time, or the solver could not count the
+   * position.
+   */
+  readonly verdict: Verdict | 'pending' | null;
+}
+
+/** The move that ended a game: the position it was made in. */
+interface LastMove {
+  readonly view: BoardView;
+  /** The tile the hint was showing then, if any. */
+  readonly hint: TileIndex | null;
 }
 
 /** Time source, replaceable in tests. */
@@ -583,11 +602,12 @@ export class GameSession {
   #move(next: GameState): void {
     if (next === this.game) return;
     const first = this.game.status === 'ready';
+    const last: LastMove = { view: this.view, hint: this.hint };
     this.game = next;
     this.#dropHint();
     if (first) this.#startTimer();
     if (next.status === 'playing') this.#requestSolve();
-    else this.#finish();
+    else this.#finish(last);
   }
 
   /**
@@ -681,8 +701,12 @@ export class GameSession {
     return Math.min(this.#clock.now() - this.#startedAt, TIME_LIMIT_MS);
   }
 
-  #finish(): void {
+  /** `last`: the move that ended the game, unless the clock did. */
+  #finish(last?: LastMove): void {
     const timeMs = this.#elapsed();
+    // Asked before the solve in flight is given up: whether the answer on
+    // hand is that of the position the last move was made in.
+    const solved = this.#answered && !this.solving;
     this.#stopTimer();
     this.#abandonSolve();
     this.elapsedMs = timeMs;
@@ -712,6 +736,37 @@ export class GameSession {
       isNewBest,
       tally,
       cheated,
+      verdict: this.#judge(last, solved),
     };
+  }
+
+  /**
+   * The verdict on the move that lost the game. It goes by what the board
+   * showed when the move was made: the risk where the figures were weighed,
+   * otherwise the chance of a mine. `solved` says whether the solver's
+   * answer on hand is that of the position; if not, the position is solved
+   * once more, and the verdict is put into the result when the answer comes.
+   */
+  #judge(last: LastMove | undefined, solved: boolean): Outcome['verdict'] {
+    const tile = this.game.exploded;
+    if (last === undefined || tile === null) return null;
+    const hinted = last.hint === tile;
+    const { weighs, safety } = this;
+    if (solved && this.solver !== null) {
+      const progress = weighs ? this.progress : null;
+      return verdictOf(this.solver, progress, safety, tile, hinted);
+    }
+    // A new game gives this solve up, as it does any other.
+    const generation = this.#generation;
+    void this.#client.solve(last.view, weighs).then((answer) => {
+      if (generation !== this.#generation) return;
+      this.#patchOutcome({
+        verdict:
+          answer === null
+            ? null
+            : verdictOf(answer.result, answer.progress, safety, tile, hinted),
+      });
+    });
+    return 'pending';
   }
 }

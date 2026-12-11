@@ -47,6 +47,7 @@ describe('GameSession timer and outcome', () => {
       isNewBest: true,
       tally: { won: 1, lost: 0 },
       cheated: false,
+      verdict: null,
     });
     expect(session.elapsedMs).toBe(12_300);
     expect(getBestTime('3x3x2', storage)).toBe(12_300);
@@ -91,6 +92,8 @@ describe('GameSession timer and outcome', () => {
       isNewBest: false,
       tally: { won: 0, lost: 1 },
       cheated: false,
+      // The move was made before the solver had answered.
+      verdict: 'pending',
     });
     expect(getBestTime('3x3x2', storage)).toBe(9000);
     expect(session.view.cells[2]).toBe(MINE);
