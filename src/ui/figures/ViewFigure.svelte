@@ -54,7 +54,7 @@
   const capital = (text: string): string =>
     text.charAt(0).toUpperCase() + text.slice(1);
 
-  /** A weight as the factor it is: 90 is `0.9`, 85 is `0.85`. */
+  /** A weight as the factor it is: 90 is `0.9`, 87.5 is `0.875`. */
   const factor = (weight: number): string => String(weight / 100);
 
   const caption = $derived.by(() => {

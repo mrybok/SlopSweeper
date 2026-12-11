@@ -1,96 +1,118 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 666" width="760" height="666" role="img" aria-labelledby="t d" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 678" width="760" height="678" role="img" aria-labelledby="t d" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
 <title id="t">The gain of the trade by the weight of safety, under both rules of the first click</title>
-<desc id="d">With a safe tile the trade wins 0.2 to 0.4 points more games with 85% to 95% of the weight on safety, and loses games at 70% and below. With a safe area it wins about 0.2 points more at 90% and 95%, nothing clear at 85%, and loses games at 70% and below.</desc>
-<rect x="0.5" y="0.5" width="759" height="665" rx="12" fill="#141d2f" stroke="#263350"/>
+<desc id="d">With a safe tile the trade wins the most at 87.5% safety, seven parts to one: 0.39 points more games. From 83.3% to 90% it wins 0.31 to 0.39 points more, at 95% 0.23, at 75% nothing, and below that it loses games: 1.11 points at 50%. With a safe area it wins the most at 90%, 0.27 points, and 0.24 at 87.5%; it loses games from 75% down, 0.91 points at 50%.</desc>
+<rect x="0.5" y="0.5" width="759" height="677" rx="12" fill="#141d2f" stroke="#263350"/>
 <text x="24" y="32" font-size="13" font-weight="600" fill="#e7ecf5" text-anchor="start">Games won against the player that never leaves the least likely mine</text>
-<text x="24" y="50" font-size="12" font-weight="400" fill="#93a1b9" text-anchor="start">Difference in percentage points on the same expert boards, with its 95% interval</text>
-<circle cx="75" cy="70" r="5" fill="#93a1b9" stroke="#141d2f" stroke-width="2"/>
-<text x="86" y="74" font-size="12" font-weight="400" fill="#93a1b9" text-anchor="start">the first 30,000 boards</text>
-<path d="M260 64.5L265.5 70L260 75.5L254.5 70z" fill="#93a1b9" stroke="#141d2f" stroke-width="1.5"/>
-<text x="272" y="74" font-size="12" font-weight="400" fill="#93a1b9" text-anchor="start">100,000 other boards</text>
+<text x="24" y="50" font-size="12" font-weight="400" fill="#93a1b9" text-anchor="start">Difference in percentage points on the same 1,000,000 expert boards, with its 95% interval</text>
+<circle cx="75" cy="72" r="5" fill="#93a1b9" stroke="#141d2f" stroke-width="2"/>
+<text x="86" y="76" font-size="12" font-weight="400" fill="#93a1b9" text-anchor="start">a weight of safety</text>
+<circle cx="225" cy="72" r="5" fill="#141d2f" stroke="#93a1b9" stroke-width="2"/>
+<text x="236" y="76" font-size="12" font-weight="400" fill="#93a1b9" text-anchor="start">the player compared against: safety alone</text>
+<rect x="510" y="66" width="12" height="12" rx="2" fill="#212c45"/>
+<text x="528" y="76" font-size="12" font-weight="400" fill="#93a1b9" text-anchor="start">the weight the hint plays at</text>
 <rect x="70" y="99" width="10" height="10" rx="2" fill="#338ced"/><text x="86" y="108" font-size="12.5" font-weight="600" fill="#e7ecf5" text-anchor="start">Safe tile, first click a corner</text>
-<line x1="70" y1="332" x2="720" y2="332" stroke="#212c45" stroke-width="1"/>
-<text x="62" y="336" font-size="11" font-weight="400" fill="#93a1b9" text-anchor="end">−2.0</text>
-<line x1="70" y1="297" x2="720" y2="297" stroke="#212c45" stroke-width="1"/>
-<line x1="70" y1="262" x2="720" y2="262" stroke="#212c45" stroke-width="1"/>
-<text x="62" y="266" font-size="11" font-weight="400" fill="#93a1b9" text-anchor="end">−1.0</text>
-<line x1="70" y1="227" x2="720" y2="227" stroke="#212c45" stroke-width="1"/>
-<line x1="70" y1="192" x2="720" y2="192" stroke="#40517a" stroke-width="1"/>
-<text x="62" y="196" font-size="11" font-weight="400" fill="#93a1b9" text-anchor="end">0</text>
-<line x1="70" y1="157" x2="720" y2="157" stroke="#212c45" stroke-width="1"/>
-<line x1="70" y1="122" x2="720" y2="122" stroke="#212c45" stroke-width="1"/>
-<text x="62" y="126" font-size="11" font-weight="400" fill="#93a1b9" text-anchor="end">+1.0</text>
-<text x="129.09" y="350" font-size="11" font-weight="400" fill="#93a1b9" text-anchor="middle">50%</text>
-<text x="247.27" y="350" font-size="11" font-weight="400" fill="#93a1b9" text-anchor="middle">60%</text>
-<text x="365.45" y="350" font-size="11" font-weight="400" fill="#93a1b9" text-anchor="middle">70%</text>
-<text x="483.64" y="350" font-size="11" font-weight="400" fill="#93a1b9" text-anchor="middle">80%</text>
-<text x="542.73" y="350" font-size="11" font-weight="400" fill="#93a1b9" text-anchor="middle">85%</text>
-<text x="601.82" y="350" font-size="11" font-weight="400" fill="#93a1b9" text-anchor="middle">90%</text>
-<text x="660.91" y="350" font-size="11" font-weight="400" fill="#93a1b9" text-anchor="middle">95%</text>
-<text x="720" y="350" font-size="11" font-weight="400" fill="#93a1b9" text-anchor="middle">100%</text>
-<line x1="129.09" y1="255" x2="129.09" y2="311" stroke="#338ced" stroke-width="2" stroke-linecap="round"/>
-<circle cx="129.09" cy="283" r="5" fill="#338ced" stroke="#141d2f" stroke-width="2"/>
-<line x1="247.27" y1="227" x2="247.27" y2="283" stroke="#338ced" stroke-width="2" stroke-linecap="round"/>
-<circle cx="247.27" cy="254.3" r="5" fill="#338ced" stroke="#141d2f" stroke-width="2"/>
-<line x1="365.45" y1="192" x2="365.45" y2="248" stroke="#338ced" stroke-width="2" stroke-linecap="round"/>
-<circle cx="365.45" cy="219.3" r="5" fill="#338ced" stroke="#141d2f" stroke-width="2"/>
-<line x1="483.64" y1="157" x2="483.64" y2="206" stroke="#338ced" stroke-width="2" stroke-linecap="round"/>
-<circle cx="483.64" cy="180.1" r="5" fill="#338ced" stroke="#141d2f" stroke-width="2"/>
-<line x1="594.82" y1="150" x2="594.82" y2="192" stroke="#338ced" stroke-width="2" stroke-linecap="round"/>
-<circle cx="594.82" cy="171" r="5" fill="#338ced" stroke="#141d2f" stroke-width="2"/>
-<line x1="542.73" y1="151.4" x2="542.73" y2="175.2" stroke="#338ced" stroke-width="2" stroke-linecap="round"/>
-<path d="M542.73 157.8L548.23 163.3L542.73 168.8L537.23 163.3z" fill="#338ced" stroke="#141d2f" stroke-width="1.5"/>
-<text x="552.73" y="167.3" font-size="11.5" font-weight="600" fill="#e7ecf5" text-anchor="start">+0.41</text>
-<line x1="608.82" y1="159.8" x2="608.82" y2="179.4" stroke="#338ced" stroke-width="2" stroke-linecap="round"/>
-<path d="M608.82 164.1L614.32 169.6L608.82 175.1L603.32 169.6z" fill="#338ced" stroke="#141d2f" stroke-width="1.5"/>
-<text x="618.82" y="173.6" font-size="11.5" font-weight="600" fill="#e7ecf5" text-anchor="start">+0.32</text>
-<line x1="660.91" y1="170.3" x2="660.91" y2="185.7" stroke="#338ced" stroke-width="2" stroke-linecap="round"/>
-<path d="M660.91 172.5L666.41 178L660.91 183.5L655.41 178z" fill="#338ced" stroke="#141d2f" stroke-width="1.5"/>
-<text x="670.91" y="182" font-size="11.5" font-weight="600" fill="#e7ecf5" text-anchor="start">+0.20</text>
-<text x="138.09" y="287" font-size="11.5" font-weight="600" fill="#e7ecf5" text-anchor="start">−1.30</text>
-<circle cx="720" cy="192" r="5" fill="#141d2f" stroke="#93a1b9" stroke-width="2"/>
-<text x="726" y="212" font-size="11" font-weight="400" fill="#93a1b9" text-anchor="end">the player compared against</text>
-<rect x="70" y="375" width="10" height="10" rx="2" fill="#e76624"/><text x="86" y="384" font-size="12.5" font-weight="600" fill="#e7ecf5" text-anchor="start">Safe area, first click the middle of the board</text>
-<line x1="70" y1="608" x2="720" y2="608" stroke="#212c45" stroke-width="1"/>
-<text x="62" y="612" font-size="11" font-weight="400" fill="#93a1b9" text-anchor="end">−2.0</text>
-<line x1="70" y1="573" x2="720" y2="573" stroke="#212c45" stroke-width="1"/>
-<line x1="70" y1="538" x2="720" y2="538" stroke="#212c45" stroke-width="1"/>
-<text x="62" y="542" font-size="11" font-weight="400" fill="#93a1b9" text-anchor="end">−1.0</text>
-<line x1="70" y1="503" x2="720" y2="503" stroke="#212c45" stroke-width="1"/>
-<line x1="70" y1="468" x2="720" y2="468" stroke="#40517a" stroke-width="1"/>
+<rect x="436.27" y="124" width="54.55" height="210" rx="4" fill="#212c45"/>
+<line x1="70" y1="124" x2="736" y2="124" stroke="#212c45" stroke-width="1"/>
+<text x="62" y="128" font-size="11" font-weight="400" fill="#93a1b9" text-anchor="end">+0.5</text>
+<line x1="70" y1="184" x2="736" y2="184" stroke="#40517a" stroke-width="1"/>
+<text x="62" y="188" font-size="11" font-weight="400" fill="#93a1b9" text-anchor="end">0</text>
+<line x1="70" y1="244" x2="736" y2="244" stroke="#212c45" stroke-width="1"/>
+<text x="62" y="248" font-size="11" font-weight="400" fill="#93a1b9" text-anchor="end">−0.5</text>
+<line x1="70" y1="304" x2="736" y2="304" stroke="#212c45" stroke-width="1"/>
+<text x="62" y="308" font-size="11" font-weight="400" fill="#93a1b9" text-anchor="end">−1.0</text>
+<text x="100.27" y="352" font-size="11" font-weight="400" fill="#93a1b9" text-anchor="middle">50%</text>
+<line x1="100.27" y1="308.8" x2="100.27" y2="325.6" stroke="#338ced" stroke-width="2" stroke-linecap="round"/>
+<circle cx="100.27" cy="317.2" r="5" fill="#338ced" stroke="#141d2f" stroke-width="2"/>
+<text x="100.27" y="300.8" font-size="11.5" font-weight="600" fill="#e7ecf5" text-anchor="middle">−1.11</text>
+<text x="160.82" y="352" font-size="11" font-weight="400" fill="#93a1b9" text-anchor="middle">66.7%</text>
+<line x1="160.82" y1="210.4" x2="160.82" y2="226" stroke="#338ced" stroke-width="2" stroke-linecap="round"/>
+<circle cx="160.82" cy="217.6" r="5" fill="#338ced" stroke="#141d2f" stroke-width="2"/>
+<text x="160.82" y="202.4" font-size="11.5" font-weight="600" fill="#e7ecf5" text-anchor="middle">−0.28</text>
+<text x="221.36" y="352" font-size="11" font-weight="400" fill="#93a1b9" text-anchor="middle">75%</text>
+<line x1="221.36" y1="173.2" x2="221.36" y2="187.6" stroke="#338ced" stroke-width="2" stroke-linecap="round"/>
+<circle cx="221.36" cy="180.4" r="5" fill="#338ced" stroke="#141d2f" stroke-width="2"/>
+<text x="221.36" y="165.2" font-size="11.5" font-weight="600" fill="#e7ecf5" text-anchor="middle">+0.03</text>
+<text x="281.91" y="352" font-size="11" font-weight="400" fill="#93a1b9" text-anchor="middle">80%</text>
+<line x1="281.91" y1="150.4" x2="281.91" y2="164.8" stroke="#338ced" stroke-width="2" stroke-linecap="round"/>
+<circle cx="281.91" cy="157.6" r="5" fill="#338ced" stroke="#141d2f" stroke-width="2"/>
+<text x="281.91" y="142.4" font-size="11.5" font-weight="600" fill="#e7ecf5" text-anchor="middle">+0.22</text>
+<text x="342.45" y="352" font-size="11" font-weight="400" fill="#93a1b9" text-anchor="middle">83.3%</text>
+<line x1="342.45" y1="139.6" x2="342.45" y2="152.8" stroke="#338ced" stroke-width="2" stroke-linecap="round"/>
+<circle cx="342.45" cy="146.8" r="5" fill="#338ced" stroke="#141d2f" stroke-width="2"/>
+<text x="342.45" y="131.6" font-size="11.5" font-weight="600" fill="#e7ecf5" text-anchor="middle">+0.31</text>
+<text x="403" y="352" font-size="11" font-weight="400" fill="#93a1b9" text-anchor="middle">85.7%</text>
+<line x1="403" y1="132.4" x2="403" y2="145.6" stroke="#338ced" stroke-width="2" stroke-linecap="round"/>
+<circle cx="403" cy="139.6" r="5" fill="#338ced" stroke="#141d2f" stroke-width="2"/>
+<text x="403" y="124.4" font-size="11.5" font-weight="600" fill="#e7ecf5" text-anchor="middle">+0.37</text>
+<text x="463.55" y="352" font-size="11" font-weight="700" fill="#e7ecf5" text-anchor="middle">87.5%</text>
+<line x1="463.55" y1="131.2" x2="463.55" y2="143.2" stroke="#338ced" stroke-width="2" stroke-linecap="round"/>
+<circle cx="463.55" cy="137.2" r="5" fill="#338ced" stroke="#141d2f" stroke-width="2"/>
+<text x="463.55" y="123.2" font-size="11.5" font-weight="600" fill="#e7ecf5" text-anchor="middle">+0.39</text>
+<text x="524.09" y="352" font-size="11" font-weight="400" fill="#93a1b9" text-anchor="middle">88.9%</text>
+<line x1="524.09" y1="133.6" x2="524.09" y2="145.6" stroke="#338ced" stroke-width="2" stroke-linecap="round"/>
+<circle cx="524.09" cy="139.6" r="5" fill="#338ced" stroke="#141d2f" stroke-width="2"/>
+<text x="524.09" y="125.6" font-size="11.5" font-weight="600" fill="#e7ecf5" text-anchor="middle">+0.37</text>
+<text x="584.64" y="352" font-size="11" font-weight="400" fill="#93a1b9" text-anchor="middle">90%</text>
+<line x1="584.64" y1="140.8" x2="584.64" y2="151.6" stroke="#338ced" stroke-width="2" stroke-linecap="round"/>
+<circle cx="584.64" cy="146.8" r="5" fill="#338ced" stroke="#141d2f" stroke-width="2"/>
+<text x="584.64" y="132.8" font-size="11.5" font-weight="600" fill="#e7ecf5" text-anchor="middle">+0.31</text>
+<text x="645.18" y="352" font-size="11" font-weight="400" fill="#93a1b9" text-anchor="middle">95%</text>
+<line x1="645.18" y1="152.8" x2="645.18" y2="161.2" stroke="#338ced" stroke-width="2" stroke-linecap="round"/>
+<circle cx="645.18" cy="156.4" r="5" fill="#338ced" stroke="#141d2f" stroke-width="2"/>
+<text x="645.18" y="144.8" font-size="11.5" font-weight="600" fill="#e7ecf5" text-anchor="middle">+0.23</text>
+<circle cx="705.73" cy="184" r="5" fill="#141d2f" stroke="#93a1b9" stroke-width="2"/>
+<text x="705.73" y="352" font-size="11" font-weight="400" fill="#93a1b9" text-anchor="middle">100%</text>
+<rect x="70" y="383" width="10" height="10" rx="2" fill="#e76624"/><text x="86" y="392" font-size="12.5" font-weight="600" fill="#e7ecf5" text-anchor="start">Safe area, first click the middle of the board</text>
+<rect x="436.27" y="408" width="54.55" height="210" rx="4" fill="#212c45"/>
+<line x1="70" y1="408" x2="736" y2="408" stroke="#212c45" stroke-width="1"/>
+<text x="62" y="412" font-size="11" font-weight="400" fill="#93a1b9" text-anchor="end">+0.5</text>
+<line x1="70" y1="468" x2="736" y2="468" stroke="#40517a" stroke-width="1"/>
 <text x="62" y="472" font-size="11" font-weight="400" fill="#93a1b9" text-anchor="end">0</text>
-<line x1="70" y1="433" x2="720" y2="433" stroke="#212c45" stroke-width="1"/>
-<line x1="70" y1="398" x2="720" y2="398" stroke="#212c45" stroke-width="1"/>
-<text x="62" y="402" font-size="11" font-weight="400" fill="#93a1b9" text-anchor="end">+1.0</text>
-<text x="129.09" y="626" font-size="11" font-weight="400" fill="#93a1b9" text-anchor="middle">50%</text>
-<text x="247.27" y="626" font-size="11" font-weight="400" fill="#93a1b9" text-anchor="middle">60%</text>
-<text x="365.45" y="626" font-size="11" font-weight="400" fill="#93a1b9" text-anchor="middle">70%</text>
-<text x="483.64" y="626" font-size="11" font-weight="400" fill="#93a1b9" text-anchor="middle">80%</text>
-<text x="542.73" y="626" font-size="11" font-weight="400" fill="#93a1b9" text-anchor="middle">85%</text>
-<text x="601.82" y="626" font-size="11" font-weight="400" fill="#93a1b9" text-anchor="middle">90%</text>
-<text x="660.91" y="626" font-size="11" font-weight="400" fill="#93a1b9" text-anchor="middle">95%</text>
-<text x="720" y="626" font-size="11" font-weight="400" fill="#93a1b9" text-anchor="middle">100%</text>
-<line x1="129.09" y1="506.5" x2="129.09" y2="560.4" stroke="#e76624" stroke-width="2" stroke-linecap="round"/>
-<circle cx="129.09" cy="533.8" r="5" fill="#e76624" stroke="#141d2f" stroke-width="2"/>
-<line x1="247.27" y1="485.5" x2="247.27" y2="538" stroke="#e76624" stroke-width="2" stroke-linecap="round"/>
-<circle cx="247.27" cy="512.1" r="5" fill="#e76624" stroke="#141d2f" stroke-width="2"/>
-<line x1="365.45" y1="469.4" x2="365.45" y2="519.8" stroke="#e76624" stroke-width="2" stroke-linecap="round"/>
-<circle cx="365.45" cy="494.6" r="5" fill="#e76624" stroke="#141d2f" stroke-width="2"/>
-<line x1="483.64" y1="450.5" x2="483.64" y2="496.7" stroke="#e76624" stroke-width="2" stroke-linecap="round"/>
-<circle cx="483.64" cy="473.6" r="5" fill="#e76624" stroke="#141d2f" stroke-width="2"/>
-<line x1="594.82" y1="433.7" x2="594.82" y2="471.5" stroke="#e76624" stroke-width="2" stroke-linecap="round"/>
-<circle cx="594.82" cy="452.6" r="5" fill="#e76624" stroke="#141d2f" stroke-width="2"/>
-<line x1="542.73" y1="451.9" x2="542.73" y2="476.4" stroke="#e76624" stroke-width="2" stroke-linecap="round"/>
-<path d="M542.73 458.3L548.23 463.8L542.73 469.3L537.23 463.8z" fill="#e76624" stroke="#141d2f" stroke-width="1.5"/>
-<text x="552.73" y="467.8" font-size="11.5" font-weight="600" fill="#e7ecf5" text-anchor="start">+0.06</text>
-<line x1="608.82" y1="445.6" x2="608.82" y2="466.6" stroke="#e76624" stroke-width="2" stroke-linecap="round"/>
-<path d="M608.82 450.6L614.32 456.1L608.82 461.6L603.32 456.1z" fill="#e76624" stroke="#141d2f" stroke-width="1.5"/>
-<text x="618.82" y="460.1" font-size="11.5" font-weight="600" fill="#e7ecf5" text-anchor="start">+0.17</text>
-<line x1="660.91" y1="444.9" x2="660.91" y2="460.3" stroke="#e76624" stroke-width="2" stroke-linecap="round"/>
-<path d="M660.91 447.1L666.41 452.6L660.91 458.1L655.41 452.6z" fill="#e76624" stroke="#141d2f" stroke-width="1.5"/>
-<text x="670.91" y="456.6" font-size="11.5" font-weight="600" fill="#e7ecf5" text-anchor="start">+0.22</text>
-<text x="138.09" y="537.8" font-size="11.5" font-weight="600" fill="#e7ecf5" text-anchor="start">−0.94</text>
-<circle cx="720" cy="468" r="5" fill="#141d2f" stroke="#93a1b9" stroke-width="2"/>
-<text x="726" y="488" font-size="11" font-weight="400" fill="#93a1b9" text-anchor="end">the player compared against</text>
-<text x="395" y="648" font-size="12" font-weight="400" fill="#93a1b9" text-anchor="middle">Weight of safety in the score (the rest is the weight of progress)</text>
+<line x1="70" y1="528" x2="736" y2="528" stroke="#212c45" stroke-width="1"/>
+<text x="62" y="532" font-size="11" font-weight="400" fill="#93a1b9" text-anchor="end">−0.5</text>
+<line x1="70" y1="588" x2="736" y2="588" stroke="#212c45" stroke-width="1"/>
+<text x="62" y="592" font-size="11" font-weight="400" fill="#93a1b9" text-anchor="end">−1.0</text>
+<text x="100.27" y="636" font-size="11" font-weight="400" fill="#93a1b9" text-anchor="middle">50%</text>
+<line x1="100.27" y1="568.8" x2="100.27" y2="585.6" stroke="#e76624" stroke-width="2" stroke-linecap="round"/>
+<circle cx="100.27" cy="577.2" r="5" fill="#e76624" stroke="#141d2f" stroke-width="2"/>
+<text x="100.27" y="560.8" font-size="11.5" font-weight="600" fill="#e7ecf5" text-anchor="middle">−0.91</text>
+<text x="160.82" y="636" font-size="11" font-weight="400" fill="#93a1b9" text-anchor="middle">66.7%</text>
+<line x1="160.82" y1="507.6" x2="160.82" y2="523.2" stroke="#e76624" stroke-width="2" stroke-linecap="round"/>
+<circle cx="160.82" cy="516" r="5" fill="#e76624" stroke="#141d2f" stroke-width="2"/>
+<text x="160.82" y="499.6" font-size="11.5" font-weight="600" fill="#e7ecf5" text-anchor="middle">−0.40</text>
+<text x="221.36" y="636" font-size="11" font-weight="400" fill="#93a1b9" text-anchor="middle">75%</text>
+<line x1="221.36" y1="477.6" x2="221.36" y2="492" stroke="#e76624" stroke-width="2" stroke-linecap="round"/>
+<circle cx="221.36" cy="484.8" r="5" fill="#e76624" stroke="#141d2f" stroke-width="2"/>
+<text x="221.36" y="469.6" font-size="11.5" font-weight="600" fill="#e7ecf5" text-anchor="middle">−0.14</text>
+<text x="281.91" y="636" font-size="11" font-weight="400" fill="#93a1b9" text-anchor="middle">80%</text>
+<line x1="281.91" y1="453.6" x2="281.91" y2="468" stroke="#e76624" stroke-width="2" stroke-linecap="round"/>
+<circle cx="281.91" cy="460.8" r="5" fill="#e76624" stroke="#141d2f" stroke-width="2"/>
+<text x="281.91" y="445.6" font-size="11.5" font-weight="600" fill="#e7ecf5" text-anchor="middle">+0.06</text>
+<text x="342.45" y="636" font-size="11" font-weight="400" fill="#93a1b9" text-anchor="middle">83.3%</text>
+<line x1="342.45" y1="439.2" x2="342.45" y2="452.4" stroke="#e76624" stroke-width="2" stroke-linecap="round"/>
+<circle cx="342.45" cy="445.2" r="5" fill="#e76624" stroke="#141d2f" stroke-width="2"/>
+<text x="342.45" y="431.2" font-size="11.5" font-weight="600" fill="#e7ecf5" text-anchor="middle">+0.19</text>
+<text x="403" y="636" font-size="11" font-weight="400" fill="#93a1b9" text-anchor="middle">85.7%</text>
+<line x1="403" y1="434.4" x2="403" y2="447.6" stroke="#e76624" stroke-width="2" stroke-linecap="round"/>
+<circle cx="403" cy="441.6" r="5" fill="#e76624" stroke="#141d2f" stroke-width="2"/>
+<text x="403" y="426.4" font-size="11.5" font-weight="600" fill="#e7ecf5" text-anchor="middle">+0.22</text>
+<text x="463.55" y="636" font-size="11" font-weight="700" fill="#e7ecf5" text-anchor="middle">87.5%</text>
+<line x1="463.55" y1="433.2" x2="463.55" y2="445.2" stroke="#e76624" stroke-width="2" stroke-linecap="round"/>
+<circle cx="463.55" cy="439.2" r="5" fill="#e76624" stroke="#141d2f" stroke-width="2"/>
+<text x="463.55" y="425.2" font-size="11.5" font-weight="600" fill="#e7ecf5" text-anchor="middle">+0.24</text>
+<text x="524.09" y="636" font-size="11" font-weight="400" fill="#93a1b9" text-anchor="middle">88.9%</text>
+<line x1="524.09" y1="430.8" x2="524.09" y2="442.8" stroke="#e76624" stroke-width="2" stroke-linecap="round"/>
+<circle cx="524.09" cy="436.8" r="5" fill="#e76624" stroke="#141d2f" stroke-width="2"/>
+<text x="524.09" y="422.8" font-size="11.5" font-weight="600" fill="#e7ecf5" text-anchor="middle">+0.26</text>
+<text x="584.64" y="636" font-size="11" font-weight="400" fill="#93a1b9" text-anchor="middle">90%</text>
+<line x1="584.64" y1="429.6" x2="584.64" y2="441.6" stroke="#e76624" stroke-width="2" stroke-linecap="round"/>
+<circle cx="584.64" cy="435.6" r="5" fill="#e76624" stroke="#141d2f" stroke-width="2"/>
+<text x="584.64" y="421.6" font-size="11.5" font-weight="600" fill="#e7ecf5" text-anchor="middle">+0.27</text>
+<text x="645.18" y="636" font-size="11" font-weight="400" fill="#93a1b9" text-anchor="middle">95%</text>
+<line x1="645.18" y1="442.8" x2="645.18" y2="451.2" stroke="#e76624" stroke-width="2" stroke-linecap="round"/>
+<circle cx="645.18" cy="447.6" r="5" fill="#e76624" stroke="#141d2f" stroke-width="2"/>
+<text x="645.18" y="434.8" font-size="11.5" font-weight="600" fill="#e7ecf5" text-anchor="middle">+0.17</text>
+<circle cx="705.73" cy="468" r="5" fill="#141d2f" stroke="#93a1b9" stroke-width="2"/>
+<text x="705.73" y="636" font-size="11" font-weight="400" fill="#93a1b9" text-anchor="middle">100%</text>
+<text x="403" y="660" font-size="12" font-weight="400" fill="#93a1b9" text-anchor="middle">Weight of safety in the score (the rest is the weight of progress): the weights played, side by side and not to scale</text>
 </svg>

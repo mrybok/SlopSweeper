@@ -47,10 +47,10 @@ The whole game can be played from the keyboard:
 - With solver help on **Chances**, every closed tile is shaded by its chance of being a mine, the redder the likelier, and shows it as a percentage. A tile that is provably safe is green.
 - With solver help on **Scores**, which is how the game starts, the tiles show their risk instead: the lower, the better the tile. The risk weighs a tile's chance of being a mine against its chance of proving another tile safe, which would make the move after it a certain one.
 - 🧱 At both levels, tiles side by side with the same figure are drawn as one slab with the figure on it once, so a board full of figures is easier to take in. A thin seam still tells its tiles apart, and each of them opens on its own. The tiles that touch no number are all as likely mines, so they are often one slab.
-- ⚖️ With **Scores**, a slider in the settings sets the weights of the risk, from safety alone to progress alone. It starts at 90% safety, the weight the [benchmarks](#-benchmarks) settled on. At 100% the risk is the chance of a mine. While some tile is provably safe there is nothing to weigh, and the risk of every other tile is its chance of a mine at any setting. The choice is remembered. The other levels have no slider and do not go by it.
+- ⚖️ With **Scores**, a slider in the settings sets the weights of the risk, from safety alone to progress alone. It starts at 87.5% safety, the weight the [benchmarks](#-benchmarks) settled on. At 100% the risk is the chance of a mine. While some tile is provably safe there is nothing to weigh, and the risk of every other tile is its chance of a mine at any setting. The choice is remembered. The other levels have no slider and do not go by it.
 - The percentage in the top bar is always the chance of a mine for any tile that touches no number. It is shaded as a tile with that chance is.
 - 🚩 Tiles the solver proves to be mines are flagged for you, at the two levels of solver help that show figures.
-- 💡 A hint points at a tile that is provably safe if one exists. Otherwise it goes by the level of solver help, so that it agrees with what the board shows. With **Chances** it is a tile least likely to be a mine, and of several the one most likely to prove another tile safe: nothing is weighed against the chance of a mine, and nothing is searched. With **Scores** it is the tile with the lowest risk by the weights of the slider, and near the end of a game the tile that wins most often when every way the game could go is tried, which is sometimes not the one with the lowest figure. With **Hints only** it is the same at 90% safety. That is the best play the solver knows, and it wins more games than the least likely mine does (see [Benchmarks](#-benchmarks)). The first hint is always a corner, under either rule of the first click. That is the best start with a safe tile. With a safe area it is not: a tile away from the walls wins more games there (see [Benchmarks](#-where-to-click-first)).
+- 💡 A hint points at a tile that is provably safe if one exists. Otherwise it goes by the level of solver help, so that it agrees with what the board shows. With **Chances** it is a tile least likely to be a mine, and of several the one most likely to prove another tile safe: nothing is weighed against the chance of a mine, and nothing is searched. With **Scores** it is the tile with the lowest risk by the weights of the slider, and near the end of a game the tile that wins most often when every way the game could go is tried, which is sometimes not the one with the lowest figure. With **Hints only** it is the same at 87.5% safety. That is the best play the solver knows, and it wins more games than the least likely mine does (see [Benchmarks](#-benchmarks)). The first hint is always a corner, under either rule of the first click. That is the best start with a safe tile. With a safe area it is not: a tile away from the walls wins more games there (see [Benchmarks](#-where-to-click-first)).
 - ⚙️ The sliders button in the top bar, or `M`, opens the settings: the board, the first click, solver help, the theme, a button that starts the board over, and, in a red frame of its own, one that resets all records.
 - 📖 The book button beside it, or `B`, opens [How the solver guesses](docs/heuristics.md) inside the game: the rules a hint goes by, with pictures. The game draws them itself, the boards from its own tiles and counted by its solver: point at a tile, a bar or a point of a chart, or tap it, and the figure says more about it. One has the slider of the settings under it, and its figures and its hint follow. The game in progress waits, and the same button or key leads back to it, as does the name WebSweeper in the top bar.
 - How much the solver shows is up to you: "Solver help" in the settings has four levels. **Off** is plain Minesweeper, with no hints. **Hints only** shows nothing on the board, but a hint can be asked for, and it is the best move the solver knows. **Chances** shades the tiles by their chance of being a mine, shows it on them and places the flags; its hints keep to the least likely mine. **Scores**, the default, does the same with the risk, and has the slider. The choice is remembered.
@@ -74,15 +74,15 @@ The solver sees only what the player sees: the open numbers and the total mine c
 
 All counts are exact integers (`bigint`); a tile is reported as certain only when the integers say so. The work is bounded. On a pathological position the solver leaves the groups it cannot count without a figure, and still reports what is exact without them: the tiles that are certain within the other groups, and the probabilities of any group whose number of mines is fixed. The page says so in a message that comes up for a few seconds.
 
-The solver is checked against a brute-force enumerator on thousands of small positions and plays a few hundred full games in the test suite. On expert boards a solve takes well under a millisecond. Playing its best hints, those of **Scores** with the slider where it starts and of **Hints only** (open what is proven safe, otherwise the tile that is best by its chance of being safe and, for a ninth as much, its chance of proving another tile safe, and near the end the tile that wins most often when every line of play is tried), it wins 40.7% of expert games, 78.3% of intermediate and 91.7% of beginner ones (200,000 expert games, 100,000 of each of the others). With a safe area, after a first click in the middle of the board, it wins 52.8%, 87.7% and 96.3% of them.
+The solver is checked against a brute-force enumerator on thousands of small positions and plays a few hundred full games in the test suite. On expert boards a solve takes well under a millisecond. Playing its best hints, those of **Scores** with the slider where it starts and of **Hints only** (open what is proven safe, otherwise the tile that is best by its chance of being safe and, for a seventh as much, its chance of proving another tile safe, and near the end the tile that wins most often when every line of play is tried), it wins 40.6% of expert games, 78.3% of intermediate and 91.7% of beginner ones (1,000,000 expert games, 100,000 of each of the others). With a safe area, after a first click in the middle of the board, it wins 52.7%, 87.7% and 96.3% of them.
 
 What it does when it has to guess, rule by rule and with pictures, is in [How the solver guesses](docs/heuristics.md). The game shows the same page, under the book button of its top bar.
 
 ## 📊 Benchmarks
 
-Measured with the simulator (`pnpm sim`, described under [Development](#-comparing-guessing-policies)) on the expert board, 16×30 with 99 mines, over 100,000 seeded games per row (200,000 in the last table). In every row the player first opens each tile the solver proves safe; the rows differ only in what is done when there is none. Intervals are 95%.
+Measured with the simulator (`pnpm sim`, described under [Development](#-comparing-guessing-policies)) on the expert board, 16×30 with 99 mines, over 100,000 seeded games per row (1,000,000 in the last table). In every row the player first opens each tile the solver proves safe; the rows differ only in what is done when there is none. Intervals are 95%.
 
-Every figure is given for both rules of the first click: **Safe tile**, the default, which protects only the tile opened first, and **Safe area**, which protects its neighbours too. They are different games, and a figure under one says nothing about the other. The guessing rules, their weights and their limits were chosen with a safe tile, and measured again as they are with a safe area.
+Every figure is given for both rules of the first click: **Safe tile**, the default, which protects only the tile opened first, and **Safe area**, which protects its neighbours too. They are different games, and a figure under one says nothing about the other. The guessing rules and their limits were chosen with a safe tile, and measured again as they are with a safe area. The weights of the last table were measured under both, and the ones that win the most with a safe tile are played under both.
 
 [How the solver guesses](docs/heuristics.md) goes through the same rules at length: how each one works, the likely reason it helps, and the rules that were tried and gained nothing.
 
@@ -146,18 +146,18 @@ The solver counts the layouts that fit the board without listing them, because t
 
 ### ⚖️ Trading a little safety for progress
 
-Until the search takes over, every player above guesses a least likely mine and looks ahead only to choose among equals. The second player here scores every tile instead: nine parts its chance of being safe, one part its chance of being safe and proving another tile safe. It opens the tile with the highest score, so it passes over the safest tile when another is nearly as safe and far more likely to make the next move a certain one. Both players search near the end as above. This comparison ran on 200,000 boards: the 100,000 of the other tables and 100,000 more.
+Until the search takes over, every player above guesses a least likely mine and looks ahead only to choose among equals. The second player here scores every tile instead: seven parts its chance of being safe, one part its chance of being safe and proving another tile safe. It opens the tile with the highest score, so it passes over the safest tile when another is nearly as safe and far more likely to make the next move a certain one. Both players search near the end as above. This comparison ran on 1,000,000 boards: the 100,000 of the other tables and 900,000 more.
 
-| While more than 1,000 layouts are left                              | Safe tile            | Safe area            |
-| ------------------------------------------------------------------- | -------------------- | -------------------- |
-| A least likely mine, the one most likely to prove another tile safe | 40.3% (40.1 to 40.6) | 52.6% (52.3 to 52.8) |
-| The tile with the best score: nine parts safety, one part progress  | 40.7% (40.5 to 40.9) | 52.8% (52.5 to 53.0) |
+| While more than 1,000 layouts are left                              | Safe tile               | Safe area               |
+| ------------------------------------------------------------------- | ----------------------- | ----------------------- |
+| A least likely mine, the one most likely to prove another tile safe | 40.21% (40.12 to 40.31) | 52.45% (52.35 to 52.55) |
+| The tile with the best score: seven parts safety, one part progress | 40.60% (40.50 to 40.70) | 52.69% (52.59 to 52.79) |
 
-- 📈 The trade is worth 0.3 points (0.2 to 0.4) with a safe tile and 0.2 points (0.1 to 0.3) with a safe area, on the same 200,000 boards each. The two players win different games on 5.3% and 5.9% of them. The second needs slightly fewer guesses: 4.2 a game against 4.3, and 3.4 against 3.5 with a safe area.
-- The weight was chosen with a safe tile, on the first 30,000 boards. On the 100,000 boards played after it was fixed, the gain is the same: 0.3 points (0.2 to 0.5).
-- With a safe area the weight was not chosen again. On those 100,000 boards nine parts to one gains 0.2 points (0.0 to 0.3), and nineteen to one as much.
-- More weight on progress does worse under both rules. At four parts safety to one the gain is no longer clear, and at seven parts to three the player loses 0.4 points over 30,000 boards.
-- Smaller boards leave less to gain, over 100,000 boards each. With a safe tile: 0.05 points (−0.03 to +0.12) on intermediate boards and 0.07 points (0.03 to 0.11) on beginner ones. With a safe area: nothing that can be measured on either.
+- 📈 The trade is worth 0.39 points (0.34 to 0.44) with a safe tile and 0.24 points (0.19 to 0.29) with a safe area, on the same 1,000,000 boards each. The two players win different games on 7.0% and 6.9% of them. The second needs fewer guesses: 4.15 a game against 4.32, and 3.33 against 3.52 with a safe area.
+- The weight is the best of ten, each played on those boards, from one part safety to one part progress up to nineteen to one. With a safe tile seven to one wins the most; six to one and eight to one cannot be told apart from it, and nine to one gains 0.31 points. With a safe area the top is a little further towards safety: nine to one gains 0.27 points there, 0.03 more than seven to one. One weight is played under both rules, the best under the default.
+- More weight on progress does worse under both rules. At three parts safety to one nothing is gained with a safe tile, and at even weights the player loses 1.11 points with a safe tile and 0.91 with a safe area. Too much on safety gains less as well: nineteen to one gains 0.23 and 0.17 points.
+- Seven to one was picked on the boards it is judged by, so on other boards it would likely gain a little less than 0.39 points; its neighbours gain 0.37 on the same boards.
+- Smaller boards leave less to gain, over 100,000 boards each. With a safe tile: 0.03 points (−0.05 to +0.11) on intermediate boards and 0.07 points (0.03 to 0.11) on beginner ones. With a safe area: 0.02 points (−0.04 to +0.07) on intermediate boards, and on beginner ones the trade loses 0.03 points (0.01 to 0.05).
 - This is how the hint plays with solver help on **Scores** and the slider where it starts, and on **Hints only**. It is the player behind the win rates quoted under [How the solver works](#-how-the-solver-works).
 
 To repeat the runs:
@@ -169,14 +169,14 @@ pnpm sim --games 100000 --policies random-corner,certain-corner
 pnpm sim --games 100000 --policies random-corner,border-corner
 pnpm sim --games 100000 --policies border-corner,progress-corner
 pnpm sim --games 100000 --policies progress-corner,endgame-corner
-pnpm sim --games 200000 --policies endgame-corner,trade-corner
+pnpm sim --games 1000000 --policies endgame-corner,trade-corner
 
 # With a safe area
 pnpm sim --start area --games 100000 --policies random-corner,random-long-edge,random-short-edge,random-centre
 pnpm sim --start area --games 100000 --policies random-centre,certain-centre,border-centre
 pnpm sim --start area --games 100000 --policies border-centre,progress-centre
 pnpm sim --start area --games 100000 --policies progress-centre,endgame-centre
-pnpm sim --start area --games 200000 --policies endgame-centre,trade-centre
+pnpm sim --start area --games 1000000 --policies endgame-centre,trade-centre
 ```
 
 ## 🛠️ Development

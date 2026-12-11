@@ -5,27 +5,29 @@
 /**
  * How many times over a layout counts for a tile that is safe in it. A layout
  * in which opening the tile also proves another tile safe counts once more.
- * So being safe is nine tenths of what a tile is worth and progress the last
- * tenth: a tile is passed over for one that is safe in one layout fewer only
- * if that one makes progress in more than nine layouts more.
+ * So being safe is seven eighths of what a tile is worth and progress the
+ * last eighth: a tile is passed over for one that is safe in one layout fewer
+ * only if that one makes progress in more than seven layouts more.
  *
- * Measured on expert boards: weights of about 6 and of 9 gain alike, 19
- * gains less, at 4 the gain is no longer clear, and from about 2 down the
- * rule loses games that the safest tile would have won. That is with only the
- * first tile protected. When its neighbours are too (`StartRule` `area`) the
- * weight was not chosen again: 9 still gains, less; 19 gains as much, and
- * about 6 nothing clear.
+ * Measured on a million expert boards at every weight from 1 to 9 and at 19:
+ * 7 wins the most games with only the first tile protected, 0.39 points more
+ * than the least likely mine; 6 and 8 cannot be told apart from it, 9 gains
+ * 0.31 and 19 gains 0.23, at 3 nothing is gained, and from 2 down the rule
+ * loses games that the safest tile would have won. When the first tile's
+ * neighbours are protected too (`StartRule` `area`) the curve is flatter and
+ * its top a little further towards safety: 7 gains 0.24 there, 8 and 9 gain
+ * 0.26 and 0.27. One weight is played under both rules, the best under the
+ * default.
  */
-export const SAFETY_WEIGHT = 9n;
+export const SAFETY_WEIGHT = 7n;
 
 /**
  * How much being safe counts in a hint, in percent, unless the player says
- * otherwise; proving another tile safe counts the rest. Nine to one, the
- * weights of `trade-corner`.
+ * otherwise; proving another tile safe counts the rest. Seven to one, the
+ * weights of `trade-corner`: 87.5.
  */
-export const HINT_SAFETY = Number(
-  (100n * SAFETY_WEIGHT) / (SAFETY_WEIGHT + 1n),
-);
+export const HINT_SAFETY =
+  Number((1000n * SAFETY_WEIGHT) / (SAFETY_WEIGHT + 1n)) / 10;
 
 /**
  * The one figure for a tile when being safe counts `safety` percent and

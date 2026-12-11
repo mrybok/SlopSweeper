@@ -53,7 +53,7 @@
     many: {
       ask: 'Otherwise',
       take: 'The tile with the best score',
-      why: 'nine parts safety, one part progress (the slider)',
+      why: 'seven parts safety, one part progress (the slider)',
       example: 'A game three moves in',
     },
   };

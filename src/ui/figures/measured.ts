@@ -80,10 +80,10 @@ export const RUNGS: readonly Rung[] = [
   },
   {
     name: 'Before that, a little safety traded for progress (the hint)',
-    won: { tile: '40.7', area: '52.8' },
+    won: { tile: '40.6', area: '52.7' },
     gain: {
-      tile: gain('+0.3', '0.2', '0.4'),
-      area: gain('+0.2', '0.1', '0.3'),
+      tile: gain('+0.39', '0.34', '0.44'),
+      area: gain('+0.24', '0.19', '0.29'),
     },
   },
 ];
@@ -97,15 +97,13 @@ export interface WeightGain extends Gain {
 }
 
 export interface WeightRun {
-  /** How much being safe counts, in percent. */
+  /**
+   * How much being safe counts, in percent, to the decimal the text gives
+   * it: two parts to one are `66.7`.
+   */
   readonly safety: number;
   /** The same as parts of safety to parts of progress. */
   readonly parts: string;
-  /**
-   * The boards it was played on: the `first` 30,000, which the weight was
-   * chosen on, or 100,000 `others`, which it was then judged by.
-   */
-  readonly boards: 'first' | 'others';
   readonly gain: Readonly<Record<StartRule, WeightGain>>;
 }
 
@@ -116,86 +114,99 @@ const weighed = (
   guesses: string,
 ): WeightGain => ({ gain: points, low, high, guesses });
 
+/**
+ * What the chart of the weights runs between, in points: every figure and
+ * every interval has to lie within.
+ */
+export const LOWEST = -1.25;
+export const HIGHEST = 0.5;
+
+/** The expert boards every weight was played on, under each rule. */
+export const WEIGHT_BOARDS = '1,000,000';
+
+/** The weights that were played, from the least on safety to the most. */
 export const WEIGHT_RUNS: readonly WeightRun[] = [
   {
     safety: 50,
     parts: '1 to 1',
-    boards: 'first',
     gain: {
-      tile: weighed('−1.30', '−1.7', '−0.9', '3.77'),
-      area: weighed('−0.94', '−1.32', '−0.55', '3.03'),
+      tile: weighed('−1.11', '−1.18', '−1.04', '3.77'),
+      area: weighed('−0.91', '−0.98', '−0.84', '3.03'),
     },
   },
   {
-    safety: 60,
-    parts: '3 to 2',
-    boards: 'first',
+    safety: 66.7,
+    parts: '2 to 1',
     gain: {
-      tile: weighed('−0.89', '−1.3', '−0.5', '3.85'),
-      area: weighed('−0.63', '−1.00', '−0.25', '3.07'),
+      tile: weighed('−0.28', '−0.35', '−0.22', '3.91'),
+      area: weighed('−0.40', '−0.46', '−0.33', '3.11'),
     },
   },
   {
-    safety: 70,
-    parts: 'about 2 to 1',
-    boards: 'first',
+    safety: 75,
+    parts: '3 to 1',
     gain: {
-      tile: weighed('−0.39', '−0.8', '−0.0', '3.94'),
-      area: weighed('−0.38', '−0.74', '−0.02', '3.12'),
+      tile: weighed('+0.03', '−0.03', '+0.09', '3.98'),
+      area: weighed('−0.14', '−0.20', '−0.08', '3.17'),
     },
   },
   {
     safety: 80,
     parts: '4 to 1',
-    boards: 'first',
     gain: {
-      tile: weighed('+0.17', '−0.2', '+0.5', '4.04'),
-      area: weighed('−0.08', '−0.41', '+0.25', '3.22'),
+      tile: weighed('+0.22', '+0.16', '+0.28', '4.04'),
+      area: weighed('+0.06', '+0.00', '+0.12', '3.23'),
+    },
+  },
+  {
+    safety: 83.3,
+    parts: '5 to 1',
+    gain: {
+      tile: weighed('+0.31', '+0.26', '+0.37', '4.08'),
+      area: weighed('+0.19', '+0.13', '+0.24', '3.27'),
+    },
+  },
+  {
+    safety: 85.7,
+    parts: '6 to 1',
+    gain: {
+      tile: weighed('+0.37', '+0.32', '+0.43', '4.11'),
+      area: weighed('+0.22', '+0.17', '+0.28', '3.30'),
+    },
+  },
+  {
+    safety: 87.5,
+    parts: '7 to 1',
+    gain: {
+      tile: weighed('+0.39', '+0.34', '+0.44', '4.15'),
+      area: weighed('+0.24', '+0.19', '+0.29', '3.33'),
+    },
+  },
+  {
+    safety: 88.9,
+    parts: '8 to 1',
+    gain: {
+      tile: weighed('+0.37', '+0.32', '+0.42', '4.17'),
+      area: weighed('+0.26', '+0.21', '+0.31', '3.35'),
     },
   },
   {
     safety: 90,
     parts: '9 to 1',
-    boards: 'first',
     gain: {
-      tile: weighed('+0.30', '+0.0', '+0.6', '4.19'),
-      area: weighed('+0.22', '−0.05', '+0.49', '3.36'),
-    },
-  },
-  {
-    safety: 85,
-    parts: 'about 6 to 1',
-    boards: 'others',
-    gain: {
-      tile: weighed('+0.41', '+0.24', '+0.58', '4.12'),
-      area: weighed('+0.06', '−0.12', '+0.23', '3.29'),
-    },
-  },
-  {
-    safety: 90,
-    parts: '9 to 1',
-    boards: 'others',
-    gain: {
-      tile: weighed('+0.32', '+0.18', '+0.46', '4.20'),
-      area: weighed('+0.17', '+0.02', '+0.32', '3.36'),
+      tile: weighed('+0.31', '+0.27', '+0.36', '4.19'),
+      area: weighed('+0.27', '+0.22', '+0.32', '3.37'),
     },
   },
   {
     safety: 95,
     parts: '19 to 1',
-    boards: 'others',
     gain: {
-      tile: weighed('+0.20', '+0.09', '+0.31', '4.27'),
-      area: weighed('+0.22', '+0.11', '+0.33', '3.45'),
+      tile: weighed('+0.23', '+0.19', '+0.26', '4.27'),
+      area: weighed('+0.17', '+0.14', '+0.21', '3.45'),
     },
   },
 ];
-
-/** What the two kinds of boards are called in the chart. */
-export const BOARDS: Readonly<Record<WeightRun['boards'], string>> = {
-  first: 'the first 30,000 boards',
-  others: '100,000 other boards',
-};
 
 // --- the first click, tile by tile ------------------------------------------
 

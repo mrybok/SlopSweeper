@@ -306,8 +306,8 @@ test.describe('the text on how the solver guesses', () => {
         'Proves another tile safe in 11.1% of the layouts',
       );
       const trade = figure(page, 'trade');
-      await expect(trade).toContainText('0.9 × 92.1 + 0.1 × 56.2 = 88.5');
-      await expect(trade).toContainText('0.9 × 90.9 + 0.1 × 90.9 = 90.9');
+      await expect(trade).toContainText('0.875 × 92.1 + 0.125 × 56.2 = 87.6');
+      await expect(trade).toContainText('0.875 × 90.9 + 0.125 × 90.9 = 90.9');
       await expect(figure(page, 'endgame')).toContainText('2 of 5');
       await expect(figure(page, 'endgame')).toContainText('3 of 5');
     });
@@ -442,7 +442,7 @@ test.describe('the text on how the solver guesses', () => {
       await expect(chances.locator('.tile.hint')).toHaveText('8');
       await expect(scores.locator('.tile.hint')).toHaveText('9');
       await expect(scores.locator('[data-index="33"]')).toHaveAccessibleName(
-        /risk 11%/,
+        /risk 12%/,
       );
       await expect(chances).toContainText('The hint (yellow) is tile A');
       await expect(scores).toContainText('The hint (yellow) is tile B');
@@ -450,7 +450,7 @@ test.describe('the text on how the solver guesses', () => {
       await chances.locator('[data-index="33"]').hover();
       await expect(chances).toContainText('Tile A: a mine in 7.9%');
       await expect(scores).toContainText(
-        'Tile A: risk 11.5 = 0.9 × 7.9 (a mine) + 0.1 × 43.8',
+        'Tile A: risk 12.4 = 0.875 × 7.9 (a mine) + 0.125 × 43.8',
       );
       await expect(chances.locator('.ring')).toHaveCount(1);
       await expect(scores.locator('.ring')).toHaveCount(1);
@@ -465,8 +465,8 @@ test.describe('the text on how the solver guesses', () => {
       await scores.scrollIntoViewIfNeeded();
       const slider = scores.getByRole('slider');
       // As in the game: its value is the share of progress.
-      await expect(slider).toHaveValue('10');
-      await expect(scores).toContainText('Safety 90%');
+      await expect(slider).toHaveValue('12.5');
+      await expect(scores).toContainText('Safety 87.5%');
       await expect(scores.locator('.tile.hint')).toHaveAttribute(
         'data-index',
         '23',
@@ -580,8 +580,8 @@ test.describe('the text on how the solver guesses', () => {
     test('a rule of the first chart says what it added', async ({ page }) => {
       await read(page);
       const ladder = figure(page, 'ladder');
-      await expect(ladder).toContainText('40.7%');
-      await expect(ladder).toContainText('52.8%');
+      await expect(ladder).toContainText('40.6%');
+      await expect(ladder).toContainText('52.7%');
       const rules = ladder.getByRole('button');
       await expect(rules).toHaveCount(6);
       // What a rule added is said in the line under the chart.
@@ -612,30 +612,48 @@ test.describe('the text on how the solver guesses', () => {
       await weights.scrollIntoViewIfNeeded();
       const charts = weights.locator('.chart');
       await expect(charts).toHaveCount(2);
-      // With none pointed at, the weight the hint plays at, played twice.
+      // With none pointed at, the weight the hint plays at.
       for (const chart of await charts.all()) {
-        await expect(chart).toContainText('90% safety');
+        await expect(chart).toContainText('87.5% safety');
+        await expect(chart).toContainText('7 to 1');
         await expect(chart).toContainText('the weight the hint plays at');
       }
-      await expect(charts.first()).toContainText('+0.30 (+0.0 to +0.6)');
-      await expect(charts.first()).toContainText('+0.32 (+0.18 to +0.46)');
+      await expect(charts.first()).toContainText('+0.39 (+0.34 to +0.44)');
+      await expect(charts.nth(1)).toContainText('+0.24 (+0.19 to +0.29)');
 
-      await charts.first().locator('[data-safety="85"]').hover();
-      await expect(charts.first()).toContainText('85% safety');
-      await expect(charts.first()).toContainText('+0.41 (+0.24 to +0.58)');
-      await expect(charts.nth(1)).toContainText('85% safety');
-      await expect(charts.nth(1)).toContainText('+0.06 (−0.12 to +0.23)');
+      await charts.first().locator('[data-safety="66.7"]').hover();
+      await expect(charts.first()).toContainText('66.7% safety');
+      await expect(charts.first()).toContainText('−0.28 (−0.35 to −0.22)');
+      await expect(charts.nth(1)).toContainText('66.7% safety');
+      await expect(charts.nth(1)).toContainText('−0.40 (−0.46 to −0.33)');
       await expect(weights.locator('.stop.lit')).toHaveCount(2);
+
+      // The weights stand side by side, a slot each: as far from 90% to 95%
+      // as from 88.9% to 90%.
+      const middle = async (safety: string): Promise<number> => {
+        const box = await charts
+          .first()
+          .locator(`[data-safety="${safety}"]`)
+          .boundingBox();
+        return box!.x + box!.width / 2;
+      };
+      const step = (await middle('90')) - (await middle('88.9'));
+      expect(step).toBeGreaterThan(10);
+      expect((await middle('95')) - (await middle('90'))).toBeCloseTo(step, 0);
+      expect((await middle('66.7')) - (await middle('50'))).toBeCloseTo(
+        step,
+        0,
+      );
 
       // One stop for Tab in a chart, and the arrows move along the weights.
       await weights.getByText('Games won against').hover();
       await expect(
         charts.first().locator('.stop[tabindex="0"]'),
-      ).toHaveAttribute('data-safety', '90');
+      ).toHaveAttribute('data-safety', '87.5');
       await charts.first().locator('[data-safety="90"]').focus();
       await page.keyboard.press('ArrowRight');
       await expect(charts.first().locator('[data-safety="95"]')).toBeFocused();
-      await expect(charts.nth(1)).toContainText('+0.22 (+0.11 to +0.33)');
+      await expect(charts.nth(1)).toContainText('+0.17 (+0.14 to +0.21)');
       await page.keyboard.press('ArrowRight');
       await expect(charts.first().locator('[data-safety="95"]')).toBeFocused();
     });

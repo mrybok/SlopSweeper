@@ -26,6 +26,12 @@ export function chanceHintTiles(
 }
 
 /**
+ * A share in percent as a whole weight. Only the ratio of the two weights
+ * matters, and a share may have a decimal (87.5), which a `bigint` has not.
+ */
+const parts = (percent: number): bigint => BigInt(Math.round(percent * 10));
+
+/**
  * The tiles a hint may point at once a tile is open when it is the best
  * move known, ascending:
  *
@@ -63,7 +69,7 @@ export function hintTiles(
   const tiles =
     safety >= 100
       ? safest()
-      : (tradeTiles(view, solver, BigInt(safety), BigInt(100 - safety)) ??
+      : (tradeTiles(view, solver, parts(safety), parts(100 - safety)) ??
         safest());
   return endgameChoice(view, { prefer: tiles })?.tiles ?? tiles;
 }

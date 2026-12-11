@@ -13,7 +13,11 @@ import type { StorageLike } from './storage';
  */
 export const DEFAULT_SAFETY = HINT_SAFETY;
 
-export const SAFETY_STEP = 5;
+/**
+ * Half of five, so that the slider can stand on the default: seven parts to
+ * one is 87.5.
+ */
+export const SAFETY_STEP = 2.5;
 
 /** The nearest weight the slider can take; the default for anything else. */
 export function toSafety(value: unknown): number {

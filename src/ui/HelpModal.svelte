@@ -216,7 +216,7 @@
         <em>{ASSIST_LABELS.full}</em> does the same with a tile's risk, which
         weighs the two: the lower, the better the tile. The slider under
         <em>Solver help</em>, which is there at this level only, sets the
-        weights, for the figures and for hints. It starts at 90% safety, which
+        weights, for the figures and for hints. It starts at 87.5% safety, which
         wins the most games {@render e('🏆')}. At 100% the risk is the chance of
         a mine. While some tile is certainly safe there is nothing to weigh, and
         the risk of every other tile is its chance of a mine too.

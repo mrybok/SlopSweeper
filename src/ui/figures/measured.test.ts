@@ -1,11 +1,15 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { HINT_SAFETY, SAFETY_WEIGHT } from '../../core/policy/risk';
 import {
+  HIGHEST,
+  LOWEST,
   numberOf,
   PATCH_GAMES,
   PATCH_SIDE,
   PATCHES,
   RUNGS,
+  WEIGHT_BOARDS,
   WEIGHT_RUNS,
 } from './measured';
 
@@ -95,14 +99,10 @@ describe('the weight of safety in the trade', () => {
   it('are the rows of the table of weights', () => {
     expect(rows).toHaveLength(WEIGHT_RUNS.length);
     WEIGHT_RUNS.forEach((run, at) => {
-      const [safety, parts, boards, tile, tileGuesses, area, areaGuesses] =
-        rows[at]!;
-      const name = `${run.safety}% on ${run.boards}`;
+      const [safety, parts, tile, tileGuesses, area, areaGuesses] = rows[at]!;
+      const name = `${run.safety}%`;
       expect(safety, name).toBe(`${run.safety}%`);
       expect(parts, name).toBe(run.parts);
-      expect(boards, name).toBe(
-        run.boards === 'first' ? '30,000' : '100,000 others',
-      );
       const stated = (rule: 'tile' | 'area'): string => {
         const { gain, low, high } = run.gain[rule];
         return `${gain} (${low} to ${high})`;
@@ -112,6 +112,26 @@ describe('the weight of safety in the trade', () => {
       expect(tileGuesses, name).toBe(run.gain.tile.guesses);
       expect(areaGuesses, name).toBe(run.gain.area.guesses);
     });
+    expect(text).toContain(`${WEIGHT_BOARDS} expert boards`);
+  });
+
+  it('are the shares their parts make, each played once', () => {
+    let before = 0;
+    for (const run of WEIGHT_RUNS) {
+      const [safe, progress] = run.parts.split(' to ').map(Number);
+      const share = (100 * safe!) / (safe! + progress!);
+      expect(run.safety, run.parts).toBe(Math.round(share * 10) / 10);
+      // From the least on safety to the most, as the chart lays them out.
+      expect(run.safety).toBeGreaterThan(before);
+      before = run.safety;
+    }
+  });
+
+  it('have the weight the hint plays at among them', () => {
+    // The chart says the figures of that weight while none is pointed at.
+    const played = WEIGHT_RUNS.filter((run) => run.safety === HINT_SAFETY);
+    expect(played).toHaveLength(1);
+    expect(played[0]!.parts).toBe(`${SAFETY_WEIGHT} to 1`);
   });
 
   it('lie within their intervals, and within the chart', () => {
@@ -119,9 +139,20 @@ describe('the weight of safety in the trade', () => {
       for (const { gain, low, high } of Object.values(run.gain)) {
         expect(numberOf(low)).toBeLessThanOrEqual(numberOf(gain));
         expect(numberOf(gain)).toBeLessThanOrEqual(numberOf(high));
-        expect(numberOf(low)).toBeGreaterThanOrEqual(-2);
-        expect(numberOf(high)).toBeLessThanOrEqual(1);
+        expect(numberOf(low)).toBeGreaterThanOrEqual(LOWEST);
+        expect(numberOf(high)).toBeLessThanOrEqual(HIGHEST);
       }
+    }
+  });
+
+  it('gain at the weight of the hint what the trade is said to gain', () => {
+    const played = WEIGHT_RUNS.find((run) => run.safety === HINT_SAFETY)!;
+    const trade = RUNGS.at(-1)!.gain!;
+    for (const rule of ['tile', 'area'] as const) {
+      const { gain, low, high } = played.gain[rule];
+      expect(gain).toBe(trade[rule].gain);
+      expect(low.replace('+', '')).toBe(trade[rule].low);
+      expect(high.replace('+', '')).toBe(trade[rule].high);
     }
   });
 });

@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 354" width="760" height="354" role="img" aria-labelledby="t d" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
 <title id="t">How a hint is chosen</title>
-<desc id="d">Is the board untouched? A corner: the best first click under the Safe tile rule. Does the solver prove a tile safe? That tile: no risk, and what it shows can only help. Are at most 1,000 layouts left? The tile that wins the most layouts: found by trying every line of play. Otherwise The tile with the best score: nine parts safety, one part progress (the slider).</desc>
+<desc id="d">Is the board untouched? A corner: the best first click under the Safe tile rule. Does the solver prove a tile safe? That tile: no risk, and what it shows can only help. Are at most 1,000 layouts left? The tile that wins the most layouts: found by trying every line of play. Otherwise The tile with the best score: seven parts safety, one part progress (the slider).</desc>
 <rect x="0.5" y="0.5" width="759" height="353" rx="12" fill="#ffffff" stroke="#d2dae5"/>
 <defs><marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#a9b5c6"/></marker></defs>
 <rect x="24" y="24" width="290" height="54" rx="10" fill="#f6f8fb" stroke="#d2dae5"/>
@@ -34,6 +34,6 @@
 <text x="169" y="308" font-size="14" font-weight="600" fill="#131a26" text-anchor="middle">Otherwise</text>
 <rect x="404" y="276" width="332" height="54" rx="10" fill="#ffffff" stroke="#a9b5c6" stroke-width="1.5"/>
 <text x="420" y="299" font-size="14" font-weight="700" fill="#131a26" text-anchor="start">The tile with the best score</text>
-<text x="420" y="317" font-size="12" font-weight="400" fill="#5a687d" text-anchor="start">nine parts safety, one part progress (the slider)</text>
+<text x="420" y="317" font-size="12" font-weight="400" fill="#5a687d" text-anchor="start">seven parts safety, one part progress (the slider)</text>
 <line x1="318" y1="303" x2="399" y2="303" stroke="#a9b5c6" stroke-width="1.5" marker-end="url(#head)"/>
 </svg>

@@ -139,13 +139,32 @@ describe('hintTiles', () => {
     expect(hintTiles(view, solver)).toEqual([3]);
   });
 
-  it('weighs safety 90 to 10 unless told otherwise', () => {
-    expect(HINT_SAFETY).toBe(90);
+  it('weighs safety seven to one unless told otherwise', () => {
+    expect(HINT_SAFETY).toBe(87.5);
     for (let seed = 0; seed < 60; seed++) {
       const view = randomPosition({ rows: 7, cols: 7, mines: 12 }, seed, 4);
       const solver = solve(view);
-      expect(hintTiles(view, solver, 90)).toEqual(hintTiles(view, solver));
+      expect(hintTiles(view, solver, 87.5)).toEqual(hintTiles(view, solver));
     }
+  });
+
+  it('takes a weight with a decimal as the ratio it is', () => {
+    let checked = 0;
+    for (let seed = 0; seed < 150; seed++) {
+      const view = randomPosition({ rows: 7, cols: 7, mines: 12 }, seed, 4);
+      const solver = solve(view);
+      if (solver.status !== 'ok' || solver.safe.length > 0) continue;
+      if (solveCounted(view).layouts! <= BigInt(ENDGAME_MAX_LAYOUTS)) continue;
+      // 87.5 to 12.5 is seven to one, and 62.5 to 37.5 five to three.
+      expect(hintTiles(view, solver, 87.5)).toEqual(
+        tradeTiles(view, solver, 7n, 1n),
+      );
+      expect(hintTiles(view, solver, 62.5)).toEqual(
+        tradeTiles(view, solver, 5n, 3n),
+      );
+      checked++;
+    }
+    expect(checked).toBeGreaterThan(20);
   });
 
   it('goes by the weight it is given, while many layouts are left', () => {

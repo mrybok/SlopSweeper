@@ -120,7 +120,7 @@ describe('GameSession solver help', () => {
     // With nothing on the tiles: the best move known, at the weight that
     // wins the most games.
     session.requestHint();
-    expect(hints[0]!.safety).toBe(90);
+    expect(hints[0]!.safety).toBe(87.5);
 
     // Where the tiles show the chance of a mine: by that chance alone.
     session.setAssist('chances');

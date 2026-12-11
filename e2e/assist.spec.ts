@@ -298,19 +298,19 @@ test.describe('safety against progress', () => {
     );
   }
 
-  test('the tiles weigh the mine chance 90 to 10 against progress', async ({
+  test('the tiles weigh the mine chance seven to one against progress', async ({
     page,
   }) => {
     await start(page, { seed: GUESS_SEED });
     await tile(page, FIRST).click();
     await expectBoard(page, guessShown);
 
-    await expectWeighed(page, 90);
+    await expectWeighed(page, 87.5);
     // Some figure differs from the plain chance, or there is nothing to see.
     expect(
       guessClosed.some(
         (i) =>
-          Math.round(risk(i, 90) * 100) !==
+          Math.round(risk(i, 87.5) * 100) !==
           Math.round(guessSolver.probabilities[i]! * 100),
       ),
     ).toBe(true);
@@ -345,12 +345,12 @@ test.describe('safety against progress', () => {
   }) => {
     await start(page, { seed: GUESS_SEED });
     await openPanel(page);
-    await expect(safetySlider(page)).toHaveValue('10');
-    await expect(settingsPanel(page).getByText('Safety 90%')).toBeVisible();
-    await expect(settingsPanel(page).getByText('Progress 10%')).toBeVisible();
+    await expect(safetySlider(page)).toHaveValue('12.5');
+    await expect(settingsPanel(page).getByText('Safety 87.5%')).toBeVisible();
+    await expect(settingsPanel(page).getByText('Progress 12.5%')).toBeVisible();
     await closePanel(page);
     await tile(page, FIRST).click();
-    await expectWeighed(page, 90);
+    await expectWeighed(page, 87.5);
 
     // Safety alone: the chance of a mine, still on every tile.
     await setSafety(page, 100);

@@ -171,7 +171,7 @@ describe('the trade', () => {
     expect(percent(a.progress)).toBe('56.2');
     expect(percent(b.safe)).toBe('90.9');
     expect(percent(b.progress)).toBe('90.9');
-    expect(percent(scoreOf(a))).toBe('88.5');
+    expect(percent(scoreOf(a))).toBe('87.6');
     expect(percent(scoreOf(b))).toBe('90.9');
     // At other weights: safety alone, and even weights.
     expect(scoreOf(a, 100)).toBeCloseTo(a.safe, 12);
@@ -192,17 +192,17 @@ describe('the trade', () => {
   it('shows the figures of the two levels of solver help', () => {
     const chances = chancesOf(TRADE);
     const scores = scoresOf(TRADE);
-    // With Chances A shows 8; with Scores A shows 11 and B shows 9.
+    // With Chances A shows 8; with Scores A shows 12 and B shows 9.
     expect(Math.round(chances.risks[A]! * 100)).toBe(8);
-    expect(Math.round(scores.risks[A]! * 100)).toBe(11);
+    expect(Math.round(scores.risks[A]! * 100)).toBe(12);
     expect(Math.round(scores.risks[B]! * 100)).toBe(9);
     // The risk is the score turned upside down.
     expect(scores.risks[A]!).toBeCloseTo(1 - scoreOf(a), 12);
     expect(scores.risks[B]!).toBeCloseTo(1 - scoreOf(b), 12);
-    // What the tenth of the weight is on: a mine, or nothing proven.
+    // What the eighth of the weight is on: a mine, or nothing proven.
     expect(scores.nothing[A]!).toBeCloseTo(1 - a.progress, 12);
     expect(scores.risks[A]!).toBeCloseTo(
-      0.9 * chances.risks[A]! + 0.1 * scores.nothing[A]!,
+      0.875 * chances.risks[A]! + 0.125 * scores.nothing[A]!,
       12,
     );
     // An open tile has no figure.

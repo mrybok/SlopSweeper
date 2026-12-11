@@ -50,14 +50,14 @@ describe('tradeWorth', () => {
   it('counts safe layouts by the weight, and progress once more', () => {
     const solver = solve(twoRows);
     // Tile 3 is safe in 9 layouts and proves nothing in any of them.
-    expect(tradeWorth(twoRows, solver, 3)).toBe(9n * 9n);
+    expect(tradeWorth(twoRows, solver, 3)).toBe(7n * 9n);
     // Tile 2 is safe in 9 too and always proves a tile safe.
-    expect(tradeWorth(twoRows, solver, 2)).toBe(9n * 9n + 9n);
+    expect(tradeWorth(twoRows, solver, 2)).toBe(7n * 9n + 9n);
     expect(tradeWorth(twoRows, solver, 2, 4n)).toBe(4n * 9n + 9n);
   });
 
-  it('weighs safety nine times by default', () => {
-    expect(SAFETY_WEIGHT).toBe(9n);
+  it('weighs safety seven times by default', () => {
+    expect(SAFETY_WEIGHT).toBe(7n);
   });
 
   it('agrees with exhaustion on random small positions', () => {
@@ -81,15 +81,15 @@ describe('tradeTiles', () => {
   it('passes over the safest tile for one that tells far more', () => {
     const solver = solve(crowded);
     expect(safestTiles(crowded, solver)).toEqual([4]);
-    expect(tradeWorth(crowded, solver, 4)).toBe(9n * 17n + 2n);
-    expect(tradeWorth(crowded, solver, 12)).toBe(9n * 16n + 16n);
+    expect(tradeWorth(crowded, solver, 4)).toBe(7n * 17n + 2n);
+    expect(tradeWorth(crowded, solver, 12)).toBe(7n * 16n + 16n);
     expect(tradeTiles(crowded, solver)).toEqual([12]);
   });
 
   it('keeps to the safest tile when the other does not tell enough more', () => {
     const solver = solve(corners);
     expect(safestTiles(corners, solver)).toEqual([6]);
-    // 9 × 6 + 3 against 9 × 5 + 5.
+    // 7 × 6 + 3 against 7 × 5 + 5.
     expect(tradeTiles(corners, solver)).toEqual([6]);
     // With safety counting only twice: 2 × 6 + 3 against 2 × 5 + 5.
     expect(tradeTiles(corners, solver, 2n)).toEqual([2, 6]);
@@ -151,7 +151,7 @@ describe('tradeTiles with a weight on each', () => {
     let checked = 0;
     for (const view of guessPositions()) {
       const solver = solve(view);
-      expect(tradeTiles(view, solver, 90n, 10n)).toEqual(
+      expect(tradeTiles(view, solver, 875n, 125n)).toEqual(
         tradeTiles(view, solver),
       );
       expect(tradeTiles(view, solver, 6n, 3n)).toEqual(

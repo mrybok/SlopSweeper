@@ -132,7 +132,7 @@ test.describe('moving with the keyboard', () => {
 
     await openPanel(page);
     await safetySlider(page).focus();
-    await expect(safetySlider(page)).toHaveValue('10');
+    await expect(safetySlider(page)).toHaveValue('12.5');
     await press(page, 'ArrowRight');
     await expect(safetySlider(page)).toHaveValue('15');
     await press(page, 'End');

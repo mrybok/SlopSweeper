@@ -71,7 +71,7 @@ function lookahead(score: Score): GuessPolicy {
 }
 
 /**
- * The tile worth the most when being safe counts nine times and progress
+ * The tile worth the most when being safe counts seven times and progress
  * once (`tradeTiles`), whether or not it is a least likely mine; a random
  * one of equals. When the solver's answer or a count is incomplete, plays as
  * `lookahead(progressLayouts)`.

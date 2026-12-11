@@ -212,8 +212,8 @@ test.describe('touch', () => {
     const slider = panel.locator('#safetyRange');
     for (const part of [
       slider,
-      panel.getByText('Safety 90%'),
-      panel.getByText('Progress 10%'),
+      panel.getByText('Safety 87.5%'),
+      panel.getByText('Progress 12.5%'),
     ]) {
       const box = (await part.boundingBox())!;
       expect(box.x).toBeGreaterThanOrEqual(0);

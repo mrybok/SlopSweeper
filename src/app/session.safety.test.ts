@@ -16,8 +16,8 @@ import {
 } from './testing/session';
 
 describe('GameSession safety against progress', () => {
-  it('starts at 90 when nothing is remembered', () => {
-    expect(setup(TIED).session.safety).toBe(90);
+  it('starts at 87.5 when nothing is remembered', () => {
+    expect(setup(TIED).session.safety).toBe(87.5);
   });
 
   it('starts at the remembered weight and remembers a new one', () => {
@@ -34,7 +34,7 @@ describe('GameSession safety against progress', () => {
   it('takes the weight it is given over the remembered one, to the nearest step', () => {
     const storage = memoryStorage();
     storage.setItem(SAFETY_STORAGE_KEY, '75');
-    const { session } = setup(TIED, instantClient, { storage, safety: 72 });
+    const { session } = setup(TIED, instantClient, { storage, safety: 71 });
     expect(session.safety).toBe(70);
     session.setSafety(140);
     expect(session.safety).toBe(100);
@@ -195,7 +195,7 @@ describe('GameSession safety against progress', () => {
     calls[0]!.resolve(solve(calls[0]!.view));
     await settle();
     session.requestHint();
-    expect(hints[0]!.safety).toBe(90);
+    expect(hints[0]!.safety).toBe(87.5);
     hints[0]!.resolve([2, 6]);
     await settle();
     expect(session.hint).toBe(2);
@@ -241,9 +241,9 @@ describe('GameSession safety against progress', () => {
     calls[0]!.resolve(solve(calls[0]!.view));
     await settle();
     session.requestHint();
-    session.setSafety(90);
-    // To the nearest step: still 90.
-    session.setSafety(91);
+    session.setSafety(87.5);
+    // To the nearest step: still 87.5.
+    session.setSafety(88);
     expect(storage.getItem(SAFETY_STORAGE_KEY)).toBeNull();
     expect(calls).toHaveLength(1);
   });

@@ -127,7 +127,8 @@
   }
 
   const weight = HINT_SAFETY / 100;
-  const tenths = (share: number): string => share.toFixed(1);
+  /** A weight as the factor it is: `0.875`, with no digit it has not. */
+  const factor = (share: number): string => String(share);
 </script>
 
 {#snippet row(tile: number)}
@@ -171,7 +172,7 @@
     {#if scored}
       <p class="score">
         <strong>
-          Score: {tenths(weight)} × {percent(count.safe)} + {tenths(1 - weight)} ×
+          Score: {factor(weight)} × {percent(count.safe)} + {factor(1 - weight)} ×
           {percent(count.progress)} = {percent(scoreOf(count))}
         </strong>
         {#if taken.has(tile)}
