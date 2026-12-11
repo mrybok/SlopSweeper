@@ -78,6 +78,16 @@ async function expectEnhancedContrast(page: Page): Promise<void> {
   expect(found).toEqual([]);
 }
 
+/** The sides of an element whose line stands out from the page's ground. */
+const sides = (patch: Locator): Promise<string[]> =>
+  patch.evaluate((element) => {
+    const style = getComputedStyle(element);
+    const ground = getComputedStyle(document.body).backgroundColor;
+    return (['Top', 'Right', 'Bottom', 'Left'] as const).filter(
+      (side) => style[`border${side}Color`] !== ground,
+    );
+  });
+
 /** The ground an element is painted with, as the browser computes it. */
 const groundOf = (locator: Locator): Promise<string> =>
   locator.evaluate((element) => getComputedStyle(element).backgroundColor);
@@ -204,14 +214,14 @@ for (const scheme of ['light', 'dark'] as const) {
 
     test('the charts keep their marks', async ({ page }) => {
       await reading(page);
-      const page_ = await groundOf(page.locator('body'));
+      const canvas = await groundOf(page.locator('body'));
 
       // The bars of the two rules of the first click, each its own.
       const ladder = figure(page, 'ladder');
       const tileBar = await groundOf(ladder.locator('.bar.tile').first());
       const areaBar = await groundOf(ladder.locator('.bar.area').first());
-      expect(tileBar).not.toBe(page_);
-      expect(areaBar).not.toBe(page_);
+      expect(tileBar).not.toBe(canvas);
+      expect(areaBar).not.toBe(canvas);
       expect(tileBar).not.toBe(areaBar);
       // A rule pointed at has its bars split, which a gradient draws.
       await ladder.locator('.rung').nth(3).hover();
@@ -225,7 +235,7 @@ for (const scheme of ['light', 'dark'] as const) {
       for (const mark of ['.plot .point', '.whisker']) {
         const marks = weights.locator(mark);
         expect(await marks.count()).toBeGreaterThan(0);
-        expect(await groundOf(marks.first()), mark).not.toBe(page_);
+        expect(await groundOf(marks.first()), mark).not.toBe(canvas);
       }
 
       // What opening a tile leads to: three kinds, three fills.
@@ -254,14 +264,6 @@ for (const scheme of ['light', 'dark'] as const) {
       page,
     }) => {
       await reading(page);
-      const sides = (patch: Locator): Promise<string[]> =>
-        patch.evaluate((element) => {
-          const style = getComputedStyle(element);
-          const ground = getComputedStyle(document.body).backgroundColor;
-          return (['Top', 'Right', 'Bottom', 'Left'] as const).filter(
-            (side) => style[`border${side}Color`] !== ground,
-          );
-        });
       const patches = figure(page, 'first-click').locator('.patch');
       await expect(patches).toHaveCount(3);
       expect(await sides(patches.nth(0))).toEqual(['Top', 'Left']);
