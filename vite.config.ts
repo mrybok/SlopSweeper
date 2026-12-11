@@ -23,12 +23,15 @@ export default defineConfig({
     // of 5 s made them fail there now and then.
     testTimeout: 30_000,
     // `pnpm coverage`. Only what the unit tests are for: the components are
-    // tested in a browser (`e2e/`), so here they would count as untested.
+    // tested in a browser (`e2e/`), so here they would count as untested,
+    // and so would the few files of `src/ui/` that only they use. It is what
+    // `pnpm mutate` takes in (`stryker.config.json`), and `sim/cli.ts`.
     coverage: {
       provider: 'v8',
       include: [
         'src/core/**/*.ts',
         'src/app/**/*.ts',
+        'src/ui/**/*.ts',
         'sim/**/*.ts',
         'build/**/*.ts',
       ],
@@ -37,6 +40,10 @@ export default defineConfig({
         '**/testing/**',
         '**/*.d.ts',
         'sim/vite.config.ts',
+        'src/ui/actions.ts',
+        'src/ui/icons.ts',
+        'src/ui/figures/mount.ts',
+        'src/ui/figures/pointed.svelte.ts',
       ],
       reporter: ['text', 'html'],
       reportsDirectory: 'coverage',

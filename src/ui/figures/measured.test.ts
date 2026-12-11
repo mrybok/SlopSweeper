@@ -9,6 +9,7 @@ import {
   PATCH_SIDE,
   PATCHES,
   RUNGS,
+  SERIES,
   WEIGHT_BOARDS,
   WEIGHT_RUNS,
 } from './measured';
@@ -42,6 +43,19 @@ describe('numberOf', () => {
     expect(numberOf('−1.30')).toBe(-1.3);
     expect(numberOf('−0.0')).toBe(-0);
     expect(numberOf('52.8')).toBe(52.8);
+  });
+});
+
+describe('what a chart calls its parts', () => {
+  it('names the two rules of the first click apart', () => {
+    expect(SERIES.tile).toMatch(/^Safe tile, /);
+    expect(SERIES.area).toMatch(/^Safe area, /);
+  });
+
+  it('names every rule, each by a name of its own', () => {
+    const names = RUNGS.map((rung) => rung.name);
+    for (const name of names) expect(name).toMatch(/^[A-Z]\w* /);
+    expect(new Set(names).size).toBe(names.length);
   });
 });
 
@@ -112,6 +126,7 @@ describe('the weight of safety in the trade', () => {
       expect(tileGuesses, name).toBe(run.gain.tile.guesses);
       expect(areaGuesses, name).toBe(run.gain.area.guesses);
     });
+    expect(WEIGHT_BOARDS).toMatch(/^\d{1,3}(,\d{3})+$/);
     expect(text).toContain(`${WEIGHT_BOARDS} expert boards`);
   });
 

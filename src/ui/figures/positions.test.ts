@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createGame, reveal, toView } from '../../core/game';
-import { endgameChoice } from '../../core/policy/endgame';
+import { ENDGAME_MAX_LAYOUTS, endgameChoice } from '../../core/policy/endgame';
 import { hintTiles } from '../../core/policy/hint';
 import { withOpened } from '../../core/policy/lookahead';
 import { tradeTiles } from '../../core/policy/trade';
@@ -129,6 +129,37 @@ describe('one move ahead', () => {
     // B makes progress with a 0 and next to never otherwise.
     expect(b.outcomes[0]!.shown).toBe(0);
     expect(b.outcomes[0]!.kind).toBe('progress');
+  });
+
+  it('calls a safe tile that proves no other safe nothing', () => {
+    for (const opening of [a, b]) {
+      for (const outcome of opening.outcomes) {
+        if (outcome.solver === null) continue;
+        expect(outcome.kind, `shows ${outcome.shown}`).toBe(
+          outcome.solver.safe.length > 0 ? 'progress' : 'nothing',
+        );
+      }
+    }
+    // A proves a tile safe with its 2 alone: a 3, a 4 or a 5 leave a guess.
+    expect(a.outcomes.map((outcome) => outcome.kind)).toEqual([
+      'progress',
+      'nothing',
+      'nothing',
+      'nothing',
+      'mine',
+    ]);
+  });
+
+  it('counts a tile that shows an 8', () => {
+    // Eight mines on nine tiles: the middle is safe in one layout of nine.
+    const view = viewOf(['###', '###', '###'], 8);
+    const { result, layouts } = solveCounted(view);
+    const middle = openingOf(
+      { view, solver: result, layouts: layouts!, named: {} },
+      4,
+    );
+    expect(middle.safe).toBeCloseTo(1 / 9, 12);
+    expect(middle.outcomes.map((outcome) => outcome.shown)).toEqual([8, null]);
   });
 
   it('leaves out the mine for a tile that cannot be one', () => {
@@ -265,6 +296,9 @@ describe('near the end', () => {
     expect(shownIn(of, layout, 0)).toBeNull();
     expect(shownIn(of, layout, 1)).toBe(1);
     expect(shownIn(of, layout, 2)).toBe(1);
+    // At the left wall: the tile at the end of the row above is no neighbour.
+    expect(shownIn(of, layout, 4)).toBe(1);
+    expect(shownIn(of, layout, 8)).toBe(0);
     expect(shownIn(of, layout, 5)).toBe(1);
     expect(shownIn(of, layout, 6)).toBe(1);
     expect(shownIn(of, layout, 9)).toBe(0);
@@ -326,9 +360,24 @@ describe('how a hint is chosen', () => {
   const examples = hintExamples();
 
   it('has a position for each step, decided by that step', () => {
+    expect(HINT_STEPS).toEqual(['untouched', 'proven', 'few', 'many']);
     for (const step of HINT_STEPS) {
       expect(hintStep(examples[step]), step).toBe(step);
     }
+  });
+
+  it('searches up to the number of layouts the endgame does', () => {
+    const most = BigInt(ENDGAME_MAX_LAYOUTS);
+    expect(hintStep({ ...TRADE, layouts: most })).toBe('few');
+    expect(hintStep({ ...TRADE, layouts: most + 1n })).toBe('many');
+  });
+
+  it('says where the figures are weighed against progress', () => {
+    // With a tile proven safe the board shows the chance of a mine.
+    expect(examples.untouched.weighed).toBe(true);
+    expect(examples.proven.weighed).toBe(false);
+    expect(examples.few.weighed).toBe(true);
+    expect(examples.many.weighed).toBe(true);
   });
 
   it('lights a corner of an untouched board', () => {
